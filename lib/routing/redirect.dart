@@ -11,6 +11,7 @@ String? redirectFor({
   required bool removed,
   required bool grownUpsUnlocked,
   required String? childId,
+  bool setupInProgress = false,
 }) {
   final loc = uri.path;
   // `auramath://auth/verify?m=…`: the platform reads "auth" as the host,
@@ -56,6 +57,10 @@ String? redirectFor({
       return null;
 
     case Role.parent:
+      // signed in on Save your place: setup's own pages sit on Open, and
+      // finishing saves the child and goes to Ready, so stay (else Kids
+      // picks the new child and skips Ready and the passcode)
+      if (loc == Paths.open && setupInProgress) return null;
       if (loc == Paths.open ||
           loc == Paths.welcome ||
           loc == Paths.signIn ||

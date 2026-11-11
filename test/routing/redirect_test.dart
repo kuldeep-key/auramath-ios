@@ -9,12 +9,14 @@ String? go(
   bool removed = false,
   bool unlocked = false,
   String? childId,
+  bool setup = false,
 }) => redirectFor(
   uri: Uri.parse(loc),
   role: role,
   removed: removed,
   grownUpsUnlocked: unlocked,
   childId: childId,
+  setupInProgress: setup,
 );
 
 void main() {
@@ -91,6 +93,13 @@ void main() {
       for (final loc in ['/', Paths.open, Paths.signIn, Paths.pair]) {
         expect(go(loc, role: Role.parent), Paths.kids, reason: loc);
       }
+    });
+
+    test('signed in partway through setup: stays, so setup ends on Ready '
+        'and the passcode, not on Kids', () {
+      expect(go(Paths.open, role: Role.parent, setup: true), isNull);
+      // a sign-in screen still moves on
+      expect(go(Paths.signIn, role: Role.parent, setup: true), Paths.kids);
     });
 
     test("handed over: opens on the child's Home, and the child picker "
