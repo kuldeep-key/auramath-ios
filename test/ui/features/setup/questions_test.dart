@@ -91,6 +91,17 @@ void main() {
       expect(draft.schoolYear, 'kindergarten');
     });
 
+    testWidgets('setup finished clears the draft: Year, still in the stack, '
+        'rebuilds without throwing', (tester) async {
+      final draft = aarav();
+      await show(tester, YearScreen(draft: draft));
+      draft.age = null;
+      tester.element(find.byType(YearScreen)).markNeedsBuild();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Usual for age 7'), findsOneWidget);
+    });
+
     test('a typed year becomes its id', () {
       expect(yearIdFrom('Year 2'), 'year_2');
       expect(yearIdFrom(' 5 '), 'year_5');
