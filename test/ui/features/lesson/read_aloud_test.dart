@@ -136,4 +136,12 @@ void main() {
     expect(kept, [false, true]);
     expect(voice.said, hasLength(1));
   });
+
+  test('the child mutes the header: the Sound screen does not then ask '
+      'to turn the sound on', () async {
+    final (vm, _, _) = await makeVm();
+    vm.readAloudFlag = true;
+    vm.sound(false);
+    expect(vm.offerSound, isFalse);
+  });
 }

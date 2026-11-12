@@ -1034,6 +1034,8 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   void sound(bool on) {
     readAloud = on;
     if (!on) _voice.stop();
+    // the child chose: the Sound screen has nothing left to ask
+    _sitting.soundAsked = true;
     keepSound?.call(on);
     notifyListeners();
   }
