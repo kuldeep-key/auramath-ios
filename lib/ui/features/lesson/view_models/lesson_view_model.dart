@@ -1029,12 +1029,17 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   bool readAloud = true;
 
   /// The header's speaker: muting stops the line being read and reads
-  /// nothing more on its own until the sound is turned back on.
+  /// nothing more on its own until the sound is turned back on. It is kept
+  /// as the grown-up's "Read aloud", so the next lesson stays muted too.
   void sound(bool on) {
     readAloud = on;
     if (!on) _voice.stop();
+    keepSound?.call(on);
     notifyListeners();
   }
+
+  /// Saves the header's sound choice; null in tests.
+  ValueChanged<bool>? keepSound;
 
   /// The grown-up's "Bigger number pad" (Settings).
   bool biggerPad = false;
@@ -1157,6 +1162,9 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// Reads [text] aloud and logs `read_aloud_played` (NFR-08): its target
   /// only, never the words, so no name or child text is in the log.
   void _speak(String text, String target) {
+    // a speak button tapped while muted turns the sound on first, so the
+    // header never shows muted while a word is read
+    if (!readAloud) sound(true);
     _voice.say(text);
     // nothing to hear: an empty line, or the phone's voice isn't working
     if (text.isEmpty || _voice.resting.value) return;

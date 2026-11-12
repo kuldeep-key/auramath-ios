@@ -93,10 +93,16 @@ class DeviceVoice implements Voice {
     }
   }
 
+  /// Bumped by every say and stop: a stop that lands while a line is
+  /// starting wins, so a muted lesson says nothing.
+  int _turn = 0;
+
   @override
   Future<void> say(String text) async {
+    final turn = ++_turn;
     try {
       await _tts.stop();
+      if (turn != _turn) return;
       // 1 is success on both platforms
       if (await _tts.speak(text) != 1) resting.value = true;
     } on PlatformException {
@@ -105,7 +111,10 @@ class DeviceVoice implements Voice {
   }
 
   @override
-  Future<void> stop() => _tts.stop();
+  Future<void> stop() {
+    _turn++;
+    return _tts.stop();
+  }
 
   /// The phone's voice needs nothing made ahead.
   @override

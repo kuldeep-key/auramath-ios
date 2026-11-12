@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../data/repositories/account_repository.dart';
+import '../../../data/repositories/grown_up_repository.dart';
 import '../../../data/repositories/partner_intro_repository.dart';
 import '../../../data/repositories/progress_repository.dart';
 import '../../../data/repositories/rewards_repository.dart';
@@ -242,16 +243,20 @@ List<RouteBase> childRoutes(Deps deps) {
     ),
     GoRoute(
       path: Paths.meetPartner,
-      builder: (context, _) => MeetPartnerScreen(
-        served: PartnerIntroRepository.lines(deps.pack.policyLines, const []),
-        readAloud: deps.flags.on('read_aloud'),
-        onSay: deps.voice.say,
-        onStart: () async {
-          await PartnerIntroRepository(
-            deps.store,
-          ).markMet(deps.account.childId);
-          if (context.mounted) context.go(Paths.lessonNext);
-        },
+      // spoken as it opens only if the grown-up left Read aloud on
+      builder: (context, _) => Loaded<LessonPrefs>(
+        load: GrownUpRepository(deps.client, deps.store).loadPrefs,
+        builder: (prefs) => MeetPartnerScreen(
+          served: PartnerIntroRepository.lines(deps.pack.policyLines, const []),
+          readAloud: deps.flags.on('read_aloud') && prefs.readAloud != false,
+          onSay: deps.voice.say,
+          onStart: () async {
+            await PartnerIntroRepository(
+              deps.store,
+            ).markMet(deps.account.childId);
+            if (context.mounted) context.go(Paths.lessonNext);
+          },
+        ),
       ),
     ),
     GoRoute(

@@ -123,4 +123,17 @@ void main() {
     vm.autoReadQuestion();
     expect(voice.said, hasLength(1));
   });
+
+  test('muted, nothing is read while the header shows muted: a speak '
+      'button turns the sound on first, and the choice is kept', () async {
+    final (vm, voice, _) = await makeVm();
+    final kept = <bool>[];
+    vm.keepSound = kept.add;
+    vm.sound(false);
+    expect(kept, [false]);
+    vm.readQuestion();
+    expect(vm.readAloud, isTrue);
+    expect(kept, [false, true]);
+    expect(voice.said, hasLength(1));
+  });
 }

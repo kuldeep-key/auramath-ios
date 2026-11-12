@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -136,8 +138,12 @@ class _LessonRouteState extends State<_LessonRoute> {
   /// then the lesson.
   Future<void> _begin() async {
     final deps = widget.deps;
+    // a line from the screen before (the case partner, Home's speaker)
+    // ends here: the lesson speaks only if its sound is on
+    unawaited(deps.voice.stop());
     await deps.flags.refresh();
-    final prefs = await GrownUpRepository(deps.client, deps.store).loadPrefs();
+    final grownUp = GrownUpRepository(deps.client, deps.store);
+    final prefs = await grownUp.loadPrefs();
     final flags = deps.flags;
     final age = prefs.readAloud == null || flags.on('self_rating')
         ? await _childAge()
@@ -148,6 +154,9 @@ class _LessonRouteState extends State<_LessonRoute> {
           flags.on('read_aloud') &&
           (prefs.readAloud ??
               (age == null || flags.readAloudAges.contains(age)))
+      ..keepSound = ((on) async => grownUp.savePrefs(
+        (await grownUp.loadPrefs()).copyWith(readAloud: on),
+      ))
       ..readQuestionAloud = flags.on('read_question_aloud')
       ..readAloudFlag = flags.on('read_aloud')
       ..barSenseLessons = flags.on('bar_sense_side_lessons')
