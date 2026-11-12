@@ -88,10 +88,15 @@ class KvRow extends StatelessWidget {
     this.divider = true,
     this.onTap,
     this.hint,
+    this.on,
   });
 
   final String label;
   final String? value;
+
+  /// An on/off setting: a switch shows it, in place of [value], and the
+  /// whole row flips it.
+  final bool? on;
 
   /// In place of [value] (a "Remove" link).
   final Widget? trailing;
@@ -107,6 +112,7 @@ class KvRow extends StatelessWidget {
       ? _row()
       : Semantics(
           button: true,
+          toggled: on,
           hint: hint,
           child: InkWell(onTap: onTap, child: _row()),
         );
@@ -124,7 +130,15 @@ class KvRow extends StatelessWidget {
       children: [
         Flexible(child: Text(label, style: AuraText.kvLabel)),
         const SizedBox(width: 12),
-        if (trailing != null)
+        if (on case final v?)
+          ExcludeSemantics(
+            child: Switch.adaptive(
+              value: v,
+              activeTrackColor: AuraColors.blue,
+              onChanged: onTap == null ? null : (_) => onTap!(),
+            ),
+          )
+        else if (trailing != null)
           trailing!
         else if (value != null)
           Flexible(

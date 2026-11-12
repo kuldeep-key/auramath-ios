@@ -103,7 +103,6 @@ class _LessonPrefsCardState extends State<_LessonPrefsCard> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    String onOff(bool v) => v ? l.guOn : l.guOff;
     const m = LessonPrefs.minuteChoices;
     return GuCard(
       child: Column(
@@ -118,13 +117,13 @@ class _LessonPrefsCardState extends State<_LessonPrefsCard> {
           ),
           KvRow(
             label: l.guSetReadAloud,
-            value: onOff(_p.readAloud ?? true),
+            on: _p.readAloud ?? true,
             hint: l.guSetChangeHint,
             onTap: () => _set(_p.copyWith(readAloud: !(_p.readAloud ?? true))),
           ),
           KvRow(
             label: l.guSetBigPad,
-            value: onOff(_p.biggerPad),
+            on: _p.biggerPad,
             hint: l.guSetChangeHint,
             divider: false,
             onTap: () => _set(_p.copyWith(biggerPad: !_p.biggerPad)),

@@ -61,13 +61,8 @@ class _ReportEmailCardState extends State<ReportEmailCard> {
             children: [
               KvRow(
                 label: l.guEmailRow,
-                value: loading
-                    ? '…'
-                    : f == null
-                    ? l.guEmailUnknown
-                    : f.on
-                    ? l.guOn
-                    : l.guOff,
+                value: loading ? '…' : l.guEmailUnknown,
+                on: loading ? null : f?.on,
                 hint: l.guSetChangeHint,
                 divider: f != null && f.on,
                 onTap: loading || _busy ? null : () => _toggle(f),

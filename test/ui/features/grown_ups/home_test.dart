@@ -370,11 +370,25 @@ void main() {
       final g = await Gu.make(tester);
       await tester.pumpWidget(shotApp(screen(g)));
       await tester.pumpAndSettle();
+      bool switchOf(String row) => tester
+          .widget<Switch>(
+            find.descendant(
+              of: find.ancestor(of: find.text(row), matching: find.byType(Row)),
+              matching: find.byType(Switch),
+            ),
+          )
+          .value;
       expect(find.text('15 min'), findsOneWidget);
+      expect(switchOf('Read aloud'), isTrue);
       await tester.tap(find.text('Time each day'));
       await tester.tap(find.text('Read aloud'));
       await tester.pumpAndSettle();
       expect(find.text('20 min'), findsOneWidget);
+      // the switch shows it at once
+      expect(switchOf('Read aloud'), isFalse);
+      await tester.tap(find.byType(Switch).at(1)); // the switch itself flips too
+      await tester.pumpAndSettle();
+      expect(g.store.values['lesson.biggerPad'], '1');
       expect(g.store.values['lesson.minutes'], '20');
       expect(g.store.values['lesson.readAloud'], '0');
       final prefs = await tester.runAsync(g.repo.loadPrefs);
@@ -399,7 +413,7 @@ void main() {
       expect(g.bodyOf('PUT /api/family/settings/reports'), {
         'frequency': 'off',
       });
-      expect(find.text('Off'), findsWidgets);
+      expect(tester.widget<Switch>(find.byType(Switch).last).value, isFalse);
     });
 
     testWidgets('report email off: turning it on asks first (Notify)', (
