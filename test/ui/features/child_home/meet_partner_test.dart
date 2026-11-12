@@ -56,6 +56,27 @@ void main() {
     expect(started, 1);
   });
 
+  testWidgets('moved in the tree, as a page transition does, it neither '
+      'throws nor reads the lines again', (tester) async {
+    final key = GlobalKey();
+    late StateSetter flip;
+    var boxed = false;
+    await show(
+      tester,
+      StatefulBuilder(
+        builder: (_, set) {
+          flip = set;
+          final s = KeyedSubtree(key: key, child: screen());
+          return boxed ? SizedBox.expand(child: s) : s;
+        },
+      ),
+    );
+    flip(() => boxed = true);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(said, hasLength(1));
+  });
+
   testWidgets('the content bundle\'s lines replace the drafts', (tester) async {
     await show(tester, screen(served: ['Served line one.', 'Served two.']));
     expect(find.text('Served line one.'), findsOneWidget);

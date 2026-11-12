@@ -38,8 +38,11 @@ class MeetPartnerScreen extends StatefulWidget {
 }
 
 class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
-  late final List<String> _lines;
+  late List<String> _lines;
+  var _read = false;
 
+  // runs again when the screen moves in the tree (a page transition): the
+  // lines are read aloud only the first time
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -47,6 +50,8 @@ class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
     _lines = widget.served.isNotEmpty
         ? widget.served
         : [l.kidMeetLine1, l.kidMeetLine2, l.kidMeetLine3, l.kidMeetLine4];
+    if (_read) return;
+    _read = true;
     if (widget.readAloud) widget.onSay(_lines.join(' '));
   }
 
