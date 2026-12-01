@@ -5,6 +5,7 @@ import 'deps.dart';
 import 'l10n/app_localizations.dart';
 import 'routing/paths.dart';
 import 'routing/router.dart';
+import 'ui/core/motion/haptics.dart';
 import 'ui/core/parts/speak_button.dart';
 import 'ui/core/theme/app_theme.dart';
 
@@ -69,7 +70,8 @@ class _AuraAppState extends State<AuraApp> {
       speaking: widget.deps.voice.speaking,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
-        child: child!,
+        // a label naming each vibration, for screen recordings only
+        child: HapticTrace.enabled ? HapticTrace(child: child!) : child!,
       ),
     ),
   );

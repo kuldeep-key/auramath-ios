@@ -6,6 +6,7 @@ import '../../../../data/repositories/grown_up_repository.dart';
 import '../../../../data/services/api.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../routing/paths.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/avatar.dart';
@@ -72,7 +73,11 @@ class GuCard extends StatelessWidget {
       label: label,
       child: Material(
         color: Colors.transparent,
-        child: InkWell(borderRadius: radius, onTap: onTap, child: card),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: _withTap(onTap),
+          child: card,
+        ),
       ),
     );
   }
@@ -116,7 +121,7 @@ class KvRow extends StatelessWidget {
       : Semantics(
           button: true,
           hint: hint,
-          child: InkWell(onTap: onTap, child: _row()),
+          child: InkWell(onTap: _withTap(onTap), child: _row()),
         );
 
   /// `.kv`'s hairline: #EEF0F5.
@@ -256,7 +261,7 @@ class NavRow extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: radius,
-          onTap: onTap,
+          onTap: _withTap(onTap),
           child: Container(
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.all(16),
@@ -730,7 +735,12 @@ class AuraSwitch extends StatelessWidget {
       toggled: value,
       enabled: onChanged != null,
       child: GestureDetector(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
+        onTap: onChanged == null
+            ? null
+            : () {
+                AuraHaptics.tap();
+                onChanged!(!value);
+              },
         child: AnimatedContainer(
           duration: move,
           width: 52,
@@ -793,3 +803,11 @@ class SwitchRow extends StatelessWidget {
     ),
   );
 }
+
+/// [onTap] with the tap's vibration first; null stays null.
+VoidCallback? _withTap(VoidCallback? onTap) => onTap == null
+    ? null
+    : () {
+        AuraHaptics.tap();
+        onTap();
+      };

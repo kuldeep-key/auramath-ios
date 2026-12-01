@@ -38,7 +38,10 @@ class ChoiceTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: radius,
-          onTap: onTap,
+          onTap: () {
+            AuraHaptics.tap();
+            onTap();
+          },
           // `.opt{transition:all .2s}`: picking eases to yellow
           child: AnimatedContainer(
             duration: calmMotion(context)
