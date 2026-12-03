@@ -27,6 +27,7 @@ class AuraButton extends StatefulWidget {
     this.color = AuraButtonColor.yellow,
     this.icon,
     this.leading,
+    this.iconAbove = false,
   });
 
   final String label;
@@ -37,6 +38,11 @@ class AuraButton extends StatefulWidget {
   /// A mark before the label: the Apple logo or Google's "G" on the sign-in
   /// buttons, which their brand rules put on the left.
   final Widget? leading;
+
+  /// Puts [icon] over the label instead of after it: a half-width button on
+  /// a phone has no room beside the words, and a child who cannot read
+  /// yet still needs the picture (JRN-02).
+  final bool iconAbove;
 
   @override
   State<AuraButton> createState() => _AuraButtonState();
@@ -177,21 +183,23 @@ class _AuraButtonState extends State<AuraButton> {
                       height: 5,
                       child: ColoredBox(color: AuraColors.buttonInnerShade),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 25,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (widget.leading != null) ...[
-                            widget.leading!,
-                            const SizedBox(width: 12),
-                          ],
-                          Flexible(
-                            child: Text(
+                    if (widget.iconAbove && widget.icon != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.icon,
+                              size: 28,
+                              color: look.fg,
+                              shadows: shadow,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
                               widget.label,
                               textAlign: TextAlign.center,
                               style: AuraText.button.copyWith(
@@ -199,19 +207,45 @@ class _AuraButtonState extends State<AuraButton> {
                                 shadows: shadow,
                               ),
                             ),
-                          ),
-                          if (widget.icon != null) ...[
-                            const SizedBox(width: 12),
-                            Icon(
-                              widget.icon,
-                              size: 25.6,
-                              color: look.fg,
-                              shadows: shadow,
-                            ),
                           ],
-                        ],
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 25,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (widget.leading != null) ...[
+                              widget.leading!,
+                              const SizedBox(width: 12),
+                            ],
+                            Flexible(
+                              child: Text(
+                                widget.label,
+                                textAlign: TextAlign.center,
+                                style: AuraText.button.copyWith(
+                                  color: look.fg,
+                                  shadows: shadow,
+                                ),
+                              ),
+                            ),
+                            if (widget.icon != null) ...[
+                              const SizedBox(width: 12),
+                              Icon(
+                                widget.icon,
+                                size: 25.6,
+                                color: look.fg,
+                                shadows: shadow,
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
