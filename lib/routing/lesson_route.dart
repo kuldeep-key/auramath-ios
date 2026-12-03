@@ -289,12 +289,15 @@ class _LessonRouteState extends State<_LessonRoute> {
     onHome: () => context.go(Paths.home),
     // past the cap, a finished problem ends the sitting instead of starting
     // one; a next case the server couldn't send yet is asked for again
-    onFinished: (next) => context.go(
-      widget.deps.sitting.over
-          ? Paths.home
-          : next == LessonViewModel.newProblem
-          ? Paths.lessonNext
-          : Paths.afterCaseNext(next),
-    ),
+    onFinished: (next) {
+      widget.deps.sitting.casesDone++;
+      context.go(
+        widget.deps.sitting.over
+            ? Paths.home
+            : next == LessonViewModel.newProblem
+            ? Paths.lessonNext
+            : Paths.afterCaseNext(next),
+      );
+    },
   );
 }

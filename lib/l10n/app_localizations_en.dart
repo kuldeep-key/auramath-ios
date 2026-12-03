@@ -1630,6 +1630,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidDoneForToday => 'Done for today';
 
   @override
+  String get kidGoodPlaceToStop => 'Good place to stop, detective.';
+
+  @override
+  String get kidOneMoreCase => 'One more case';
+
+  @override
   String get kidOnARoll => 'On a roll!';
 
   @override

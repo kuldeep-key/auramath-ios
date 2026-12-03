@@ -2890,6 +2890,18 @@ abstract class AppLocalizations {
   /// **'Done for today'**
   String get kidDoneForToday;
 
+  /// SES-01, PAR-05: after a few cases in a sitting. Says stopping is fine; no count, no reward.
+  ///
+  /// In en, this message translates to:
+  /// **'Good place to stop, detective.'**
+  String get kidGoodPlaceToStop;
+
+  /// No description provided for @kidOneMoreCase.
+  ///
+  /// In en, this message translates to:
+  /// **'One more case'**
+  String get kidOneMoreCase;
+
   /// No description provided for @kidOnARoll.
   ///
   /// In en, this message translates to:

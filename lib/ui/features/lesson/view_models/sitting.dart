@@ -22,6 +22,17 @@ class Sitting {
 
   /// The Sound screen was shown this sitting (NFR-06, journey 20): once.
   bool soundAsked = false;
+
+  /// Cases finished since the child last went Home (SES-01): from
+  /// [stopAfter], the next-case screen says it is a good place to stop.
+  /// Kept on this phone only, for this sitting; never shown as a number.
+  int casesDone = 0;
+
+  /// Cases in a sitting before the screen suggests stopping (audit 1 Dec:
+  /// "after 2 to 3 cases").
+  static const stopAfter = 2;
+
+  bool get goodPlaceToStop => casesDone >= stopAfter;
   int capMs;
   final KeyStore? store;
   final int Function() _now;
@@ -66,6 +77,7 @@ class Sitting {
     _day = today;
     _activeMs = 0;
     finishing = false;
+    casesDone = 0;
   }
 
   String _today() {
@@ -98,6 +110,7 @@ class Sitting {
     if (child != null) await save();
     child = childId;
     finishing = false;
+    casesDone = 0;
     await load();
   }
 

@@ -578,6 +578,11 @@
   "kidSameTreesWatchWords": "Same trees. Watch the words!",
   "kidLetsGo": "Let's go",
   "kidDoneForToday": "Done for today",
+  "kidGoodPlaceToStop": "Good place to stop, detective.",
+  "@kidGoodPlaceToStop": {
+    "description": "SES-01, PAR-05: after a few cases in a sitting. Says stopping is fine; no count, no reward."
+  },
+  "kidOneMoreCase": "One more case",
   "kidOnARoll": "On a roll!",
   "kidCaseAfterCase": "Case after case. Detective work!",
   "kidTryNewSkill": "Try a new skill",

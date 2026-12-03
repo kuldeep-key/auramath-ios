@@ -341,6 +341,8 @@ List<RouteBase> childRoutes(Deps deps) {
           deps.account.childId,
           activeMs: deps.sitting.activeMs,
         );
+        // a new sitting starts from Home: no "good place to stop" yet
+        deps.sitting.casesDone = 0;
         return await firstRunAt() ??
             (await pendingBadgeDue()
                 ? Paths.badgeWaiting
@@ -916,6 +918,8 @@ List<RouteBase> childRoutes(Deps deps) {
                 streak: deps.flags.on('three_in_a_row') && a.streak,
                 opened: deps.flags.on('trail') ? a.opened : null,
               ),
+              // SES-01: after a few cases, a good place to stop
+              suggestStop: deps.sitting.goodPlaceToStop,
               // DAT-03: Y4 says the badge went to the grown-up
               onShared: (badge) => deps.sessions.recordAfterLesson(
                 deps.account.childId,

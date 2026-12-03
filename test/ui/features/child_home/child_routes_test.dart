@@ -70,7 +70,10 @@ void main() {
     tester,
   ) async {
     await boot(tester, Paths.badges);
-    expect(find.text('Solve cases on your trail to earn badges.'), findsOneWidget);
+    expect(
+      find.text('Solve cases on your trail to earn badges.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Home shows the child named by the server', (tester) async {
@@ -208,7 +211,10 @@ void main() {
     tester,
   ) async {
     await boot(tester, Paths.badge('nope'));
-    expect(find.text('Solve cases on your trail to earn badges.'), findsOneWidget);
+    expect(
+      find.text('Solve cases on your trail to earn badges.'),
+      findsOneWidget,
+    );
 
     await boot(tester, Paths.afterCaseNext('nope'));
     // Home: its tutor's greeting on the ribbon
