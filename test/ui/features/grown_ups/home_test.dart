@@ -424,9 +424,10 @@ void main() {
       expect(find.text("Aarav's plan"), findsNothing);
       expect(find.text('Number pad'), findsNothing); // ours only (D-41)
       expect(find.text('Bigger number pad'), findsOneWidget);
-      // read-aloud for each child, the bigger pad and the report email;
-      // the family rows moved to the Family area
-      expect(find.byType(AuraSwitch), findsNWidgets(4));
+      // read-aloud for each child, this phone's bigger pad, patterns and
+      // left-handed, and the report email; the family rows moved to the
+      // Family area
+      expect(find.byType(AuraSwitch), findsNWidgets(6));
       expect(find.text('Sign out'), findsNothing);
     });
 
@@ -680,6 +681,31 @@ void main() {
       expect(g.store.values['lesson.biggerPad'], '1');
       final prefs = await tester.runAsync(g.repo.loadPrefs);
       expect(prefs!.biggerPad, isTrue);
+    });
+
+    testWidgets('patterns and left-handed stay on this phone (NFR-03)', (
+      tester,
+    ) async {
+      final g = await Gu.make(tester);
+      await tester.pumpWidget(shotApp(screen(g)));
+      await tester.pumpAndSettle();
+      for (final label in ['Patterns on the bars', 'Left-handed']) {
+        // mid-screen, clear of the bar along the bottom
+        await Scrollable.ensureVisible(
+          tester.element(find.text(label)),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(g.store.values['lesson.barPatterns'], '1');
+      expect(g.store.values['lesson.leftHand'], '1');
+      final prefs = await tester.runAsync(g.repo.loadPrefs);
+      expect(
+        (prefs!.biggerPad, prefs.barPatterns, prefs.leftHand),
+        (false, true, true),
+      );
     });
 
     testWidgets('report email on: one tap turns it off (PAR-05)', (

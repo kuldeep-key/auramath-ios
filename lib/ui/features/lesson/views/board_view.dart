@@ -162,6 +162,8 @@ class _BoardViewState extends State<BoardView> {
                       wobbles: vm.wobbles,
                       // across for a weight story (LES-04, CON-11)
                       across: p.isMass && vm.weightStories,
+                      patterns: vm.barPatterns,
+                      leftHand: vm.leftHand,
                     ),
                   ),
                 ),

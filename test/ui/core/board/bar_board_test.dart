@@ -47,6 +47,8 @@ void main() {
     WidgetTester tester,
     LessonState state, {
     bool showHand = false,
+    bool patterns = false,
+    bool leftHand = false,
   }) async {
     inputs = [];
     tester.view.physicalSize = const Size(390, 844);
@@ -64,6 +66,8 @@ void main() {
               state: state,
               onInput: inputs.add,
               showHand: showHand,
+              patterns: patterns,
+              leftHand: leftHand,
             ),
           ),
         ),
@@ -193,6 +197,43 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('gapSlot')));
       expect(inputs, isEmpty);
+    });
+  });
+
+  group('the grown-up\'s board settings', () {
+    testWidgets('patterns: bar A striped, bar B dotted (NFR-03)', (
+      tester,
+    ) async {
+      await pumpBoard(tester, placeGap, patterns: true);
+      expect(find.byKey(const ValueKey('pattern-stripes')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pattern-dots')), findsOneWidget);
+      await pumpBoard(tester, placeGap);
+      expect(find.byKey(const ValueKey('pattern-stripes')), findsNothing);
+      expect(find.byKey(const ValueKey('pattern-dots')), findsNothing);
+    });
+
+    testWidgets('left-handed: undo on the left, and it still works', (
+      tester,
+    ) async {
+      await pumpBoard(tester, placeGap);
+      final right = tester.getCenter(find.byKey(const Key('undo'))).dx;
+      await pumpBoard(tester, placeGap, leftHand: true);
+      final left = tester.getCenter(find.byKey(const Key('undo'))).dx;
+      expect(left, lessThan(390 / 2));
+      expect(right, greaterThan(390 / 2));
+      await tester.tap(find.byKey(const Key('undo')));
+      expect(inputs.single, isA<Undo>());
+    });
+
+    testWidgets('left-handed: the sizing chips leave undo its corner', (
+      tester,
+    ) async {
+      await pumpBoard(tester, sizeB, leftHand: true);
+      final undo = tester.getRect(find.byKey(const Key('undo')));
+      final shorter = tester.getRect(find.byKey(const Key('sizeShorter')));
+      expect(shorter.left, greaterThan(undo.right));
+      await tester.tap(find.text('Shorter'));
+      expect((inputs.single as BarBSized).rel, Relation.shorter);
     });
   });
 

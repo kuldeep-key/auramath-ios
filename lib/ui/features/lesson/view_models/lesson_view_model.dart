@@ -1118,6 +1118,12 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// The grown-up's "Bigger number pad" (Settings).
   bool biggerPad = false;
 
+  /// The grown-up's "Patterns on the bars" (Settings, this phone).
+  bool barPatterns = false;
+
+  /// The grown-up's "Left-handed" (Settings, this phone).
+  bool leftHand = false;
+
   /// The child's tutor (TTR-01), who cheers on "case cracked": its id and
   /// kind in tutors.yaml. The route sets it; the default teacher until then.
   String tutorId = 'teacher_1';

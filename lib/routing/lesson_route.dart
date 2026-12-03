@@ -203,6 +203,8 @@ class _LessonRouteState extends State<_LessonRoute> {
           ? 'parent_handover'
           : 'child_opened'
       ..biggerPad = prefs.biggerPad
+      ..barPatterns = prefs.barPatterns
+      ..leftHand = prefs.leftHand
       ..carryFrom = widget.carryFrom
       ..chosenToday = widget.chosenMs
       ..chooseToday = flags.on('quick_sums');

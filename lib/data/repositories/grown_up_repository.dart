@@ -239,14 +239,28 @@ class ExportJob {
 /// The time per day and read-aloud are the child's, kept on the server so
 /// every family phone has them (PAR-05, ChildSettingsRepository).
 class LessonPrefs {
-  const LessonPrefs({this.biggerPad = false});
+  const LessonPrefs({
+    this.biggerPad = false,
+    this.barPatterns = false,
+    this.leftHand = false,
+  });
 
   /// The lesson always uses the app's own pad (D-41); this makes its keys
   /// bigger still.
   final bool biggerPad;
 
-  LessonPrefs copyWith({bool? biggerPad}) =>
-      LessonPrefs(biggerPad: biggerPad ?? this.biggerPad);
+  /// Bar A striped and bar B dotted, as well as their colours (NFR-03).
+  final bool barPatterns;
+
+  /// The board's tray mirrored for a left hand: undo on the left.
+  final bool leftHand;
+
+  LessonPrefs copyWith({bool? biggerPad, bool? barPatterns, bool? leftHand}) =>
+      LessonPrefs(
+        biggerPad: biggerPad ?? this.biggerPad,
+        barPatterns: barPatterns ?? this.barPatterns,
+        leftHand: leftHand ?? this.leftHand,
+      );
 }
 
 /// The grown-up area's own calls: the family, phones, reports, the plan,
@@ -434,11 +448,17 @@ class GrownUpRepository {
 
   // --------------------------------------------- this phone's lesson prefs
 
-  Future<LessonPrefs> loadPrefs() async =>
-      LessonPrefs(biggerPad: await _store.read('lesson.biggerPad') == '1');
+  Future<LessonPrefs> loadPrefs() async => LessonPrefs(
+    biggerPad: await _store.read('lesson.biggerPad') == '1',
+    barPatterns: await _store.read('lesson.barPatterns') == '1',
+    leftHand: await _store.read('lesson.leftHand') == '1',
+  );
 
-  Future<void> savePrefs(LessonPrefs p) =>
-      _store.write('lesson.biggerPad', p.biggerPad ? '1' : '0');
+  Future<void> savePrefs(LessonPrefs p) async {
+    await _store.write('lesson.biggerPad', p.biggerPad ? '1' : '0');
+    await _store.write('lesson.barPatterns', p.barPatterns ? '1' : '0');
+    await _store.write('lesson.leftHand', p.leftHand ? '1' : '0');
+  }
 
   // ---------------------------------------------- forgot the passcode
 

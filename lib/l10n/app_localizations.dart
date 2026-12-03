@@ -1276,6 +1276,30 @@ abstract class AppLocalizations {
   /// **'Accessibility: the lesson\'s keys grow'**
   String get guSetBigPadDetail;
 
+  /// No description provided for @guSetBarPatterns.
+  ///
+  /// In en, this message translates to:
+  /// **'Patterns on the bars'**
+  String get guSetBarPatterns;
+
+  /// No description provided for @guSetBarPatternsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility: stripes and dots, not only colour'**
+  String get guSetBarPatternsDetail;
+
+  /// No description provided for @guSetLeftHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Left-handed'**
+  String get guSetLeftHand;
+
+  /// No description provided for @guSetLeftHandDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The board\'s undo key moves to the left'**
+  String get guSetLeftHandDetail;
+
   /// No description provided for @guSetChangeHint.
   ///
   /// In en, this message translates to:

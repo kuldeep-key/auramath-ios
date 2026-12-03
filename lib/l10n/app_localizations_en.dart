@@ -700,6 +700,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guSetBigPadDetail => 'Accessibility: the lesson\'s keys grow';
 
   @override
+  String get guSetBarPatterns => 'Patterns on the bars';
+
+  @override
+  String get guSetBarPatternsDetail =>
+      'Accessibility: stripes and dots, not only colour';
+
+  @override
+  String get guSetLeftHand => 'Left-handed';
+
+  @override
+  String get guSetLeftHandDetail => 'The board\'s undo key moves to the left';
+
+  @override
   String get guSetChangeHint => 'Changes the setting';
 
   @override
