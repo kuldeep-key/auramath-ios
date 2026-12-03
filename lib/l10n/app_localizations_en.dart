@@ -968,13 +968,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guAddChildBody =>
-      'You agree for them, as their parent or guardian. Only a first name.';
+      'You agree for them, as their parent or guardian. Only a first name and their age.';
 
   @override
   String get guAddChildName => 'First name';
 
   @override
   String get guAddChildNameNeeded => 'Type a first name.';
+
+  @override
+  String get guAddChildAge => 'Age';
+
+  @override
+  String get guAddChildAgeNeeded => 'Pick their age.';
 
   @override
   String get guAddChildYear => 'School year (optional)';

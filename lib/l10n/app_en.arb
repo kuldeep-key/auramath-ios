@@ -342,9 +342,11 @@
   "guBrowserGone": "That browser is already signed out.",
 
   "guAddChildTitle": "Add a child",
-  "guAddChildBody": "You agree for them, as their parent or guardian. Only a first name.",
+  "guAddChildBody": "You agree for them, as their parent or guardian. Only a first name and their age.",
   "guAddChildName": "First name",
   "guAddChildNameNeeded": "Type a first name.",
+  "guAddChildAge": "Age",
+  "guAddChildAgeNeeded": "Pick their age.",
   "guAddChildYear": "School year (optional)",
   "guAddChildYearHint": "For example, Year 2",
   "guAddChildYearUnknown": "Type Kindergarten or a year from 1 to 5.",

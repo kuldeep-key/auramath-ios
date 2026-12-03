@@ -1741,7 +1741,7 @@ abstract class AppLocalizations {
   /// No description provided for @guAddChildBody.
   ///
   /// In en, this message translates to:
-  /// **'You agree for them, as their parent or guardian. Only a first name.'**
+  /// **'You agree for them, as their parent or guardian. Only a first name and their age.'**
   String get guAddChildBody;
 
   /// No description provided for @guAddChildName.
@@ -1755,6 +1755,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type a first name.'**
   String get guAddChildNameNeeded;
+
+  /// No description provided for @guAddChildAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Age'**
+  String get guAddChildAge;
+
+  /// No description provided for @guAddChildAgeNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick their age.'**
+  String get guAddChildAgeNeeded;
 
   /// No description provided for @guAddChildYear.
   ///
