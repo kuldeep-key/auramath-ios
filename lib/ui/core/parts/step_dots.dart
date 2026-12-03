@@ -7,13 +7,21 @@ import '../theme/tokens.dart';
 /// filled, the one the child is on wider, the rest open. Dots only: no
 /// number, no "Step 3 of 7", and nothing for a screen reader to count.
 class StepDots extends StatelessWidget {
-  const StepDots({super.key, required this.count, required this.at});
+  const StepDots({
+    super.key,
+    required this.count,
+    required this.at,
+    this.onBlue = false,
+  });
 
   /// How many steps this case has.
   final int count;
 
   /// The step the child is on, from 0; [count] once every step is done.
   final int at;
+
+  /// On the blue play world: done dots white, open ones a white ring.
+  final bool onBlue;
 
   static const _size = 10.0;
 
@@ -35,14 +43,18 @@ class StepDots extends StatelessWidget {
               width: i == at ? _size * 2.2 : _size,
               height: _size,
               decoration: BoxDecoration(
-                color: i < at
-                    ? AuraColors.blue
-                    : i == at
+                color: i == at
                     ? AuraColors.yellow
-                    : AuraColors.white,
+                    : i < at
+                    ? (onBlue ? AuraColors.white : AuraColors.blue)
+                    : (onBlue ? Colors.transparent : AuraColors.white),
                 borderRadius: BorderRadius.circular(_size),
                 border: Border.all(
-                  color: i == at ? AuraColors.yellowLip : AuraColors.blue,
+                  color: i == at
+                      ? AuraColors.yellowLip
+                      : onBlue
+                      ? AuraColors.white
+                      : AuraColors.blue,
                   width: 2,
                 ),
               ),

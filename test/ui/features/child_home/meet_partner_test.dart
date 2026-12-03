@@ -42,21 +42,30 @@ void main() {
   ) async {
     await show(tester, screen());
     expect(find.byKey(const Key('grownUpNote')), findsOneWidget);
+    // three short pages (audit 1 Dec): who I am and that I'm an AI first
     expect(
       find.textContaining("I'm a computer helper, an AI. I'm not a person."),
       findsOneWidget,
     );
-    expect(find.textContaining('I can make mistakes'), findsOneWidget);
-    expect(
-      find.textContaining('Your family can see your work.'),
-      findsOneWidget,
-    );
-    // read aloud as it opens, and again on a tap
+    expect(find.textContaining('I can make mistakes'), findsNothing);
+    expect(find.text("Let's start"), findsNothing);
+    // read aloud as it opens, and again on a tap: this page only
     expect(said.single, contains('an AI'));
+    expect(said.single, isNot(contains('mistakes')));
     await tapAndSettle(tester, find.text('Hear it again'));
     expect(said, hasLength(2));
     // the route reads the first only if read-aloud is on (20 Nov)
     expect(taps, [false, true]);
+    await tapAndSettle(tester, find.text('Next'));
+    expect(find.textContaining('I can make mistakes'), findsOneWidget);
+    expect(find.textContaining('an AI'), findsNothing);
+    expect(said.last, contains('mistakes'));
+    await tapAndSettle(tester, find.text('Next'));
+    expect(
+      find.textContaining('Your family can see your work.'),
+      findsOneWidget,
+    );
+    expect(find.text('Next'), findsNothing);
     final start = find.ancestor(
       of: find.text("Let's start"),
       matching: find.byType(AuraButton),
@@ -64,6 +73,27 @@ void main() {
     expect(tester.getSize(start).height, greaterThanOrEqualTo(56));
     await tapAndSettle(tester, find.text("Let's start"));
     expect(started, 1);
+  });
+
+  test('lines go in up to three pages, the first ones fuller', () {
+    expect(meetPages(const []), isEmpty);
+    expect(meetPages(const ['a']), [
+      ['a'],
+    ]);
+    expect(meetPages(const ['a', 'b']), [
+      ['a'],
+      ['b'],
+    ]);
+    expect(meetPages(const ['a', 'b', 'c', 'd']), [
+      ['a', 'b'],
+      ['c'],
+      ['d'],
+    ]);
+    expect(meetPages(const ['a', 'b', 'c', 'd', 'e']), [
+      ['a', 'b'],
+      ['c', 'd'],
+      ['e'],
+    ]);
   });
 
   testWidgets('the content bundle\'s lines replace the drafts', (tester) async {
@@ -125,6 +155,11 @@ void main() {
     );
     await settle(tester);
     expect(find.byType(MeetPartnerScreen), findsOneWidget);
+    // the pages before Let's start (as many as the served lines need)
+    while (find.text("Let's start").evaluate().isEmpty) {
+      await tester.tap(find.text('Next'));
+      await settle(tester);
+    }
     await tester.runAsync(() async {
       await tester.tap(find.text("Let's start"));
       await Future<void>.delayed(const Duration(milliseconds: 50));
