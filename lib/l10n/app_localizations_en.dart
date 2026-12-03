@@ -2580,7 +2580,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidBadgeCabinet => 'My badges';
 
   @override
-  String get kidCabinetEmpty => 'Your badges will live here.';
+  String get kidCabinetEmpty => 'Solve cases on your trail to earn badges.';
 
   @override
   String get kidTodaysBadge => 'Today\'s badge';

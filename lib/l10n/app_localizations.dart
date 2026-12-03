@@ -4522,10 +4522,10 @@ abstract class AppLocalizations {
   /// **'My badges'**
   String get kidBadgeCabinet;
 
-  /// DRAFT (REW-12): the cabinet with nothing earned yet. No outline, no count, no 'next to earn'.
+  /// DRAFT (REW-12, REW-13): the cabinet with nothing earned yet says how badges come. No outline, no count, no badge named before it is earned.
   ///
   /// In en, this message translates to:
-  /// **'Your badges will live here.'**
+  /// **'Solve cases on your trail to earn badges.'**
   String get kidCabinetEmpty;
 
   /// DRAFT (prototype 16 Nov) for Julia: the heading over the session badge (Y3).
