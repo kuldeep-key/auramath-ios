@@ -153,6 +153,49 @@ void main() {
     expect((drop.piece, drop.target), (Piece.gap, Target.barB));
   });
 
+  group('LES-13: every placing step works by taps alone', () {
+    testWidgets('tap Gap piece then the gap slot places the gap', (
+      tester,
+    ) async {
+      await pumpBoard(tester, placeGap);
+      await tester.tap(find.byKey(const Key('piece')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('gapSlot')));
+      final drop = inputs.single as PieceDropped;
+      expect((drop.piece, drop.target), (Piece.gap, Target.gapSlot));
+    });
+
+    testWidgets('tap Total piece then the total slot places the total', (
+      tester,
+    ) async {
+      await pumpBoard(
+        tester,
+        const LessonState(
+          step: LessonStep.placeTotal,
+          barA: true,
+          barB: true,
+          bSized: true,
+          gapPlaced: true,
+        ),
+      );
+      await tester.tap(find.byKey(const Key('piece')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('totalSlot')));
+      final drop = inputs.single as PieceDropped;
+      expect((drop.piece, drop.target), (Piece.total, Target.totalSlot));
+    });
+
+    testWidgets('a second tap on the piece puts it down again', (tester) async {
+      await pumpBoard(tester, placeGap);
+      await tester.tap(find.byKey(const Key('piece')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('piece')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('gapSlot')));
+      expect(inputs, isEmpty);
+    });
+  });
+
   testWidgets('tapping a target with no piece picked does nothing', (
     tester,
   ) async {
