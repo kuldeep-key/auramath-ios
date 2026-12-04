@@ -117,7 +117,12 @@ class _Column extends StatelessWidget {
         button: live,
         label: '$label: $count',
         child: GestureDetector(
-          onTap: onTap,
+          onTap: live
+              ? () {
+                  AuraHaptics.tap();
+                  onTap!();
+                }
+              : null,
           behavior: HitTestBehavior.opaque,
           child: Container(
             constraints: const BoxConstraints(minHeight: 120),

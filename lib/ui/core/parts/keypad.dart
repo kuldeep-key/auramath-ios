@@ -83,7 +83,10 @@ class _KeypadState extends State<Keypad> {
           excludeSemantics: label != null,
           child: GestureDetector(
             key: key,
-            onTap: onTap,
+            onTap: () {
+              AuraHaptics.tap();
+              onTap();
+            },
             child: PressScale(
               scale: 0.94,
               child: Container(
@@ -169,7 +172,10 @@ class _KeypadState extends State<Keypad> {
           label: label,
           child: GestureDetector(
             key: id,
-            onTap: onTap,
+            onTap: () {
+              AuraHaptics.tap();
+              onTap();
+            },
             child: PressScale(
               scale: 0.94,
               child: Container(

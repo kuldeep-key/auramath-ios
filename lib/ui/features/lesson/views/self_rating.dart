@@ -42,6 +42,7 @@ class SelfRating extends StatelessWidget {
                     ? null
                     : () {
                         AuraSound.tap();
+                        AuraHaptics.tap();
                         (onRate ?? vm.rate)(id);
                       },
               ),
