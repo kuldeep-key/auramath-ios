@@ -31,6 +31,8 @@ class BarBoard extends StatefulWidget {
     this.showHand = false,
     this.wobbles = 0,
     this.across = false,
+    this.patterns = false,
+    this.leftHand = false,
   });
 
   final ComparisonProblem problem;
@@ -45,6 +47,14 @@ class BarBoard extends StatefulWidget {
   /// Bars drawn across, not upright: a weight story (LES-04, CON-11).
   final bool across;
 
+  /// The grown-up's "Patterns on the bars" (NFR-03): A striped, B dotted,
+  /// so the two differ without their colour.
+  final bool patterns;
+
+  /// The grown-up's "Left-handed": the tray's undo key and sizing chips
+  /// swap sides, so the left thumb reaches undo.
+  final bool leftHand;
+
   @override
   State<BarBoard> createState() => _BarBoardState();
 }
@@ -53,6 +63,11 @@ class BarBoard extends StatefulWidget {
 enum _Landed { barA, barB, gap, total }
 
 class _BarBoardState extends State<BarBoard> {
+  BarPattern get _patternA =>
+      widget.patterns ? BarPattern.stripes : BarPattern.none;
+  BarPattern get _patternB =>
+      widget.patterns ? BarPattern.dots : BarPattern.none;
+
   BoardPiece? _armed;
   double? _dragStartY;
   double _dragDy = 0;
@@ -335,8 +350,12 @@ class _BarBoardState extends State<BarBoard> {
                 hA,
                 _zone(
                   _Zone.barA,
-                  (_) =>
-                      _grown(_cheered(0, const Bar(color: AuraColors.yellow))),
+                  (_) => _grown(
+                    _cheered(
+                      0,
+                      Bar(color: AuraColors.yellow, pattern: _patternA),
+                    ),
+                  ),
                   label: p.a.name,
                 ),
               ),
@@ -375,6 +394,7 @@ class _BarBoardState extends State<BarBoard> {
                       1,
                       Bar(
                         color: AuraColors.blue,
+                        pattern: _patternB,
                         childAlignment: Alignment.topCenter,
                         child: hB <= 40
                             ? null
@@ -773,7 +793,11 @@ class _BarBoardState extends State<BarBoard> {
                 _Zone.barA,
                 (_) => _cheered(
                   0,
-                  const Bar(color: AuraColors.yellow, across: true),
+                  Bar(
+                    color: AuraColors.yellow,
+                    across: true,
+                    pattern: _patternA,
+                  ),
                 ),
                 label: p.a.name,
               ),
@@ -805,6 +829,7 @@ class _BarBoardState extends State<BarBoard> {
                     1,
                     Bar(
                       color: AuraColors.blue,
+                      pattern: _patternB,
                       across: true,
                       child: Text(
                         s.bFound ? '${p.bValue} ${p.unit}' : '? ${p.unit}',
@@ -923,7 +948,9 @@ class _BarBoardState extends State<BarBoard> {
           if (_step == LessonStep.sizeB)
             Padding(
               // leaves the undo key its corner
-              padding: const EdgeInsets.only(left: 12, right: 68),
+              padding: widget.leftHand
+                  ? const EdgeInsets.only(left: 68, right: 12)
+                  : const EdgeInsets.only(left: 12, right: 68),
               child: Row(
                 children: [
                   Expanded(
@@ -944,7 +971,8 @@ class _BarBoardState extends State<BarBoard> {
             ),
           if (s.barB)
             Positioned(
-              right: 10,
+              left: widget.leftHand ? 10 : null,
+              right: widget.leftHand ? null : 10,
               child: Semantics(
                 button: true,
                 label: l.lessonUndo,

@@ -22,9 +22,19 @@ enum _Step { sent, streak, up, closed }
 /// shows the next case. [ProgressRepository.afterCase] decides which of
 /// the first three show.
 class AfterCaseScreen extends StatefulWidget {
-  const AfterCaseScreen({super.key, required this.after, this.onShared});
+  const AfterCaseScreen({
+    super.key,
+    required this.after,
+    this.onShared,
+    this.suggestStop = false,
+  });
 
   final AfterCase after;
+
+  /// A few cases done this sitting (SES-01, PAR-05): X1 says it is a good
+  /// place to stop and gives "Done for today" and "One more case" the same
+  /// size and colour. Stopping loses nothing; no reward sits by either.
+  final bool suggestStop;
 
   /// Y4 shows: the badge is sent to the grown-up (DAT-03 logs it as
   /// `badge_shared`).
@@ -104,7 +114,11 @@ class _AfterCaseScreenState extends State<AfterCaseScreen> {
         // the trail opens only from Home (JRN-03), so no way in here
         bottom: AuraButton(label: l.next, onPressed: _next),
       ),
-      _Step.closed => _CaseClosed(solved: a.solved, next: a.next),
+      _Step.closed => _CaseClosed(
+        solved: a.solved,
+        next: a.next,
+        suggestStop: widget.suggestStop,
+      ),
     };
   }
 }
@@ -112,10 +126,15 @@ class _AfterCaseScreenState extends State<AfterCaseScreen> {
 /// X1: the next case, and whether to take it now. A harder level than the
 /// one just solved says so ("a trickier one"); nothing names a level.
 class _CaseClosed extends StatelessWidget {
-  const _CaseClosed({required this.solved, required this.next});
+  const _CaseClosed({
+    required this.solved,
+    required this.next,
+    required this.suggestStop,
+  });
 
   final ComparisonProblem? solved;
   final ComparisonProblem next;
+  final bool suggestStop;
 
   @override
   Widget build(BuildContext context) {
@@ -128,12 +147,17 @@ class _CaseClosed extends StatelessWidget {
         tree &&
         solved?.storyId == next.storyId &&
         TrailStop.of(next) == TrailStop.trickyWords;
+    final ribbon = suggestStop
+        ? l.kidGoodPlaceToStop
+        : trickier
+        ? l.kidTrickierOne
+        : l.readyForNewCase;
     return AuraPage(
       play: true,
-      say: '${trickier ? l.kidTrickierOne : l.readyForNewCase} ${next.text}',
+      say: '$ribbon ${next.text}',
       top: Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: Ribbon(text: trickier ? l.kidTrickierOne : l.readyForNewCase),
+        child: Ribbon(text: ribbon),
       ),
       body: Center(
         child: Container(
@@ -170,8 +194,18 @@ class _CaseClosed extends StatelessWidget {
         ),
       ),
       bottom: ButtonStack([
+        // stopping first, and the two alike: neither is the "right" one
+        if (suggestStop)
+          AuraButton(
+            key: const Key('doneForToday'),
+            label: l.kidDoneForToday,
+            color: AuraButtonColor.white,
+            onPressed: () => context.go(Paths.home),
+          ),
         AuraButton(
-          label: l.kidLetsGo,
+          key: const Key('nextCase'),
+          label: suggestStop ? l.kidOneMoreCase : l.kidLetsGo,
+          color: suggestStop ? AuraButtonColor.white : AuraButtonColor.yellow,
           // a fresh `?s=` so a repeat of the same case builds a new lesson
           onPressed: () => context.go(
             Uri(
@@ -180,11 +214,12 @@ class _CaseClosed extends StatelessWidget {
             ).toString(),
           ),
         ),
-        AuraButton(
-          label: l.kidDoneForToday,
-          color: AuraButtonColor.white,
-          onPressed: () => context.go(Paths.home),
-        ),
+        if (!suggestStop)
+          AuraButton(
+            label: l.kidDoneForToday,
+            color: AuraButtonColor.white,
+            onPressed: () => context.go(Paths.home),
+          ),
       ]),
     );
   }

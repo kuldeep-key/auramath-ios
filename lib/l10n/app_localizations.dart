@@ -1276,6 +1276,30 @@ abstract class AppLocalizations {
   /// **'Accessibility: the lesson\'s keys grow'**
   String get guSetBigPadDetail;
 
+  /// No description provided for @guSetBarPatterns.
+  ///
+  /// In en, this message translates to:
+  /// **'Patterns on the bars'**
+  String get guSetBarPatterns;
+
+  /// No description provided for @guSetBarPatternsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility: stripes and dots, not only colour'**
+  String get guSetBarPatternsDetail;
+
+  /// No description provided for @guSetLeftHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Left-handed'**
+  String get guSetLeftHand;
+
+  /// No description provided for @guSetLeftHandDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The board\'s undo key moves to the left'**
+  String get guSetLeftHandDetail;
+
   /// No description provided for @guSetChangeHint.
   ///
   /// In en, this message translates to:
@@ -1741,7 +1765,7 @@ abstract class AppLocalizations {
   /// No description provided for @guAddChildBody.
   ///
   /// In en, this message translates to:
-  /// **'You agree for them, as their parent or guardian. Only a first name.'**
+  /// **'You agree for them, as their parent or guardian. Only a first name and their age.'**
   String get guAddChildBody;
 
   /// No description provided for @guAddChildName.
@@ -1755,6 +1779,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type a first name.'**
   String get guAddChildNameNeeded;
+
+  /// No description provided for @guAddChildAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Age'**
+  String get guAddChildAge;
+
+  /// No description provided for @guAddChildAgeNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick their age.'**
+  String get guAddChildAgeNeeded;
 
   /// No description provided for @guAddChildYear.
   ///
@@ -2877,6 +2913,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done for today'**
   String get kidDoneForToday;
+
+  /// SES-01, PAR-05: after a few cases in a sitting. Says stopping is fine; no count, no reward.
+  ///
+  /// In en, this message translates to:
+  /// **'Good place to stop, detective.'**
+  String get kidGoodPlaceToStop;
+
+  /// No description provided for @kidOneMoreCase.
+  ///
+  /// In en, this message translates to:
+  /// **'One more case'**
+  String get kidOneMoreCase;
 
   /// No description provided for @kidOnARoll.
   ///
@@ -4510,10 +4558,10 @@ abstract class AppLocalizations {
   /// **'My badges'**
   String get kidBadgeCabinet;
 
-  /// DRAFT (REW-12): the cabinet with nothing earned yet. No outline, no count, no 'next to earn'.
+  /// DRAFT (REW-12, REW-13): the cabinet with nothing earned yet says how badges come. No outline, no count, no badge named before it is earned.
   ///
   /// In en, this message translates to:
-  /// **'Your badges will live here.'**
+  /// **'Solve cases on your trail to earn badges.'**
   String get kidCabinetEmpty;
 
   /// DRAFT (prototype 16 Nov) for Julia: the heading over the session badge (Y3).

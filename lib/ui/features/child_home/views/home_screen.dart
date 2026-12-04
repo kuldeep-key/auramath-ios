@@ -106,7 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
     ) = widget;
     // REW-15: with the casebook's tile under the other two, a small phone
     // at large text has no room for the full-size figure: it shrinks, so
-    // the greeting stays whole above Keep going (NFR-04)
+    // the greeting stays whole above Keep going (NFR-04). The buttons'
+    // pictures over their words (JRN-02) take a little of that room.
     final small =
         casebook &&
         MediaQuery.sizeOf(context).height < 700 &&
@@ -169,12 +170,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   tutorId: tutorId,
                   kind: widget.tutorKind,
                   world: world,
-                  size: moment != null ? 110 : (small ? 170 : 220),
+                  size: moment != null ? 110 : (small ? 150 : 220),
                 ),
               ),
             )
           else
-            Float(child: me(moment != null ? 120 : (small ? 160 : 210))),
+            Float(child: me(moment != null ? 120 : (small ? 140 : 210))),
           ?moment,
           Ribbon(text: greeting ?? l.readyForNewCase),
         ],
@@ -193,49 +194,66 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             onPressed: () => context.go(play),
           ),
-          // Figma's icons don't fit beside the labels in a half-width button
-          // on a phone; they show where there is room (iPad).
+          // Every child button has its picture (JRN-02, audit 1 Dec): beside
+          // the words in a full-width button or where there is room (iPad),
+          // above them in a half-width button on a phone.
           if (trail || badges || casebook)
             LayoutBuilder(
               builder: (context, c) {
                 final roomy = c.maxWidth >= 420;
                 final tiles = [
                   if (trail)
-                    AuraButton(
+                    (
+                      key: null,
                       label: l.kidMyTrail,
-                      icon: roomy ? Icons.route_rounded : null,
-                      color: AuraButtonColor.white,
-                      onPressed: () => context.push(Paths.trail),
+                      icon: Icons.route_rounded,
+                      to: Paths.trail,
                     ),
                   if (badges)
-                    AuraButton(
+                    (
+                      key: null,
                       label: l.kidMyBadges,
-                      icon: roomy ? Icons.military_tech_rounded : null,
-                      color: AuraButtonColor.white,
-                      onPressed: () => context.push(Paths.badges),
+                      icon: Icons.military_tech_rounded,
+                      to: Paths.badges,
                     ),
                   if (casebook)
-                    AuraButton(
+                    (
                       key: const Key('casebookTile'),
                       label: l.kidMyCasebook,
-                      icon: roomy ? Icons.auto_stories_rounded : null,
-                      color: AuraButtonColor.white,
-                      onPressed: () => context.push(Paths.casebook),
+                      icon: Icons.auto_stories_rounded,
+                      to: Paths.casebook,
                     ),
                 ];
+                Widget tile(
+                  ({Key? key, String label, IconData icon, String to}) t, {
+                  required bool half,
+                }) => AuraButton(
+                  key: t.key,
+                  label: t.label,
+                  icon: t.icon,
+                  iconAbove: half && !roomy,
+                  color: AuraButtonColor.white,
+                  onPressed: () => context.push(t.to),
+                );
                 // three side by side only where each keeps its width (an
                 // iPad); on a phone the third goes under the first two
                 Widget row(List<Widget> ts) => Row(
                   spacing: 10,
                   children: [for (final t in ts) Expanded(child: t)],
                 );
+                final half = tiles.length > 1;
                 if (tiles.length < 3 || c.maxWidth >= 3 * 140 + 20) {
-                  return row(tiles);
+                  return row([for (final t in tiles) tile(t, half: half)]);
                 }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 12,
-                  children: [row(tiles.sublist(0, 2)), tiles[2]],
+                  children: [
+                    row([
+                      for (final t in tiles.sublist(0, 2)) tile(t, half: true),
+                    ]),
+                    tile(tiles[2], half: false),
+                  ],
                 );
               },
             ),

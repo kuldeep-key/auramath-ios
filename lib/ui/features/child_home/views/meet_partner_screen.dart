@@ -5,11 +5,14 @@ import '../../../core/motion/motion.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/ribbon.dart';
+import '../../../core/parts/step_dots.dart';
 import '../../../core/theme/tokens.dart';
 
 /// The first meeting (AI-07): with the grown-up there, the case partner
 /// says it is a computer helper, an AI, that Julia's team wrote its rules,
 /// that it can make mistakes, and that the grown-up can see the work.
+/// The lines come in up to three short pages, one idea each (audit 1 Dec),
+/// with step dots, Next, and Let's start on the last.
 // Draft: no Figma frame yet; built from the child's play screens.
 class MeetPartnerScreen extends StatefulWidget {
   const MeetPartnerScreen({
@@ -41,9 +44,36 @@ class MeetPartnerScreen extends StatefulWidget {
   State<MeetPartnerScreen> createState() => _MeetPartnerScreenState();
 }
 
+/// [lines] in up to three pages, the first pages taking one more line
+/// each when they don't share out evenly: four lines go 2, 1, 1.
+List<List<String>> meetPages(List<String> lines) {
+  if (lines.isEmpty) return const [];
+  final n = lines.length < 3 ? lines.length : 3;
+  final base = lines.length ~/ n;
+  final extra = lines.length % n;
+  final pages = <List<String>>[];
+  var at = 0;
+  for (var i = 0; i < n; i++) {
+    final size = base + (i < extra ? 1 : 0);
+    pages.add(lines.sublist(at, at + size));
+    at += size;
+  }
+  return pages;
+}
+
 class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
   List<String> _lines = const [];
   bool _said = false;
+  int _page = 0;
+
+  List<List<String>> get _pages => meetPages(_lines);
+  String get _shown => _pages.isEmpty ? '' : _pages[_page].join(' ');
+  bool get _last => _page >= _pages.length - 1;
+
+  void _next() {
+    setState(() => _page++);
+    if (widget.readAloud) widget.onSay(_shown, tapped: false);
+  }
 
   /// Runs again whenever something the screen reads changes (the voice,
   /// the text size): the lines are read each time, and said only once.
@@ -54,9 +84,10 @@ class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
     _lines = widget.served.isNotEmpty
         ? widget.served
         : [l.kidMeetLine1, l.kidMeetLine2, l.kidMeetLine3, l.kidMeetLine4];
+    if (_page >= _pages.length) _page = 0;
     if (widget.readAloud && !_said) {
       _said = true;
-      widget.onSay(_lines.join(' '), tapped: false);
+      widget.onSay(_shown, tapped: false);
     }
   }
 
@@ -66,7 +97,7 @@ class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
     return AuraPage(
       play: true,
       // the prototype's Meet: a white pill saying the family is here, the
-      // tutor talking, the ribbon, and the lines as one paragraph
+      // tutor talking, the ribbon, and this page's lines
       top: Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Center(
@@ -112,11 +143,14 @@ class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              _lines.join(' '),
+              _shown,
+              key: ValueKey('meetPage$_page'),
               textAlign: TextAlign.center,
-              style: AuraText.play.copyWith(fontSize: 20, height: 1.3),
+              style: AuraText.play.copyWith(fontSize: 22, height: 1.3),
             ),
           ),
+          if (_pages.length > 1)
+            StepDots(count: _pages.length, at: _page, onBlue: true),
         ],
       ),
       bottom: Column(
@@ -131,9 +165,11 @@ class _MeetPartnerScreenState extends State<MeetPartnerScreen> {
               color: AuraColors.navy,
             ),
             color: AuraButtonColor.white,
-            onPressed: () => widget.onSay(_lines.join(' '), tapped: true),
+            onPressed: () => widget.onSay(_shown, tapped: true),
           ),
-          AuraButton(label: l.kidMeetStart, onPressed: widget.onStart),
+          _last
+              ? AuraButton(label: l.kidMeetStart, onPressed: widget.onStart)
+              : AuraButton(label: l.next, onPressed: _next),
         ],
       ),
     );

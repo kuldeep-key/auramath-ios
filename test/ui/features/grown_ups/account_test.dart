@@ -62,12 +62,15 @@ void main() {
       await tester.tap(find.textContaining('I am this child'));
       await tester.pump();
       await tester.enterText(find.byType(TextField).first, ' Zoe ');
+      await tester.tap(find.text('8'));
       await tester.enterText(find.byType(TextField).last, 'Year 3');
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(g.bodyOf('POST /api/parent/consent'), {'noticeVersion': 'v1'});
+      // the age too, so Grown-ups never shows "Age: Not set" (audit 1 Dec)
       expect(g.bodyOf('POST /api/children'), {
         'displayName': 'Zoe',
+        'age': 8,
         'schoolYear': 'year_3',
       });
       expect(find.text('went to ${Paths.grownUps}'), findsOneWidget);
@@ -95,7 +98,11 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('Type a first name.'), findsOneWidget);
+      expect(find.text('Pick their age.'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'Zoë');
+      await tester.tap(find.text('7'));
+      await tester.pump();
+      expect(find.text('Pick their age.'), findsNothing);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(

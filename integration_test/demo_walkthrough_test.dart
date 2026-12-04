@@ -165,7 +165,11 @@ void main() {
     // ---- Home, then a case
     await hold(3000); // Home with the tutor greeting
     await tapAny(['Keep going']);
-    await maybeTap(["Let's start"], seconds: 6); // the first meeting
+    // the first meeting, in short pages
+    while (await maybeTap(['Next'], seconds: 3)) {
+      await hold(1500);
+    }
+    await maybeTap(["Let's start"], seconds: 6);
     await hold(4000); // the story is read along
     await tapAny(["Let's draw it", "Got it, let's draw", "Let's draw"]);
     await hold(1500);

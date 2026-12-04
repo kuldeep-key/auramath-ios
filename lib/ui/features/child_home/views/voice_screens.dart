@@ -6,6 +6,7 @@ import '../../../../routing/paths.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
+import '../../../core/parts/ribbon.dart';
 import '../../../core/theme/tokens.dart';
 import 'play_moment.dart';
 
@@ -21,7 +22,6 @@ class SoundScreen extends StatelessWidget {
     return _Notice(
       icon: Icons.volume_off_rounded,
       iconColor: AuraColors.blue,
-      tint: AuraColors.blueTint,
       title: l.kidSoundOff,
       body: l.kidSoundOffBody,
       // the prototype's Sound: a still picture, no speaker (the sound is
@@ -34,9 +34,8 @@ class SoundScreen extends StatelessWidget {
           leading: const Icon(
             Icons.volume_up_rounded,
             size: 25.6,
-            color: AuraColors.white,
+            color: AuraColors.buttonYellowText,
           ),
-          color: AuraButtonColor.blue,
           onPressed: () => _leave(context, 'sound_on'),
         ),
         AuraButton(
@@ -60,13 +59,11 @@ class NoVoiceScreen extends StatelessWidget {
     return _Notice(
       icon: Icons.record_voice_over_outlined,
       iconColor: AuraColors.yellowInk,
-      tint: AuraColors.yellowTint,
       title: l.kidVoiceResting,
       body: l.kidVoiceRestingBody,
       buttons: [
         AuraButton(
           label: l.kidOkLetsGo,
-          color: AuraButtonColor.blue,
           onPressed: () => _leave(context, null),
         ),
       ],
@@ -78,11 +75,13 @@ class NoVoiceScreen extends StatelessWidget {
 void _leave(BuildContext context, String? choice) =>
     context.canPop() ? context.pop(choice) : context.go(Paths.home);
 
+/// A notice in the child's blue world (audit 1 Dec, restyle only): the
+/// picture in a white disc, the title on a ribbon, the line in white, and
+/// the main action yellow, as on Home and the after-case screens.
 class _Notice extends StatelessWidget {
   const _Notice({
     required this.icon,
     required this.iconColor,
-    required this.tint,
     required this.title,
     required this.body,
     required this.buttons,
@@ -98,7 +97,6 @@ class _Notice extends StatelessWidget {
 
   final IconData icon;
   final Color iconColor;
-  final Color tint;
   final String title;
   final String body;
   final List<Widget> buttons;
@@ -106,34 +104,30 @@ class _Notice extends StatelessWidget {
   Widget get picture => Container(
     width: 120,
     height: 120,
-    decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+    decoration: BoxDecoration(
+      color: AuraColors.white,
+      shape: BoxShape.circle,
+      border: Border.all(color: AuraColors.navy, width: 3),
+      boxShadow: const [
+        BoxShadow(color: AuraColors.navy, offset: Offset(0, 5)),
+      ],
+    ),
     child: Icon(icon, size: 64, color: iconColor),
   );
 
   @override
   Widget build(BuildContext context) => AuraPage(
+    play: true,
     say: speaker ? '$title $body' : null,
     body: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: 18,
       children: [
         if (still) picture else Float(child: picture),
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: AuraText.playTitle,
-          ),
-        ),
-        Text(
-          body,
-          textAlign: TextAlign.center,
-          style: AuraText.play.copyWith(color: AuraColors.mute),
-        ),
-        const SizedBox(height: 2),
-        SizedBox(width: double.infinity, child: ButtonStack(buttons)),
+        Semantics(header: true, child: Ribbon(text: title)),
+        PlayLine(body),
       ],
     ),
+    bottom: ButtonStack(buttons),
   );
 }

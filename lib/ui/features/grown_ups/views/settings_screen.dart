@@ -254,7 +254,8 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
   }
 }
 
-/// This phone's bigger pad (a switch), saved at once on the phone.
+/// This phone's lesson switches, each saved at once on the phone: the
+/// bigger pad, patterns on the bars, and the left-handed tray.
 class _PadCard extends StatefulWidget {
   const _PadCard({required this.initial, required this.save});
 
@@ -268,20 +269,38 @@ class _PadCard extends StatefulWidget {
 class _PadCardState extends State<_PadCard> {
   late LessonPrefs _p = widget.initial;
 
+  void _set(LessonPrefs p) {
+    setState(() => _p = p);
+    widget.save(_p);
+    AuraToast.show(context, AppLocalizations.of(context)!.guSaved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     return GuCard(
-      child: SwitchRow(
-        label: l.guSetBigPad,
-        detail: l.guSetBigPadDetail,
-        value: _p.biggerPad,
-        divider: false,
-        onChanged: (v) {
-          setState(() => _p = _p.copyWith(biggerPad: v));
-          widget.save(_p);
-          AuraToast.show(context, l.guSaved);
-        },
+      child: Column(
+        children: [
+          SwitchRow(
+            label: l.guSetBigPad,
+            detail: l.guSetBigPadDetail,
+            value: _p.biggerPad,
+            onChanged: (v) => _set(_p.copyWith(biggerPad: v)),
+          ),
+          SwitchRow(
+            label: l.guSetBarPatterns,
+            detail: l.guSetBarPatternsDetail,
+            value: _p.barPatterns,
+            onChanged: (v) => _set(_p.copyWith(barPatterns: v)),
+          ),
+          SwitchRow(
+            label: l.guSetLeftHand,
+            detail: l.guSetLeftHandDetail,
+            value: _p.leftHand,
+            divider: false,
+            onChanged: (v) => _set(_p.copyWith(leftHand: v)),
+          ),
+        ],
       ),
     );
   }

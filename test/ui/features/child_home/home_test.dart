@@ -38,6 +38,29 @@ void main() {
     expect(find.text('went to ${Paths.badges}'), findsOneWidget);
   });
 
+  testWidgets('JRN-02: every child button has its picture on a phone, '
+      'Keep going the one big action', (tester) async {
+    // show() is an iPhone 15 width: the old rule hid these under 420 pt
+    await show(
+      tester,
+      const HomeScreen(name: 'Mira', grownUps: Paths.kids, casebook: true),
+    );
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.route_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.military_tech_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.auto_stories_rounded), findsOneWidget);
+    // the half-width pair carries its picture above the words
+    expect(
+      tester.getCenter(find.byIcon(Icons.route_rounded)).dy,
+      lessThan(tester.getCenter(find.text('My trail')).dy),
+    );
+    // the full-width casebook keeps its picture beside them
+    expect(
+      tester.getCenter(find.byIcon(Icons.auto_stories_rounded)).dx,
+      greaterThan(tester.getCenter(find.text('My casebook')).dx),
+    );
+  });
+
   testWidgets('each button hides while its flag is off', (tester) async {
     await show(
       tester,

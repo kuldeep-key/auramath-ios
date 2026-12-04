@@ -94,12 +94,11 @@ void main() {
     await tester.pump();
     const sheet = Key('auraSheet');
     expect(lift(tester, sheet), closeTo(1.1, 0.01)); // 110 % below
-    double scrim() =>
-        tester
-            .widgetList<ColoredBox>(find.byType(ColoredBox))
-            .map((b) => b.color)
-            .firstWhere((c) => c.b > 0.4 && c.r < 0.1)
-            .a;
+    double scrim() => tester
+        .widgetList<ColoredBox>(find.byType(ColoredBox))
+        .map((b) => b.color)
+        .firstWhere((c) => c.b > 0.4 && c.r < 0.1)
+        .a;
     await tester.pump(const Duration(milliseconds: 250));
     expect(scrim(), closeTo(AuraSheetRoute.scrim.a, 0.01)); // fully in
     expect(lift(tester, sheet), greaterThan(-0.05));

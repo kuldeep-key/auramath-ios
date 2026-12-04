@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../motion/motion.dart';
 import '../theme/tokens.dart';
 
+/// A mark on a bar besides its colour (NFR-03, audit 1 Dec): bar A's
+/// stripes and bar B's dots, with the grown-up's "Patterns on the bars".
+enum BarPattern { none, stripes, dots }
+
 /// One bar of the model: rounded on top, square-ish at the base, with an
 /// inset shade along the bottom and the prototype's soft light stripe
 /// (`.bar::after`: 8 wide, 12 in, white at 35 %). Figma: Prototype parts › Bar.
@@ -13,6 +17,7 @@ class Bar extends StatelessWidget {
     this.child,
     this.across = false,
     this.childAlignment = Alignment.center,
+    this.pattern = BarPattern.none,
   });
 
   final Color color;
@@ -24,10 +29,14 @@ class Bar extends StatelessWidget {
   /// Where [child] sits: the prototype puts B's "? cm" near the top.
   final Alignment childAlignment;
 
+  /// Drawn over the colour, so the two bars differ without it.
+  final BarPattern pattern;
+
   static const _stripe = Color(0x59FFFFFF);
 
   @override
   Widget build(BuildContext context) => Container(
+    clipBehavior: pattern == BarPattern.none ? Clip.none : Clip.antiAlias,
     decoration: BoxDecoration(
       color: color,
       borderRadius: across
@@ -52,6 +61,11 @@ class Bar extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
+            if (pattern != BarPattern.none)
+              CustomPaint(
+                key: ValueKey('pattern-${pattern.name}'),
+                painter: _PatternPainter(pattern),
+              ),
             if (stripe)
               Positioned(
                 left: across ? 10 : 12,
@@ -73,6 +87,43 @@ class Bar extends StatelessWidget {
       },
     ),
   );
+}
+
+/// Bar A's diagonal stripes or bar B's dots over the colour: dark stripes
+/// (white ones vanish on yellow), white dots, each every 10 pt.
+class _PatternPainter extends CustomPainter {
+  _PatternPainter(this.pattern);
+
+  final BarPattern pattern;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    switch (pattern) {
+      case BarPattern.none:
+        return;
+      case BarPattern.stripes:
+        final paint = Paint()
+          ..color = const Color(0x383A2600)
+          ..strokeWidth = 3;
+        for (var x = -size.height; x < size.width; x += 10) {
+          canvas.drawLine(
+            Offset(x, size.height),
+            Offset(x + size.height, 0),
+            paint,
+          );
+        }
+      case BarPattern.dots:
+        final paint = Paint()..color = const Color(0x66FFFFFF);
+        for (var y = 5.0; y < size.height; y += 10) {
+          for (var x = 5.0; x < size.width; x += 10) {
+            canvas.drawCircle(Offset(x, y), 2, paint);
+          }
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PatternPainter old) => old.pattern != pattern;
 }
 
 /// A dashed drop zone with a quiet label. Figma: Prototype parts › Bar slot.

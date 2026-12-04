@@ -21,6 +21,7 @@ void main() {
   ];
 
   void none(LessonViewModel vm) {}
+  final measured = <String>{};
   for (final (name, inputs, then) in [
     ('lesson_question', const <LessonInput>[], none),
     ('lesson_board_draw', const [Started()], none),
@@ -63,8 +64,27 @@ void main() {
         name,
         LessonFlow(vm: vm, onHome: () {}, onFinished: (_) {}),
       );
+      // by name too, the two the audit of 1 Dec asked about: "Help me" and
+      // the question strip's "See", wherever they show
+      final semantics = tester.ensureSemantics();
+      for (final label in ['Help me', 'See the question']) {
+        for (final e in find.bySemanticsLabel(label).evaluate()) {
+          final size = tester.getSize(find.byElementPredicate((x) => x == e));
+          expect(
+            size.width >= 56 && size.height >= 56,
+            isTrue,
+            reason: '$label on $name is $size',
+          );
+          measured.add(label);
+        }
+      }
+      semantics.dispose();
     });
   }
+
+  test('Help me and See were both found and measured', () {
+    expect(measured, {'Help me', 'See the question'});
+  });
 
   test('the 56 pt check covers the lesson and the child\'s home', () {
     expect(isChildShot('lesson_board_draw'), isTrue);

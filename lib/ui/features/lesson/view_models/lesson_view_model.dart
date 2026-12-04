@@ -183,6 +183,21 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   ApiException? startError;
   LessonState get state => _state;
   Pack get pack => _pack;
+
+  /// The steps of this case, in order (the step dots, REW-03).
+  List<LessonStep> get steps => lessonSteps(_pack, _problem);
+
+  /// Where the child is in [steps], from 0: during a side lesson, the step
+  /// it returns to. [steps]' length once solved; null before the first.
+  int? get stepAt {
+    final s = _state;
+    if (s.step == LessonStep.solved) return steps.length;
+    final i = steps.indexOf(
+      s.step == LessonStep.sideLesson ? s.returnStep ?? s.step : s.step,
+    );
+    return i < 0 ? null : i;
+  }
+
   SessionRepository get sessions => _sessions;
 
   /// Events saved for the current session.
@@ -1102,6 +1117,12 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
 
   /// The grown-up's "Bigger number pad" (Settings).
   bool biggerPad = false;
+
+  /// The grown-up's "Patterns on the bars" (Settings, this phone).
+  bool barPatterns = false;
+
+  /// The grown-up's "Left-handed" (Settings, this phone).
+  bool leftHand = false;
 
   /// The child's tutor (TTR-01), who cheers on "case cracked": its id and
   /// kind in tutors.yaml. The route sets it; the default teacher until then.

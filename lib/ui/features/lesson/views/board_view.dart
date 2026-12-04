@@ -11,6 +11,7 @@ import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/keypad.dart';
 import '../../../core/parts/lesson_header.dart';
 import '../../../core/parts/question_strip.dart';
+import '../../../core/parts/step_dots.dart';
 import '../../../core/parts/standing_button.dart';
 import '../../../core/theme/tokens.dart';
 import '../view_models/lesson_view_model.dart';
@@ -105,7 +106,13 @@ class _BoardViewState extends State<BoardView> {
                   onSound: vm.sound,
                   onHome: widget.onHome,
                 ),
-                const SizedBox(height: 12),
+                if (vm.stepAt case final at?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 6),
+                    child: StepDots(count: vm.steps.length, at: at),
+                  )
+                else
+                  const SizedBox(height: 12),
                 _arrive(
                   duration: 650,
                   builder: (t, child) => Opacity(
@@ -155,6 +162,8 @@ class _BoardViewState extends State<BoardView> {
                       wobbles: vm.wobbles,
                       // across for a weight story (LES-04, CON-11)
                       across: p.isMass && vm.weightStories,
+                      patterns: vm.barPatterns,
+                      leftHand: vm.leftHand,
                     ),
                   ),
                 ),

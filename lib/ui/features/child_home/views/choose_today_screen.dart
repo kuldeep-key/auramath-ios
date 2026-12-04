@@ -16,8 +16,10 @@ import '../../../core/theme/tokens.dart';
 /// its time here. After the starting check it shows inside the lesson,
 /// which handles the choice ([onStory], [onQuick]).
 /// Figma: A3 (journey 4.2); its "Taking away" is part of Quick sums.
-/// Drawn as the prototype's A3 (16 Nov): the lesson's header, then two
-/// big tiles, the first blue, the second white, popping in 100 ms apart.
+/// Drawn as the prototype's A3 (16 Nov) in the child's blue world (audit
+/// 1 Dec, restyle only): the lesson's header, then two big tiles, the
+/// first yellow (the play world's main action), the second white, popping
+/// in 100 ms apart.
 /// Behind the flag `quick_sums`.
 class ChooseTodayScreen extends StatefulWidget {
   const ChooseTodayScreen({
@@ -65,7 +67,7 @@ class _ChooseTodayScreenState extends State<ChooseTodayScreen> {
       key: Key(widget.suggestQuickSums ? 'todayQuick' : 'todayStory'),
       label: widget.suggestQuickSums ? l.kidTodayQuick : l.kidTodayStory,
       art: widget.suggestQuickSums ? '➕➖' : '🍋🌳',
-      blue: true,
+      first: true,
       onTap: widget.suggestQuickSums
           ? () => go(Paths.quickSums, widget.onQuick)
           : () => go(Paths.lessonNext, widget.onStory),
@@ -74,13 +76,14 @@ class _ChooseTodayScreenState extends State<ChooseTodayScreen> {
       key: Key(widget.suggestQuickSums ? 'todayStory' : 'todayQuick'),
       label: widget.suggestQuickSums ? l.kidTodayStory : l.kidTodayQuick,
       art: widget.suggestQuickSums ? '🍋🌳' : '➕➖',
-      blue: false,
+      first: false,
       delay: const Duration(milliseconds: 100),
       onTap: widget.suggestQuickSums
           ? () => go(Paths.lessonNext, widget.onStory)
           : () => go(Paths.quickSums, widget.onQuick),
     );
     return AuraPage(
+      play: true,
       top: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: LessonHeader(
@@ -102,20 +105,21 @@ class _ChooseTodayScreenState extends State<ChooseTodayScreen> {
 }
 
 /// A choice on A3 (the prototype's `.tile`): radius 22, a navy edge and
-/// 6 pt lip, the picture over the words; [blue] is the suggestion.
+/// 6 pt lip, the picture over the words; [first], the suggestion, is
+/// yellow on the blue world.
 class _TodayTile extends StatelessWidget {
   const _TodayTile({
     super.key,
     required this.label,
     required this.art,
-    required this.blue,
+    required this.first,
     required this.onTap,
     this.delay = Duration.zero,
   });
 
   final String label;
   final String art;
-  final bool blue;
+  final bool first;
   final VoidCallback onTap;
   final Duration delay;
 
@@ -135,17 +139,17 @@ class _TodayTile extends StatelessWidget {
         },
         child: PressScale(
           child: Container(
-            constraints: BoxConstraints(minHeight: blue ? 190 : 150),
+            constraints: BoxConstraints(minHeight: first ? 190 : 150),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: blue
+              gradient: first
                   ? const LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [AuraColors.tileBlueTop, AuraColors.blue],
+                      colors: [AuraColors.yellowTop, AuraColors.yellowBottom],
                     )
                   : null,
-              color: blue ? null : AuraColors.white,
+              color: first ? null : AuraColors.white,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: AuraColors.navy, width: 3),
               boxShadow: const [
@@ -156,12 +160,14 @@ class _TodayTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 8,
               children: [
-                Text(art, style: TextStyle(fontSize: blue ? 70 : 54)),
+                Text(art, style: TextStyle(fontSize: first ? 70 : 54)),
                 Text(
                   label,
                   textAlign: TextAlign.center,
                   style: AuraText.button.copyWith(
-                    color: blue ? AuraColors.white : AuraColors.navy,
+                    color: first
+                        ? AuraColors.buttonYellowText
+                        : AuraColors.navy,
                   ),
                 ),
               ],

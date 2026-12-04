@@ -245,6 +245,10 @@
   "guSaved": "Saved",
   "guSetBigPad": "Bigger number pad",
   "guSetBigPadDetail": "Accessibility: the lesson's keys grow",
+  "guSetBarPatterns": "Patterns on the bars",
+  "guSetBarPatternsDetail": "Accessibility: stripes and dots, not only colour",
+  "guSetLeftHand": "Left-handed",
+  "guSetLeftHandDetail": "The board's undo key moves to the left",
   "guSetChangeHint": "Changes the setting",
   "guFamilyAndPhones": "Family and phones",
   "guChildPlan": "{name}'s plan",
@@ -342,9 +346,11 @@
   "guBrowserGone": "That browser is already signed out.",
 
   "guAddChildTitle": "Add a child",
-  "guAddChildBody": "You agree for them, as their parent or guardian. Only a first name.",
+  "guAddChildBody": "You agree for them, as their parent or guardian. Only a first name and their age.",
   "guAddChildName": "First name",
   "guAddChildNameNeeded": "Type a first name.",
+  "guAddChildAge": "Age",
+  "guAddChildAgeNeeded": "Pick their age.",
   "guAddChildYear": "School year (optional)",
   "guAddChildYearHint": "For example, Year 2",
   "guAddChildYearUnknown": "Type Kindergarten or a year from 1 to 5.",
@@ -576,6 +582,11 @@
   "kidSameTreesWatchWords": "Same trees. Watch the words!",
   "kidLetsGo": "Let's go",
   "kidDoneForToday": "Done for today",
+  "kidGoodPlaceToStop": "Good place to stop, detective.",
+  "@kidGoodPlaceToStop": {
+    "description": "SES-01, PAR-05: after a few cases in a sitting. Says stopping is fine; no count, no reward."
+  },
+  "kidOneMoreCase": "One more case",
   "kidOnARoll": "On a roll!",
   "kidCaseAfterCase": "Case after case. Detective work!",
   "kidTryNewSkill": "Try a new skill",
@@ -1084,9 +1095,9 @@
   "@kidBadgeCabinet": {
     "description": "DRAFT (REW-12): the cabinet's title. Earned badges only; never a count."
   },
-  "kidCabinetEmpty": "Your badges will live here.",
+  "kidCabinetEmpty": "Solve cases on your trail to earn badges.",
   "@kidCabinetEmpty": {
-    "description": "DRAFT (REW-12): the cabinet with nothing earned yet. No outline, no count, no 'next to earn'."
+    "description": "DRAFT (REW-12, REW-13): the cabinet with nothing earned yet says how badges come. No outline, no count, no badge named before it is earned."
   },  "kidTodaysBadge": "Today's badge",
   "@kidTodaysBadge": {
     "description": "DRAFT (prototype 16 Nov) for Julia: the heading over the session badge (Y3)."

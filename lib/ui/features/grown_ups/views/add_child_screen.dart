@@ -7,12 +7,15 @@ import '../../../../routing/paths.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/aura_text_field.dart';
+import '../../setup/views/age_screen.dart' show AgeChips, setupAges;
 import '../../setup/views/year_screen.dart' show yearIdFrom;
 import '../../setup/views/setup_parts.dart' show ConsentCheck;
+import '../../../core/theme/tokens.dart';
 import 'parts.dart';
 
-/// AddChild (667:87): a first name, and the school year if the grown-up
-/// wants (typed, sent as its id). "I agree" records the
+/// AddChild (667:87): a first name, their age (as setup asks it, so
+/// Grown-ups never shows "Age: Not set" for a child added here), and the
+/// school year if the grown-up wants (typed, sent as its id). "I agree" records the
 /// grown-up's consent first if this account has none yet.
 class AddChildScreen extends StatefulWidget {
   const AddChildScreen({super.key, required this.family});
@@ -26,11 +29,13 @@ class AddChildScreen extends StatefulWidget {
 class _AddChildScreenState extends State<AddChildScreen> {
   final _name = TextEditingController();
   final _year = TextEditingController();
+  int? _age;
   bool _busy = false;
 
   /// The prototype's tick: "I am this child's parent or guardian".
   bool _agreed = false;
   String? _nameError;
+  String? _ageError;
   String? _yearError;
   Object? _error;
 
@@ -47,21 +52,26 @@ class _AddChildScreenState extends State<AddChildScreen> {
     final year = typed.isEmpty ? null : yearIdFrom(typed);
     final l = AppLocalizations.of(context)!;
     final badYear = typed.isNotEmpty && year == null;
-    if (name.isEmpty || badYear) {
+    if (name.isEmpty || _age == null || badYear) {
       setState(() {
         _nameError = name.isEmpty ? l.guAddChildNameNeeded : null;
+        _ageError = _age == null ? l.guAddChildAgeNeeded : null;
         _yearError = badYear ? l.guAddChildYearUnknown : null;
       });
       return;
     }
     setState(() {
       _busy = true;
-      _nameError = _yearError = null;
+      _nameError = _ageError = _yearError = null;
       _error = null;
     });
     try {
       await widget.family.giveConsent();
-      await widget.family.addChild({'displayName': name, 'schoolYear': ?year});
+      await widget.family.addChild({
+        'displayName': name,
+        'age': _age,
+        'schoolYear': ?year,
+      });
       if (mounted) popOr(context, Paths.grownUps);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e);
@@ -86,6 +96,26 @@ class _AddChildScreenState extends State<AddChildScreen> {
             textInputAction: TextInputAction.next,
             error: _nameError,
           ),
+          SectionLabel(l.guAddChildAge),
+          AgeChips(
+            ages: setupAges,
+            selected: _age,
+            onPick: (age) => setState(() {
+              _age = age;
+              _ageError = null;
+            }),
+          ),
+          if (_ageError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _ageError!,
+                // as a text field's own error reads
+                style: AuraText.small.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           AuraTextField(
             label: l.guAddChildYear,

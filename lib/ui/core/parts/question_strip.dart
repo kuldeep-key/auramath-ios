@@ -133,23 +133,28 @@ class QuestionStrip extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip(this.chip);
-
-  final StripChip chip;
-
-  static const _tintInk = Color(0xFF8B7A4A);
-  static const _blueTintInk = Color(0xFF7D8BB8);
-  static const _litYellowInk = Color(0xFF3B2800);
-
-  @override
-  Widget build(BuildContext context) {
-    final (fill, ink) = switch ((chip.kind, chip.lit)) {
+/// A chip's fill and words: lit in the bar's own colour, else pale. Each
+/// pair is 4.5:1 or more (NFR-04); the theme's contrast test checks them.
+(Color fill, Color ink) chipColours(StripChipKind kind, {required bool lit}) =>
+    switch ((kind, lit)) {
       (StripChipKind.a, true) => (AuraColors.yellow, _litYellowInk),
       (_, true) => (AuraColors.blue, AuraColors.white),
       (StripChipKind.b, false) => (AuraColors.blueTint, _blueTintInk),
       (_, false) => (AuraColors.yellowTint, _tintInk),
     };
+
+const _tintInk = Color(0xFF6B5C30);
+const _blueTintInk = Color(0xFF4F5D8A);
+const _litYellowInk = Color(0xFF3B2800);
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.chip);
+
+  final StripChip chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fill, ink) = chipColours(chip.kind, lit: chip.lit);
     const lightUp = Duration(milliseconds: 300);
     return AnimatedScale(
       // a chip lighting up grows a touch (the prototype's .chip.on)

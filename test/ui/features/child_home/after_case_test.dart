@@ -1,6 +1,8 @@
 import 'package:auramath/data/repositories/progress_repository.dart';
 import 'package:auramath/routing/paths.dart';
 import 'package:auramath/ui/features/child_home/views/after_case_screen.dart';
+import 'package:auramath/ui/core/parts/aura_button.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lesson/fakes.dart';
@@ -44,6 +46,49 @@ void main() {
       'child_home_after_closed',
       AfterCaseScreen(after: after()),
     );
+    await shots(
+      tester,
+      'child_home_after_stop',
+      AfterCaseScreen(after: after(), suggestStop: true),
+    );
+  });
+
+  group('SES-01, PAR-05: a good place to stop', () {
+    testWidgets('before it: Let\'s go is the big one, as today', (
+      tester,
+    ) async {
+      await show(tester, AfterCaseScreen(after: after()));
+      expect(find.text('Good place to stop, detective.'), findsNothing);
+      expect(find.text("Let's go"), findsOneWidget);
+      expect(find.text('One more case'), findsNothing);
+    });
+
+    testWidgets('after a few cases: the line, and two equal buttons', (
+      tester,
+    ) async {
+      await show(tester, AfterCaseScreen(after: after(), suggestStop: true));
+      expect(find.text('Good place to stop, detective.'), findsOneWidget);
+      final done = find.byKey(const Key('doneForToday'));
+      final more = find.byKey(const Key('nextCase'));
+      expect(find.text('Done for today'), findsOneWidget);
+      expect(find.text('One more case'), findsOneWidget);
+      expect(find.text("Let's go"), findsNothing);
+      expect(tester.getSize(done), tester.getSize(more));
+      final colours = [
+        for (final f in [done, more]) tester.widget<AuraButton>(f).color,
+      ];
+      expect(colours, [AuraButtonColor.white, AuraButtonColor.white]);
+      // stopping is offered first
+      expect(tester.getTopLeft(done).dy, lessThan(tester.getTopLeft(more).dy));
+      await tapAndSettle(tester, done);
+      expect(find.text('went to ${Paths.home}'), findsOneWidget);
+    });
+
+    testWidgets('One more case opens the next case', (tester) async {
+      await show(tester, AfterCaseScreen(after: after(), suggestStop: true));
+      await tapAndSettle(tester, find.text('One more case'));
+      expect(find.textContaining('went to /lesson/shorter'), findsOneWidget);
+    });
   });
 
   testWidgets('DAT-03: Y4 hands on the badge it sent, once; none without Y4', (

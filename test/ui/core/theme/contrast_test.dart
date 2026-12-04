@@ -1,3 +1,4 @@
+import 'package:auramath/ui/core/parts/question_strip.dart';
 import 'package:auramath/ui/core/theme/contrast.dart';
 import 'package:auramath/ui/core/theme/tokens.dart';
 import 'package:flutter/painting.dart';
@@ -31,6 +32,20 @@ void main() {
   for (final (name, fg, bg) in largeBold) {
     test('large bold text $name meets 3.0', () {
       expect(contrastRatio(fg, bg), greaterThanOrEqualTo(3.0));
+    });
+  }
+
+  // the question's chips above the board: "107 taller" was tan on pale
+  // yellow at 3.8:1 (audit 1 Dec). Pale chips meet the body rule; a lit
+  // chip is white on blue, 20 pt heavy, so the large-text rule.
+  for (final kind in StripChipKind.values) {
+    test('pale chip ${kind.name} meets 4.5', () {
+      final (fill, ink) = chipColours(kind, lit: false);
+      expect(contrastRatio(ink, fill), greaterThanOrEqualTo(4.5));
+    });
+    test('lit chip ${kind.name} meets 3.0', () {
+      final (fill, ink) = chipColours(kind, lit: true);
+      expect(contrastRatio(ink, fill), greaterThanOrEqualTo(3.0));
     });
   }
 }

@@ -336,4 +336,28 @@ void main() {
       expect(next.over, isFalse);
     });
   });
+
+  group('a good place to stop (SES-01)', () {
+    test('from the second case finished', () {
+      final s = Sitting(capMs: 1000);
+      expect(s.goodPlaceToStop, isFalse);
+      s.casesDone++;
+      expect(s.goodPlaceToStop, isFalse);
+      s.casesDone++;
+      expect(s.goodPlaceToStop, isTrue);
+    });
+
+    test('a new day or another child starts again', () async {
+      var now = DateTime(2026, 12, 1, 18).millisecondsSinceEpoch;
+      final s = Sitting(capMs: 1000, nowMs: () => now);
+      s.activeMs;
+      s.casesDone = 2;
+      now = DateTime(2026, 12, 2, 9).millisecondsSinceEpoch;
+      s.activeMs;
+      expect(s.casesDone, 0);
+      s.casesDone = 2;
+      await s.forChild('child-2');
+      expect(s.casesDone, 0);
+    });
+  });
 }

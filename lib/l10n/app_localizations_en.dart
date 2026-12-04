@@ -700,6 +700,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guSetBigPadDetail => 'Accessibility: the lesson\'s keys grow';
 
   @override
+  String get guSetBarPatterns => 'Patterns on the bars';
+
+  @override
+  String get guSetBarPatternsDetail =>
+      'Accessibility: stripes and dots, not only colour';
+
+  @override
+  String get guSetLeftHand => 'Left-handed';
+
+  @override
+  String get guSetLeftHandDetail => 'The board\'s undo key moves to the left';
+
+  @override
   String get guSetChangeHint => 'Changes the setting';
 
   @override
@@ -968,13 +981,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guAddChildBody =>
-      'You agree for them, as their parent or guardian. Only a first name.';
+      'You agree for them, as their parent or guardian. Only a first name and their age.';
 
   @override
   String get guAddChildName => 'First name';
 
   @override
   String get guAddChildNameNeeded => 'Type a first name.';
+
+  @override
+  String get guAddChildAge => 'Age';
+
+  @override
+  String get guAddChildAgeNeeded => 'Pick their age.';
 
   @override
   String get guAddChildYear => 'School year (optional)';
@@ -1622,6 +1641,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kidDoneForToday => 'Done for today';
+
+  @override
+  String get kidGoodPlaceToStop => 'Good place to stop, detective.';
+
+  @override
+  String get kidOneMoreCase => 'One more case';
 
   @override
   String get kidOnARoll => 'On a roll!';
@@ -2574,7 +2599,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidBadgeCabinet => 'My badges';
 
   @override
-  String get kidCabinetEmpty => 'Your badges will live here.';
+  String get kidCabinetEmpty => 'Solve cases on your trail to earn badges.';
 
   @override
   String get kidTodaysBadge => 'Today\'s badge';

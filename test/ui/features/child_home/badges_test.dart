@@ -32,7 +32,10 @@ void main() {
     expect(find.textContaining('%'), findsNothing);
 
     await show(tester, BadgesScreen(earned: const [], badges: badges));
-    expect(find.text('Your badges will live here.'), findsOneWidget);
+    expect(
+      find.text('Solve cases on your trail to earn badges.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('REW-12: tapping a badge says so (badge_opened)', (tester) async {
