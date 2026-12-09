@@ -122,13 +122,20 @@ class _BarBoardState extends State<BarBoard> {
     if (landed != null) {
       _landed = landed;
       _bursts++;
-      AuraHaptics.snap();
-      // SFX.snap as it lands; the gap and the total are right moves too
+      // SFX.snap as it lands; the gap and the total are right moves too,
+      // and feel like one (the right pattern, not a snap as well)
       AuraSound.snap();
-      if (landed == _Landed.gap || landed == _Landed.total) _rightMove();
+      if (landed == _Landed.gap || landed == _Landed.total) {
+        _rightMove();
+      } else {
+        AuraHaptics.snap();
+      }
     }
     // B sized the right way (checkB2): it snaps
-    if (!was.bSized && now.bSized) AuraSound.snap();
+    if (!was.bSized && now.bSized) {
+      AuraSound.snap();
+      AuraHaptics.snap();
+    }
     // the right sum chosen (pickop)
     if (was.step == LessonStep.chooseOp &&
         now.step != LessonStep.chooseOp &&
@@ -148,6 +155,7 @@ class _BarBoardState extends State<BarBoard> {
   /// SFX.right, and the step's small celebration over the board.
   void _rightMove() {
     AuraSound.right();
+    AuraHaptics.right();
     _steps++;
   }
 
@@ -263,7 +271,10 @@ class _BarBoardState extends State<BarBoard> {
         _missAt = at == null ? null : _boardPoint(at);
       }
     });
-    if (input == null) AuraSound.wrong();
+    if (input == null) {
+      AuraSound.wrong();
+      AuraHaptics.wrong();
+    }
     if (input != null) widget.onInput(input);
   }
 
@@ -711,7 +722,10 @@ class _BarBoardState extends State<BarBoard> {
         if (!accepted) _homeBack++;
       });
       // a miss springs home with SFX.soft
-      if (!accepted) AuraSound.wrong();
+      if (!accepted) {
+        AuraSound.wrong();
+        AuraHaptics.wrong();
+      }
     }
 
     return Draggable<BoardPiece>(
@@ -721,6 +735,7 @@ class _BarBoardState extends State<BarBoard> {
       // the piece itself moves with the finger
       childWhenDragging: Opacity(opacity: 0, child: visual),
       onDragStarted: () {
+        AuraHaptics.pickUp();
         _touched();
         _measure(_trayKey);
         setState(() => _dragging = true);
@@ -736,6 +751,7 @@ class _BarBoardState extends State<BarBoard> {
       child: GestureDetector(
         key: _trayKey,
         onTap: () {
+          AuraHaptics.tap();
           _touched();
           setState(() => _armed = _armed == piece ? null : piece);
         },
@@ -1112,6 +1128,7 @@ class _BarBoardState extends State<BarBoard> {
       feedback: Material(color: Colors.transparent, child: visual),
       childWhenDragging: Opacity(opacity: 0.3, child: visual),
       onDragStarted: () {
+        AuraHaptics.pickUp();
         _touched();
         _measure(_missKey);
       },

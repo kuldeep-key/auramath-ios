@@ -6,5 +6,7 @@ import 'package:auramath/ui/core/motion/motion.dart';
 /// piece never would) and words read whole at once.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   AuraMotion.still = true;
+  // vibrations are counted, never sent: no channel calls, no pending timers
+  AuraHaptics.live = false;
   await testMain();
 }
