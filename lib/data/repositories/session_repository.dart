@@ -687,7 +687,24 @@ class SessionRepository {
           batch = await _db.unsent()
         ) {
           for (final (sessionId, events) in _bySession(batch)) {
-            final reply = await _api.sendEvents(sessionId, events);
+            final EventsReply reply;
+            try {
+              reply = await _api.sendEvents(sessionId, events);
+            } on ApiException catch (e) {
+              // a session this family's server never heard of (another
+              // family's, left on the phone) will never be taken: reported
+              // like a refused event, and the rest of the outbox goes on,
+              // not held behind it as "Lost the internet"
+              if (e.status != 404 ||
+                  e.body is! Map ||
+                  (e.body! as Map)['error'] != 'no such session') {
+                rethrow;
+              }
+              debugPrint('events for unknown session $sessionId dropped');
+              onRejected?.call(sessionId, const ['no such session']);
+              await _db.markSent(events);
+              continue;
+            }
             await _db.markSent(events);
             if (reply.rejected.isNotEmpty) {
               debugPrint('events refused in $sessionId: ${reply.rejected}');
@@ -797,7 +814,16 @@ class SessionRepository {
     } on ApiException {
       // can't ask: this phone's own log still knows its last case
     }
-    final sessionId = await _db.lastSessionId();
+    // only this child's: a phone shared by children, or left with another
+    // family's cases, must not resume a session this child's server has
+    // never heard of ("no such session" on every send)
+    final ref = childId == null ? null : childRefFor(childId);
+    final sessionId = ref == null
+        ? await _db.lastSessionId()
+        : [
+            for (final e in await _db.all())
+              if (e.childRef == ref) e.sessionId,
+          ].lastOrNull;
     if (sessionId == null) return null;
     final (:events, lastSeq: _) = await resume(sessionId);
     final shown = events.firstOrNull;

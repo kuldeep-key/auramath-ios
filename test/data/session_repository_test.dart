@@ -146,6 +146,33 @@ void main() {
     await db.close();
   });
 
+  // the phone held another family's unsent case: each send got 404 "no such
+  // session", the lesson showed "Lost the internet" and this child's own
+  // work behind it never went
+  test('a session the server has never heard of is reported and the outbox '
+      'moves on to the rest', () async {
+    final db = await memoryOutbox();
+    final api = FakeApi()..unknown.add('s1');
+    final reported = <String>[];
+    final repo = SessionRepository(
+      db: db,
+      api: api,
+      identity: testIdentity,
+      onRejected: (s, r) => reported.add('$s ${r.join()}'),
+      nowMs: () => 5,
+    );
+    await repo.open();
+    await repo.open();
+    await repo.record('s1', 1, const [step]);
+    await repo.record('s2', 1, const [step]);
+    expect(reported, ['s1 no such session']);
+    expect(await db.unsent(), isEmpty);
+    expect(api.batches.map((b) => b.$1), contains('s2'));
+    expect(repo.online.value, isTrue);
+    repo.dispose();
+    await db.close();
+  });
+
   test('a session the server ended is announced and never resumed', () async {
     final pack = samplePack();
     final db = await memoryOutbox();
@@ -403,6 +430,28 @@ void main() {
         startedOn: null,
         carryFrom: null,
       ));
+      repo.dispose();
+    });
+
+    // Keep going stuck on "Lost the internet": the phone's last case was
+    // another child's (or another family's), the server said "no such
+    // session" to it on every tap
+    test("another child's case on this phone is not this child's", () async {
+      final db = await memoryOutbox();
+      final repo = SessionRepository(
+        db: db,
+        api: FakeApi(),
+        identity: testIdentity,
+        nowMs: () => 5,
+      );
+      final events = lessonEvents(pack, pack.problems['lemon']!, [
+        const Started(),
+        const BarADrawn(),
+      ]);
+      await repo.record(await repo.open(childId: 'other-kid'), 0, events);
+      expect(await repo.whereNext(pack, childId: 'harbour'), isNull);
+      expect((await repo.whereNext(pack, childId: 'other-kid'))?.problemId,
+          'lemon');
       repo.dispose();
     });
 
