@@ -703,7 +703,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairImAGrownUp.
   ///
   /// In en, this message translates to:
-  /// **'I\'m a parent or caregiver'**
+  /// **'I\'m a parent or guardian'**
   String get pairImAGrownUp;
 
   /// No description provided for @pairHaveAccount.
@@ -4051,7 +4051,7 @@ abstract class AppLocalizations {
   /// DRAFT, for Julia (AI-07): a note for the grown-up at the top of the first-meeting scene.
   ///
   /// In en, this message translates to:
-  /// **'Parent or caregiver: please stay for this part.'**
+  /// **'Parent or guardian: please stay for this part.'**
   String get kidMeetGrownUp;
 
   /// DRAFT, for Julia (AI-07): line 1 of the case partner's disclosure. A line the content bundle serves (policy line.intro.*) replaces these.
@@ -4591,7 +4591,7 @@ abstract class AppLocalizations {
   /// DRAFT, for Key (ACC-01; prototype Open, 16 Nov): a grown-up sets up.
   ///
   /// In en, this message translates to:
-  /// **'Parents and caregivers'**
+  /// **'Parents and guardians'**
   String get pairParentsAndCarers;
 
   /// DRAFT, for Key (ACC-01; prototype Open, 16 Nov): a grown-up signs in.
@@ -5098,7 +5098,7 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get kidBack;
 
-  /// DRAFT (PAR-14): a Family area screen couldn't reach the server (no internet, or the server didn't answer). Plain words for a parent or caregiver; never the technical detail.
+  /// DRAFT (PAR-14): a Family area screen couldn't reach the server (no internet, or the server didn't answer). Plain words for a parent or guardian; never the technical detail.
   ///
   /// In en, this message translates to:
   /// **'Can\'t connect right now. Please check the internet.'**

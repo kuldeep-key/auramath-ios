@@ -125,7 +125,7 @@
   "pairBrand": "Auramath",
   "pairWhosUsing": "Hi! Who's using Auramath?",
   "pairImAKid": "I'm a kid",
-  "pairImAGrownUp": "I'm a parent or caregiver",
+  "pairImAGrownUp": "I'm a parent or guardian",
   "pairHaveAccount": "I already have an account",
   "pairTypeCode": "Type your code",
   "pairCodeWhere": "Your family has it on their phone.",
@@ -836,7 +836,7 @@
   "@lessonRateSaidTricky": {"description": "DRAFT, for Julia (AI-08): after 'Tricky'."},
   "kidMeetTitle": "Meet your tutor",
   "@kidMeetTitle": {"description": "DRAFT, for Julia and design (no Figma frame), AI-07: the first-meeting scene, once per child before their first lesson, with the grown-up there."},
-  "kidMeetGrownUp": "Parent or caregiver: please stay for this part.",
+  "kidMeetGrownUp": "Parent or guardian: please stay for this part.",
   "@kidMeetGrownUp": {"description": "DRAFT, for Julia (AI-07): a note for the grown-up at the top of the first-meeting scene."},
   "kidMeetLine1": "Hi! I'm your tutor. I help you crack math cases.",
   "@kidMeetLine1": {"description": "DRAFT, for Julia (AI-07): line 1 of the case partner's disclosure. A line the content bundle serves (policy line.intro.*) replaces these."},
@@ -1073,7 +1073,7 @@
   "@pairPlay": {
     "description": "DRAFT, for Key (DEV-02; prototype Open, 16 Nov): a child pairs this phone."
   },
-  "pairParentsAndCarers": "Parents and caregivers",
+  "pairParentsAndCarers": "Parents and guardians",
   "@pairParentsAndCarers": {
     "description": "DRAFT, for Key (ACC-01; prototype Open, 16 Nov): a grown-up sets up."
   },
@@ -1373,7 +1373,7 @@
   },
   "guOffline": "Can't connect right now. Please check the internet.",
   "@guOffline": {
-    "description": "DRAFT (PAR-14): a Family area screen couldn't reach the server (no internet, or the server didn't answer). Plain words for a parent or caregiver; never the technical detail."
+    "description": "DRAFT (PAR-14): a Family area screen couldn't reach the server (no internet, or the server didn't answer). Plain words for a parent or guardian; never the technical detail."
   },
   "guSomethingWrong": "That didn't work just now. Please give it a moment, then try again.",
   "@guSomethingWrong": {
