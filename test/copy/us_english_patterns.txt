@@ -1,0 +1,52 @@
+# USE-11 (US English spec v0.3, Appendix T): one regular expression per
+# line, matched case-insensitive. A match in user-facing text fails the build.
+\bmaths\b
+practis\w*
+\b(personal|organ|recogn|real|apolog|categor|memor)is(e|ed|es|ing|ation)\b
+colour\w*
+favourit\w*
+\bcentre(s|d)?\b
+behaviour\w*
+\w*metres?\b
+\w*litres?\b
+\benrol(ment|s)?\b
+programme\w*
+\bmums?\b
+\bcarers?\b
+\bYear [0-9K{]
+\bschool year\b
+year from 1 to 5
+\bkindy\b
+\bNSW\b
+New South Wales
+syllabus
+\bStage [0-9]\b
+Early Stage
+Singapore Math
+Common Core
+\bAustralia\w*
+\bSydney\b
+en-AU
+\bany more\b
+\bhave (a|one more|another) go\b
+\bstraight away\b
+harbour
+rockmelon
+\blollies\b
+\bbiscuits?\b
+\bjumpers?\b
+footpath
+\btrolleys?\b
+\btorch\b
+\brubbish\b
+gum tree
+cricket bat
+kookaburra
+wombat
+\bcarr(y|ies) on\b
+\bsurname\b
+\bway round\b
+\bringed\b
+\bcancell(ed|ing)\b
+\badverts?\b
+\bat the foot of\b
