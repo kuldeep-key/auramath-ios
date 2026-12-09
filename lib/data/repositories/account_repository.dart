@@ -212,6 +212,32 @@ class AccountRepository extends ChangeNotifier {
     _removed = false;
     await _store.write('parentToken', token);
     notifyListeners();
+    await dropOtherFamilysPairing();
+  }
+
+  /// A phone paired to one family, with a grown-up of another family signed
+  /// in on it (9 Dec): its lessons went with the old family's device token
+  /// ([lessonBearer]), so the server found none of this family's children
+  /// ("no such child"). The grown-up's family lists its paired phones: this
+  /// phone not among them, the old pairing is forgotten and lessons go with
+  /// the grown-up's token. Kept as it is when the list can't be read.
+  Future<void> dropOtherFamilysPairing() async {
+    final id = _deviceId;
+    if (_parentToken == null || _deviceToken == null || id == null) return;
+    final Object? j;
+    try {
+      j = await client.get('/api/devices');
+    } on ApiException {
+      return; // offline or refused: nothing known, nothing changed
+    }
+    if (j is! Map || j['devices'] is! List) return;
+    final ids = [for (final d in j['devices'] as List) if (d is Map) d['id']];
+    if (ids.contains(id)) return;
+    _deviceToken = null;
+    _deviceId = null;
+    await _store.write('deviceToken', null);
+    await _store.write('deviceId', null);
+    notifyListeners();
   }
 
   /// Signs the grown-up out of this phone, and the server forgets the

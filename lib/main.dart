@@ -56,6 +56,9 @@ Future<void> main() async {
   );
   account.client = client;
   await account.load();
+  // a pairing left from another family must not carry this family's
+  // lessons; not awaited, so an offline start isn't held up by it
+  unawaited(account.dropOtherFamilysPairing());
   // AUR-34: lessons go with the child's device token once paired
   final lessonClient = ApiClient(
     baseUrl: Env.apiBase,
