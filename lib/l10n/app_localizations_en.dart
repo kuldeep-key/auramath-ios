@@ -358,7 +358,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairImAKid => 'I\'m a kid';
 
   @override
-  String get pairImAGrownUp => 'I\'m a parent or caregiver';
+  String get pairImAGrownUp => 'I\'m a parent or guardian';
 
   @override
   String get pairHaveAccount => 'I already have an account';
@@ -2261,8 +2261,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidMeetTitle => 'Meet your tutor';
 
   @override
-  String get kidMeetGrownUp =>
-      'Parent or caregiver: please stay for this part.';
+  String get kidMeetGrownUp => 'Parent or guardian: please stay for this part.';
 
   @override
   String get kidMeetLine1 =>
@@ -2571,7 +2570,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairPlay => 'Play';
 
   @override
-  String get pairParentsAndCarers => 'Parents and caregivers';
+  String get pairParentsAndCarers => 'Parents and guardians';
 
   @override
   String get pairSetUpSignIn => 'Already set up? Sign in';
