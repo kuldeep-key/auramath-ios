@@ -26,8 +26,7 @@ import 'gu_fakes.dart';
 void main() {
   const offline = "Can't connect right now. Please check the internet.";
   const wrong =
-      "That didn't work just now. Please give it a moment, then have "
-      'another go.';
+      "That didn't work just now. Please give it a moment, then try again.";
 
   /// The server goes away: every route the family has fails as a dropped
   /// connection does on a phone.

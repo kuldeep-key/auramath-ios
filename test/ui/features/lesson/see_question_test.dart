@@ -117,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     await seeAndClose(tester);
     expect(vm.showingExample, isTrue, reason: 'still on the example');
-    expect(find.text('Building B is 4 metres shorter.'), findsOneWidget);
+    expect(find.text('Building B is 4 meters shorter.'), findsOneWidget);
     expect(await reopened(tester, vm), ['draw_known_bar']);
   });
 

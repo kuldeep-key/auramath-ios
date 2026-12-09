@@ -36,7 +36,7 @@ void main() {
 
   testWidgets('Carry on here opens the lesson', (tester) async {
     await tester.pumpWidget(shotApp(const CarryOnScreen()));
-    await tester.tap(find.text('Carry on here'));
+    await tester.tap(find.text('Continue here'));
     await tester.pumpAndSettle();
     expect(find.text('went to ${Paths.lessonCarryOnHere}'), findsOneWidget);
   });

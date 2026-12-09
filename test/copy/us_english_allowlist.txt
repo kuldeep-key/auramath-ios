@@ -1,0 +1,4 @@
+# USE-11: user-facing values the US English check allows, one per line,
+# written exactly as the scanned value. Ids and keys are never scanned, so
+# this stays short. Add a line only for a value that must keep an
+# Australian form (and say why above it).

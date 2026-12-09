@@ -136,7 +136,9 @@ void main() {
     expect({
       for (final MapEntry(:key, :value) in drafts.entries)
         for (final f in forbidden)
-          if (value.contains(f)) key: f,
+          // a grown-up screen may say "try again" (US English spec, A-42)
+          if (value.contains(f) && !(key.startsWith('gu') && f == 'try again'))
+            key: f,
     }, isEmpty);
   });
 }

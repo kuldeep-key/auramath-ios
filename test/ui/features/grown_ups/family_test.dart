@@ -299,7 +299,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text("That phone isn't in your family any more."),
+        find.text("That phone isn't in your family anymore."),
         findsOneWidget,
       );
     });
@@ -424,7 +424,7 @@ void main() {
         shotApp(CancelInviteScreen(inviteId: 'gone', repo: g.repo)),
       );
       await tester.pumpAndSettle();
-      expect(find.text("That invite isn't waiting any more."), findsOneWidget);
+      expect(find.text("That invite isn't waiting anymore."), findsOneWidget);
     });
   });
 }

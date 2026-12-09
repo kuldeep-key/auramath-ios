@@ -10,28 +10,55 @@ import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/choice_tile.dart';
 import 'setup_parts.dart';
 
-/// NSW school years, Kindergarten to Year 5: the usual year for ages 5 to
-/// 10 (Year = age − 5). Sent as the ids of `/api/setup/options`.
+/// School grades, Kindergarten to 5th grade: the usual grade for ages 5
+/// to 10 (grade = age − 5). Sent as the ids of `/api/setup/options`; the
+/// ids keep their old names (`year_2`), so nothing stored changes.
 const setupYears = [0, 1, 2, 3, 4, 5];
 
 String yearValue(int year) => year == 0 ? 'kindergarten' : 'year_$year';
 
-/// The year's label; a value that isn't one of the ids (a child added
-/// before the ids) reads as it was stored.
-String yearLabel(AppLocalizations l, String value) => switch (value) {
-  'kindergarten' => l.setupKindergarten,
-  _ when value.startsWith('year_') => l.setupYearN(
-    int.parse(value.substring(5)),
-  ),
-  _ => value,
+/// The grade's label ("2nd grade"). A value that isn't one of the ids (a
+/// child added before the ids, saved as "Year 2") is read with
+/// [yearIdFrom]; one that doesn't parse shows no grade (empty).
+String yearLabel(AppLocalizations l, String value) {
+  final id = value == 'kindergarten' || value.startsWith('year_')
+      ? value
+      : yearIdFrom(value);
+  if (id == null) return '';
+  if (id == 'kindergarten') return l.setupKindergarten;
+  return switch (id) {
+    'year_1' => l.setupGrade1,
+    'year_2' => l.setupGrade2,
+    'year_3' => l.setupGrade3,
+    'year_4' => l.setupGrade4,
+    'year_5' => l.setupGrade5,
+    _ => '',
+  };
+}
+
+const _ordinals = {
+  'first': 1,
+  'second': 2,
+  'third': 3,
+  'fourth': 4,
+  'fifth': 5,
 };
 
-/// The year id for what a grown-up typed ("Year 2", "2", "Kindy"), or null
-/// when it isn't Kindergarten to Year 5.
+/// The grade id for what a grown-up typed, or null when it isn't
+/// Kindergarten to 5th grade. US forms ("2", "2nd", "2nd grade",
+/// "grade 2", "gr 2", "second grade", "K", "kindergarten") and the old
+/// ones ("Year 2", "Yr 2", "Kindy").
 String? yearIdFrom(String typed) {
-  final t = typed.trim().toLowerCase();
-  if (t.startsWith('k')) return 'kindergarten';
-  final n = int.tryParse(t.replaceFirst(RegExp(r'^(year|yr)\s*'), ''));
+  var t = typed.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  if (t.isEmpty) return null;
+  if (t == 'k' || t.startsWith('kind')) return 'kindergarten';
+  t = t
+      .replaceFirst(RegExp(r'^(year|yr|grade|gr)\.?\s*'), '')
+      .replaceFirst(RegExp(r'\s*grade$'), '')
+      .trim();
+  final n =
+      _ordinals[t] ??
+      int.tryParse(t.replaceFirst(RegExp(r'(st|nd|rd|th)$'), ''));
   return n != null && n > 0 && setupYears.contains(n) ? yearValue(n) : null;
 }
 

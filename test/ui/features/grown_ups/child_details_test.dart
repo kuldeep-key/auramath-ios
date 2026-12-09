@@ -107,8 +107,8 @@ void main() {
       'ages': [6, 7, 8, 9, 10],
       'schoolYears': [
         {'id': 'kindergarten', 'label': 'Kindergarten'},
-        {'id': 'year_1', 'label': 'Year 1'},
-        {'id': 'year_2', 'label': 'Year 2'},
+        {'id': 'year_1', 'label': '1st grade'},
+        {'id': 'year_2', 'label': '2nd grade'},
       ],
       'goals': <Object>[],
       'canDo': <Object>[],
@@ -128,7 +128,7 @@ void main() {
       await shotAllSizes(tester, 'grown_ups_edit_child', screen(g));
       expect(find.text("Aarav's details"), findsOneWidget);
       expect(find.text('Aarav'), findsOneWidget);
-      expect(find.text('Year 2'), findsOneWidget);
+      expect(find.text('2nd grade'), findsOneWidget);
       expect(find.text('10'), findsOneWidget);
     });
 

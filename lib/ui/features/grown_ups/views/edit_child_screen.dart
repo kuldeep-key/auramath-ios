@@ -13,7 +13,7 @@ import '../../../core/parts/choice_tile.dart';
 import '../../../core/theme/tokens.dart';
 import '../../setup/views/age_screen.dart' show AgeChips, setupAges;
 import '../../setup/views/year_screen.dart'
-    show setupYears, yearLabel, yearValue;
+    show setupYears, yearIdFrom, yearLabel, yearValue;
 import 'parts.dart';
 
 /// The server's longest display name (parent.py).
@@ -60,10 +60,19 @@ class _EditChild extends StatefulWidget {
   State<_EditChild> createState() => _EditChildState();
 }
 
+String? _idOf(String? stored) =>
+    stored == null || stored == 'kindergarten' || stored.startsWith('year_')
+    ? stored
+    : yearIdFrom(stored);
+
 class _EditChildState extends State<_EditChild> {
   late final _name = TextEditingController(text: widget.child.name);
   late int? _age = widget.child.age;
-  late String? _year = widget.child.schoolYear;
+
+  /// The stored grade as an id: a child saved as "Year 2" before the ids
+  /// shows 2nd grade picked, and one that doesn't parse shows none.
+  late final String? _yearAtStart = _idOf(widget.child.schoolYear);
+  late String? _year = _yearAtStart;
   late String? _avatar = widget.child.avatar;
   bool _busy = false;
   String? _nameError;
@@ -92,7 +101,7 @@ class _EditChildState extends State<_EditChild> {
     final changes = <String, Object?>{
       if (name != child.name) 'displayName': name,
       if (_age != child.age) 'age': _age,
-      if (_year != child.schoolYear) 'schoolYear': _year,
+      if (_year != _yearAtStart) 'schoolYear': _year,
       if (_avatar != child.avatar) 'avatar': _avatar,
     };
     if (changes.isEmpty) {

@@ -30,7 +30,7 @@ void main() {
               {'stopId': 'e', 'name': 'Twisty Tree', 'state': 'mist'},
             ],
           },
-          {'landId': 'harbour', 'name': 'Harbour', 'teaser': true, 'stops': []},
+          {'landId': 'harbour', 'name': 'Harbor', 'teaser': true, 'stops': []},
         ],
       },
     }).lands!;

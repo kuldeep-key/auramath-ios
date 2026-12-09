@@ -221,9 +221,11 @@ class _ChildCardState extends State<_ChildCard> {
     final l = AppLocalizations.of(context)!;
     final child = widget.child;
     final age = child.age;
-    final year = child.schoolYear == null
-        ? null
+    // a stored grade that doesn't parse shows the age alone, never "7, "
+    final label = child.schoolYear == null
+        ? ''
         : yearLabel(l, child.schoolYear!);
+    final year = label.isEmpty ? null : label;
     final about = age != null && year != null
         ? l.guHomeAbout(age, year)
         : age != null

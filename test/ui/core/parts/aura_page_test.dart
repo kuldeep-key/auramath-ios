@@ -18,7 +18,7 @@ void main() {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AuraHeading(title: 'Which school year is Aarav in?'),
+            const AuraHeading(title: 'What grade is Aarav in?'),
             for (final y in [
               'Kindergarten',
               'Year 1',

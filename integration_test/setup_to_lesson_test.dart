@@ -69,14 +69,14 @@ void main() {
     }
 
     // a fresh phone
-    await tap(find.text('Parents and carers'));
+    await tap(find.text('Parents and caregivers'));
     await tap(find.text('Get started'));
     await see(find.text("Your child's first name"));
     await tester.enterText(find.byType(TextField), 'Sam');
     await tap(find.text('Continue'));
     await tap(find.text('7'));
     await tap(find.text('Continue'));
-    await see(find.text('Which school year is Sam in?'));
+    await see(find.text('What grade is Sam in?'));
     await tap(find.text('Continue'));
     await tap(find.text("I'm not sure")); // opens No problem
     await see(find.text('No problem'));

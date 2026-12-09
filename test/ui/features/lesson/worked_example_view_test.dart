@@ -48,7 +48,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(shotApp(screen()));
-    expect(find.text('Building A is 6 metres tall.'), findsOneWidget);
+    expect(find.text('Building A is 6 meters tall.'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pump();
     expect(find.text('? m'), findsOneWidget);

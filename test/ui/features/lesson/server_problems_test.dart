@@ -21,7 +21,7 @@ void main() {
     );
     expect((p.aValue, p.diff, p.big, p.bValue), (186, 107, BigSide.a, 79));
     expect(p.ask, Ask.total);
-    expect(p.say, contains('186 centimetres tall'));
+    expect(p.say, contains('186 centimeters tall'));
     // problem_shown carries what the server sent, so it isn't repeated
     expect(problemShown(p).payload, {
       'problem_id': 'g_1',

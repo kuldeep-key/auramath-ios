@@ -29,7 +29,7 @@ void main() {
     await tester.tap(find.text('Keep going'));
     await tester.pumpAndSettle();
     expect(find.text("Let's draw it"), findsOneWidget);
-    expect(voice.said.last, startsWith('The lemon tree is 186 centimetres'));
+    expect(voice.said.last, startsWith('The lemon tree is 186 centimeters'));
 
     await tester.tap(find.byIcon(Icons.home_rounded));
     await tester.pumpAndSettle();

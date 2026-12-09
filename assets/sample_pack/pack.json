@@ -138,8 +138,8 @@
       "Read the second sentence. Is 'it' the {a} or the {b}?"
     ],
     "line.hint.look-at-colours": [
-      "Words in the same colour go together. Which one is 'it'?",
-      "Find 'it' in colour. Which words have the same colour?"
+      "Words in the same color go together. Which one is 'it'?",
+      "Find 'it' in color. Which words have the same color?"
     ],
     "line.hint.D-tall-or-relation": [
       "Is {D} {unit} the height of the {b}, or the gap between the bars?",
@@ -174,7 +174,7 @@
       "b": {"name": "Fig tree", "pic": "🌳"},
       "diff": 107, "big": "a", "unit": "cm", "ask": "total",
       "text": "The lemon tree is 186 cm tall. It is 107 cm taller than the fig tree. How tall are both trees together?",
-      "say": "The lemon tree is 186 centimetres tall. It is 107 centimetres taller than the fig tree. How tall are both trees together?",
+      "say": "The lemon tree is 186 centimeters tall. It is 107 centimeters taller than the fig tree. How tall are both trees together?",
       "next": {"fast": "shorter", "helped": "mango", "easier": "easier"}
     },
     {
@@ -184,7 +184,7 @@
       "b": {"name": "Fig tree", "pic": "🌳"},
       "diff": 107, "big": "b", "unit": "cm", "ask": "total",
       "text": "The lemon tree is 186 cm tall. It is 107 cm shorter than the fig tree. How tall are both trees together?",
-      "say": "The lemon tree is 186 centimetres tall. It is 107 centimetres shorter than the fig tree. How tall are both trees together?",
+      "say": "The lemon tree is 186 centimeters tall. It is 107 centimeters shorter than the fig tree. How tall are both trees together?",
       "next": {"fast": "mango", "helped": "mango", "easier": "easier"}
     },
     {
@@ -194,7 +194,7 @@
       "b": {"name": "Guava tree", "pic": "🍐"},
       "diff": 68, "big": "a", "unit": "cm", "ask": "total",
       "text": "The mango tree is 152 cm tall. It is 68 cm taller than the guava tree. How tall are both trees together?",
-      "say": "The mango tree is 152 centimetres tall. It is 68 centimetres taller than the guava tree. How tall are both trees together?",
+      "say": "The mango tree is 152 centimeters tall. It is 68 centimeters taller than the guava tree. How tall are both trees together?",
       "next": {"fast": "shorter", "helped": "easier", "easier": "easier"}
     },
     {
@@ -204,7 +204,7 @@
       "b": {"name": "Fig tree", "pic": "🌳"},
       "diff": 132, "big": "a", "unit": "cm", "ask": "b",
       "text": "The lemon tree is 254 cm tall. The fig tree is 132 cm shorter. How tall is the fig tree?",
-      "say": "The lemon tree is 254 centimetres tall. The fig tree is 132 centimetres shorter. How tall is the fig tree?",
+      "say": "The lemon tree is 254 centimeters tall. The fig tree is 132 centimeters shorter. How tall is the fig tree?",
       "next": {"fast": "lemon", "helped": "mango", "easier": "mango"}
     }
   ]

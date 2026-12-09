@@ -68,7 +68,7 @@ stories:
     source: FIGMA-C-1009
   - id: orange-gum                # KEY-DRAFT (12 Nov): more height stories; nouns from content/age-word-list.yaml core (CON-13) for Julia's check (CON-09)
     a: orange tree
-    b: gum tree
+    b: oak tree
     kind: tree
     plural: trees
     unit: cm

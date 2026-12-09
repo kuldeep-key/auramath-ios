@@ -117,7 +117,9 @@ class LearningScreen extends StatelessWidget {
                   ),
                   KvRow(
                     label: l.guChildYear,
-                    value: year == null ? l.guChildNotSet : yearLabel(l, year),
+                    value: year == null || yearLabel(l, year).isEmpty
+                        ? l.guChildNotSet
+                        : yearLabel(l, year),
                     chevron: true,
                     divider: false,
                     onTap: edit,

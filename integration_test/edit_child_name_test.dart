@@ -71,14 +71,14 @@ void main() {
       }
 
       // set up a family with Sam, as a fresh phone does
-      await tap(find.text("I'm a parent or carer"));
+      await tap(find.text("I'm a parent or caregiver"));
       await tap(find.text('Get started'));
       await see(find.text("Your child's first name"));
       await tester.enterText(find.byType(TextField), 'Sam');
       await tap(find.text('Continue'));
       await tap(find.text('7'));
       await tap(find.text('Continue'));
-      await see(find.text('Which school year is Sam in?'));
+      await see(find.text('What grade is Sam in?'));
       await tap(find.text('Continue'));
       await tap(find.text("I'm not sure"));
       await see(find.text('No problem'));

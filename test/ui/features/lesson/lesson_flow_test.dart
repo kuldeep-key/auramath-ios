@@ -43,7 +43,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(voice.said.first, startsWith('The lemon tree is 186 centimetres'));
+    expect(voice.said.first, startsWith('The lemon tree is 186 centimeters'));
 
     Future<void> tap(Finder f) async {
       await tester.runAsync(() async {
