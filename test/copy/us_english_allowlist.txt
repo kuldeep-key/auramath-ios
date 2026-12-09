@@ -2,3 +2,8 @@
 # written exactly as the scanned value. Ids and keys are never scanned, so
 # this stays short. Add a line only for a value that must keep an
 # Australian form (and say why above it).
+
+# A Wildlife-world land name (catalogue.yaml), the key of its draft stop
+# names on the trail. That world is not built this term; rename it with
+# the catalogue before it is (US English spec O-6).
+Wombat Scales
