@@ -216,6 +216,10 @@ class FakeApi implements Api {
   /// How long each events upload takes: a slow connection.
   Duration eventsDelay = Duration.zero;
 
+  /// Sessions this family's server has never heard of (another family's,
+  /// left on the phone): their events are answered 404.
+  final Set<String> unknown = {};
+
   @override
   Future<EventsReply> sendEvents(
     String sessionId,
@@ -225,6 +229,13 @@ class FakeApi implements Api {
     if (failNext > 0) {
       failNext--;
       throw const ApiException('offline');
+    }
+    if (unknown.contains(sessionId)) {
+      throw const ApiException(
+        'no such session',
+        status: 404,
+        body: {'error': 'no such session'},
+      );
     }
     batches.add((sessionId, events));
     String? continued;

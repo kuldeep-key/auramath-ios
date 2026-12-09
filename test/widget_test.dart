@@ -59,9 +59,9 @@ void main() {
     final pack = deps.pack;
     final sessions = deps.sessions;
     await tester.runAsync(() async {
-      // testDeps already opened s1, as a lesson on this phone would
+      // child-1's lesson on this phone, as the lesson opens it
       await sessions.record(
-        's1',
+        await sessions.open(childId: 'child-1'),
         0,
         lessonEvents(pack, pack.problems['lemon']!, const [
           Started(),
