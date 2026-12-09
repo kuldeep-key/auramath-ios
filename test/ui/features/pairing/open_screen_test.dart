@@ -14,7 +14,7 @@ void main() {
 
   for (final (tap, to) in [
     ('Play', Paths.pair),
-    ('Parents and carers', Paths.welcome),
+    ('Parents and caregivers', Paths.welcome),
     ('Already set up? Sign in', Paths.signIn),
   ]) {
     testWidgets('$tap goes to $to', (tester) async {

@@ -66,7 +66,7 @@ void main() {
       'error_type': 'relation_reversed',
     });
     // the smaller example, then back to the bar
-    expect(find.text('Building A is 6 metres tall.'), findsOneWidget);
+    expect(find.text('Building A is 6 meters tall.'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       await t.tap(find.text('Next'));
     }

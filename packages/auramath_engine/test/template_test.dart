@@ -134,7 +134,7 @@ void main() {
       'The lemon tree is 186 cm tall. It is 107 cm taller than the fig tree. '
       'What is the total height of the two trees?',
     );
-    expect(p.say, contains('186 centimetres'));
+    expect(p.say, contains('186 centimeters'));
     expect(p.a.name, 'Lemon tree');
     expect(p.a.pic, '🍋');
     expect((p.bValue, p.total), (79, 265));

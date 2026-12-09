@@ -67,15 +67,15 @@ List<ServedStep>? _steps(Object? raw) {
   ];
 }
 
-/// The question as the voice reads it: "186 cm" as "186 centimetres".
+/// The question as the voice reads it: "186 cm" as "186 centimeters".
 String spokenUnits(String text) => text.replaceAllMapped(
   RegExp(r'(\d) ?(cm|kg|m|g)\b'),
   (m) => '${m[1]} ${_units[m[2]]}',
 );
 
 const _units = {
-  'cm': 'centimetres',
-  'm': 'metres',
+  'cm': 'centimeters',
+  'm': 'meters',
   'kg': 'kilograms',
   'g': 'grams',
 };

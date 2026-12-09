@@ -43,7 +43,7 @@ void main() {
     expect(t.vm.state.wrong, 0, reason: 'not charged');
     expect(t.vm.highlightIt, isTrue);
     expect(
-      find.text("Look at the words in colour. Which tree is 'it'?"),
+      find.text("Look at the words in color. Which tree is 'it'?"),
       findsOneWidget,
     );
     final shown = [

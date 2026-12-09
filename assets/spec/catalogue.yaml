@@ -60,8 +60,8 @@ lands:
     question_type: weights               # Julia's bowl and mug; CON-11 (stories with quantity mass)
     release: Next                        # weights share cmp.comparison levels; needs move-up tracked by quantity
     needs_flag: weight_stories
-    names: {detective: Harbour Scales, space: Cargo Bay, wildlife: The Watering Hole}
-    badge: {id: land.harbour, names: {detective: Harbour detective, space: Cargo Bay commander, wildlife: Watering Hole ranger}}
+    names: {detective: Harbor Scales, space: Cargo Bay, wildlife: The Watering Hole}
+    badge: {id: land.harbour, names: {detective: Harbor detective, space: Cargo Bay commander, wildlife: Watering Hole ranger}}
     stops:
       - {id: stop.harbour.l3, template: cmp.comparison, levels: [L3], quantity: mass, names: {detective: Bowl and Mug Dock, space: Cargo Dock, wildlife: Wombat Scales}}
       - {id: stop.harbour.l4, template: cmp.comparison, levels: [L4], quantity: mass, names: {detective: Heavy Crate Pier,  space: Heavy Lift, wildlife: Croc Creek}}

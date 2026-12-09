@@ -136,12 +136,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String exampleA(int a) {
-    return 'Building A is $a metres tall.';
+    return 'Building A is $a meters tall.';
   }
 
   @override
   String exampleB(int d, String relation) {
-    return 'Building B is $d metres $relation.';
+    return 'Building B is $d meters $relation.';
   }
 
   @override
@@ -156,7 +156,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String exampleTogether(int a, int b, int total) {
-    return 'Together: $a + $b = $total metres.';
+    return 'Together: $a + $b = $total meters.';
   }
 
   @override
@@ -259,7 +259,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sideKindEnd =>
-      'These are tricky. We\'ll practise them again soon. Back to the case!';
+      'These are tricky. We\'ll practice them again soon. Back to the case!';
 
   @override
   String sideAnswerIs(String sum, int answer) {
@@ -277,7 +277,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lessonLostInternetBody =>
-      'We\'ll carry on from here when it\'s back.';
+      'We\'ll keep going from here when it\'s back.';
 
   @override
   String get lessonTryAgain => 'Try again';
@@ -358,7 +358,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairImAKid => 'I\'m a kid';
 
   @override
-  String get pairImAGrownUp => 'I\'m a parent or carer';
+  String get pairImAGrownUp => 'I\'m a parent or caregiver';
 
   @override
   String get pairHaveAccount => 'I already have an account';
@@ -457,7 +457,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairAddChild => 'Add a child';
 
   @override
-  String get pairCarryOn => 'Carry on here?';
+  String get pairCarryOn => 'Continue here?';
 
   @override
   String pairStartedOn(String device) {
@@ -469,7 +469,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'You started this case on another phone. It moved with you.';
 
   @override
-  String get pairCarryOnHere => 'Carry on here';
+  String get pairCarryOnHere => 'Continue here';
 
   @override
   String get guYourChild => 'your child';
@@ -655,7 +655,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guHomePausedBody =>
-      'Lessons can\'t start until a parent or carer agrees again to how we keep their learning. You can do that in Your data and rights.';
+      'Lessons can\'t start until a parent or guardian agrees again to how we keep their learning. You can do that in Your data and rights.';
 
   @override
   String get guHomePausedLink => 'Your data and rights';
@@ -704,7 +704,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guSetBarPatternsDetail =>
-      'Accessibility: stripes and dots, not only colour';
+      'Accessibility: stripes and dots, not only color';
 
   @override
   String get guSetLeftHand => 'Left-handed';
@@ -913,13 +913,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guRemoveBody =>
-      'It signs out straight away and keeps nothing. Progress stays safe in the family account.';
+      'It signs out right away and keeps nothing. Progress stays safe in the family account.';
 
   @override
   String get guRemoveButton => 'Remove phone';
 
   @override
-  String get guRemoveGone => 'That phone isn\'t in your family any more.';
+  String get guRemoveGone => 'That phone isn\'t in your family anymore.';
 
   @override
   String get guRemovedTitle => 'Phone removed';
@@ -935,13 +935,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guRemoveGrownUpBody =>
-      'They\'re signed out straight away and can\'t open the family account any more. You can invite them again later.';
+      'They\'re signed out right away and can\'t open the family account anymore. You can invite them again later.';
 
   @override
   String get guRemoveGrownUpButton => 'Remove them';
 
   @override
-  String get guRemoveGrownUpGone => 'They aren\'t in your family any more.';
+  String get guRemoveGrownUpGone => 'They aren\'t in your family anymore.';
 
   @override
   String guCancelInviteTitle(String email) {
@@ -959,7 +959,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guKeepInvite => 'Keep it';
 
   @override
-  String get guCancelInviteGone => 'That invite isn\'t waiting any more.';
+  String get guCancelInviteGone => 'That invite isn\'t waiting anymore.';
 
   @override
   String guSignOutBrowserTitle(String label) {
@@ -968,7 +968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guSignOutBrowserBody =>
-      'It\'s signed out straight away. Anyone using it would need to sign in again.';
+      'It\'s signed out right away. Anyone using it would need to sign in again.';
 
   @override
   String get guSignOutBrowserButton => 'Sign it out';
@@ -996,14 +996,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guAddChildAgeNeeded => 'Pick their age.';
 
   @override
-  String get guAddChildYear => 'School year (optional)';
+  String get guAddChildYear => 'Grade (optional)';
 
   @override
-  String get guAddChildYearHint => 'For example, Year 2';
+  String get guAddChildYearHint => 'For example, 2nd grade';
 
   @override
   String get guAddChildYearUnknown =>
-      'Type Kindergarten or a year from 1 to 5.';
+      'Type K for kindergarten, or a grade from 1 to 5.';
 
   @override
   String get guAddChildAgree => 'Continue';
@@ -1016,8 +1016,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guRightsTitle => 'Your data and rights';
 
   @override
-  String get guRightsBody =>
-      'Everything we hold is stored in Australia and belongs to your family.';
+  String get guRightsBody => 'Everything we hold belongs to your family.';
 
   @override
   String get guStoredTitle => 'What we keep';
@@ -1027,7 +1026,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guStored2 =>
-      'Each child\'s first name, and their age, school year and goal if you gave them';
+      'Each child\'s first name, and their age, grade and goal if you gave them';
 
   @override
   String get guStored3 => 'Every step of every lesson';
@@ -1064,7 +1063,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guDeleteAccount => 'Delete the family account';
 
   @override
-  String get guDeleteAccountBody => 'Everyone, everything, straight away';
+  String get guDeleteAccountBody => 'Everyone, everything, right away';
 
   @override
   String get guDeleteTitle => 'Delete the family account?';
@@ -1098,7 +1097,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guDeleteNow =>
-      'It happens straight away, not in 30 days. If you want a copy first, download everything before you delete.';
+      'It happens right away, not in 30 days. If you want a copy first, download everything before you delete.';
 
   @override
   String get guDeleteDownloadFirst => 'Download everything first';
@@ -1152,7 +1151,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guConsentAgainLink => 'Agree again';
 
   @override
-  String get guConsentAgainLinkBody => 'Lessons can start again straight away';
+  String get guConsentAgainLinkBody => 'Lessons can start again right away';
 
   @override
   String get guConsentError => 'Couldn\'t check your consent';
@@ -1162,7 +1161,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guWithdrawBody =>
-      'Lessons stop straight away on every phone, and no child can be added. Nothing is deleted: what we keep stays until you delete it here. You can agree again any time.';
+      'Lessons stop right away on every phone, and no child can be added. Nothing is deleted: what we keep stays until you delete it here. You can agree again any time.';
 
   @override
   String get guWithdrawButton => 'Withdraw consent';
@@ -1172,7 +1171,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guAgainBody =>
-      'You agree, as their parent or carer, that we keep each child\'s first name and every step of their lessons, so lessons can carry on. You can withdraw again or delete everything any time.';
+      'You agree, as their parent or guardian, that we keep each child\'s first name and every step of their lessons, so lessons can continue. You can withdraw again or delete everything any time.';
 
   @override
   String get guAgainButton => 'I agree';
@@ -1182,7 +1181,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guNotifyBody =>
-      'A short note: what was practised, how much help was needed, something to try tonight.';
+      'A short note: what was practiced, how much help was needed, something to try tonight.';
 
   @override
   String get guNotifyCard => 'Sent to your email';
@@ -1390,7 +1389,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get guLearningEditBody => 'Name, age and school year';
+  String get guLearningEditBody => 'Name, age and grade';
 
   @override
   String guChildDoing(String name) {
@@ -1418,7 +1417,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guChildAge => 'Age';
 
   @override
-  String get guChildYear => 'School year';
+  String get guChildYear => 'Grade';
 
   @override
   String get guChildNotSet => 'Not set';
@@ -1456,7 +1455,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guEditAge => 'Age';
 
   @override
-  String get guEditYear => 'School year';
+  String get guEditYear => 'Grade';
 
   @override
   String get guEditAvatar => 'Detective';
@@ -1494,7 +1493,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String guMonthBody(String month) {
-    return 'From 1 $month to today.';
+    return 'From $month 1 to today.';
   }
 
   @override
@@ -1687,7 +1686,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupTryAgain => 'Try again';
 
   @override
-  String get setupWelcomeTitle => 'Personalised maths.\nTargeted growth.';
+  String get setupWelcomeTitle => 'Personalized math.\nTargeted growth.';
 
   @override
   String get setupWelcomeBody =>
@@ -1703,7 +1702,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupNameTitle => 'Your child\'s first name';
 
   @override
-  String get setupNameSubtitle => 'Only the first name. No surname.';
+  String get setupNameSubtitle => 'Only the first name. No last name.';
 
   @override
   String get setupNameNote =>
@@ -1722,7 +1721,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String setupYearTitle(String name) {
-    return 'Which school year is $name in?';
+    return 'What grade is $name in?';
   }
 
   @override
@@ -1734,9 +1733,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupKindergarten => 'Kindergarten';
 
   @override
-  String setupYearN(int n) {
-    return 'Year $n';
-  }
+  String get setupGrade1 => '1st grade';
+
+  @override
+  String get setupGrade2 => '2nd grade';
+
+  @override
+  String get setupGrade3 => '3rd grade';
+
+  @override
+  String get setupGrade4 => '4th grade';
+
+  @override
+  String get setupGrade5 => '5th grade';
 
   @override
   String setupStartTitle(String name) {
@@ -1837,7 +1846,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupGoalSchool => 'Do well in the school curriculum';
 
   @override
-  String get setupGoalSchoolDetail => 'Keep pace with the NSW syllabus';
+  String get setupGoalSchoolDetail => 'Keep up with math at school';
 
   @override
   String get setupGoalNotSure => 'Not sure yet';
@@ -1854,10 +1863,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupDataSubtitle => 'And who sees it.';
 
   @override
-  String get setupDataStored => 'Stored in Australia';
+  String get setupDataStored => 'Stored on Google Cloud';
 
   @override
-  String get setupDataStoredDetail => 'On servers in Australia.';
+  String get setupDataStoredDetail => 'On Google Cloud servers.';
 
   @override
   String get setupDataTaps => 'Every tap in a lesson';
@@ -1874,18 +1883,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'The tutor never sees a name or a birthday.';
 
   @override
-  String get setupDataFirstName => 'First name, age, school year';
+  String get setupDataFirstName => 'First name, age, grade';
 
   @override
   String get setupDataFirstNameDetail =>
-      'And what was practised. No gender, no birthday.';
+      'And what was practiced. No gender, no birthday.';
 
   @override
   String get setupDataHelpers => 'Who helps us';
 
   @override
   String get setupDataHelpersDetail =>
-      'Google Cloud in Sydney runs Auramath, its AI model (Gemini) and its voice. An email service sends your sign-in emails and notes. They work only for us, and none of them gets a name.';
+      'Google Cloud runs Auramath, its AI model (Gemini) and its voice. An email service sends your sign-in emails and notes. They work only for us, and none of them gets a name.';
 
   @override
   String get setupDataJulia => 'Julia sees how families are doing';
@@ -1909,14 +1918,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupDataAiDetail =>
-      'Gemini, on Google Cloud in Sydney. It sees the problem and the taps, never a name, age or anything about your family.';
+      'Gemini, on Google Cloud. It sees the problem and the taps, never a name, age or anything about your family.';
 
   @override
   String get setupDataVoice => 'The voice that reads aloud';
 
   @override
   String get setupDataVoiceDetail =>
-      'Google Cloud\'s voice, in Sydney. It gets the words on screen, nothing about your child.';
+      'Google Cloud\'s voice. It gets the words on screen, nothing about your child.';
 
   @override
   String get setupDataEmail => 'The email service';
@@ -2053,7 +2062,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String setupReadyBody(String name) {
-    return '$name\'s turn: let them have a go at today\'s tutor-set work. We will send you an update of their progress from today.';
+    return '$name\'s turn: let them try today\'s tutor-set work. We will send you an update of their progress from today.';
   }
 
   @override
@@ -2175,7 +2184,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupProgressFollowsDetail =>
-      'Lessons carry on from any phone in the family.';
+      'Lessons continue from any phone in the family.';
 
   @override
   String get setupJoinDone => 'Done';
@@ -2252,11 +2261,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidMeetTitle => 'Meet your tutor';
 
   @override
-  String get kidMeetGrownUp => 'Parent or carer: please stay for this part.';
+  String get kidMeetGrownUp =>
+      'Parent or caregiver: please stay for this part.';
 
   @override
   String get kidMeetLine1 =>
-      'Hi! I\'m your tutor. I help you crack maths cases.';
+      'Hi! I\'m your tutor. I help you crack math cases.';
 
   @override
   String get kidMeetLine2 =>
@@ -2294,7 +2304,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lessonItHighlighted(String name) {
-    return '\'It\' and the $name are in the same colour.';
+    return '\'It\' and the $name are in the same color.';
   }
 
   @override
@@ -2363,15 +2373,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidQuickLine => 'Quick sums! Type the answer.';
 
   @override
-  String get kidQuickOneMore => 'Check it and have one more go.';
+  String get kidQuickOneMore => 'Check it and try one more time.';
 
   @override
   String get kidQuickRegroup =>
       'Look at the ones first. Do you need to regroup?';
 
   @override
-  String get kidQuickSideDone =>
-      'That\'s regrouping! Now have one more go at your sum.';
+  String get kidQuickSideDone => 'That\'s regrouping! Now try one more time.';
 
   @override
   String get kidQuickSideBack => 'Back to my sums';
@@ -2544,10 +2553,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidErrTitle => 'That didn\'t work';
 
   @override
-  String get kidErrLine => 'Let\'s have another go.';
+  String get kidErrLine => 'Let\'s give it another try.';
 
   @override
-  String get kidErrRetry => 'Have another go';
+  String get kidErrRetry => 'Give it another try';
 
   @override
   String get kidReadyForACase => 'Ready for a case?';
@@ -2562,7 +2571,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairPlay => 'Play';
 
   @override
-  String get pairParentsAndCarers => 'Parents and carers';
+  String get pairParentsAndCarers => 'Parents and caregivers';
 
   @override
   String get pairSetUpSignIn => 'Already set up? Sign in';
@@ -2698,7 +2707,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lostInternetBody =>
-      'Your drawing is safe. We\'ll carry on when it\'s back.';
+      'Your drawing is safe. We\'ll keep going when it\'s back.';
 
   @override
   String get kidCheckAgain => 'Check again';
@@ -2791,7 +2800,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportGone =>
-      'That lesson can\'t be found any more. Pick another, or Something else.';
+      'That lesson can\'t be found anymore. Pick another, or Something else.';
 
   @override
   String get reportNotSent =>
@@ -2851,7 +2860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guSomethingWrong =>
-      'That didn\'t work just now. Please give it a moment, then have another go.';
+      'That didn\'t work just now. Please give it a moment, then try again.';
 
   @override
   String get kidThePeak => 'The peak';

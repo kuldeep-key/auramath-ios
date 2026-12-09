@@ -1,3 +1,4 @@
+import 'package:auramath/l10n/app_localizations.dart';
 import 'package:auramath/data/repositories/account_repository.dart';
 import 'package:auramath/ui/features/setup/views/age_screen.dart';
 import 'package:auramath/ui/features/setup/views/data_screen.dart';
@@ -71,13 +72,14 @@ void main() {
       await shotAllSizes(tester, 'setup_year', YearScreen(draft: aarav()));
     });
 
-    testWidgets('offers Kindergarten to Year 5, the usual one chosen', (
+    testWidgets('offers Kindergarten to 5th grade, the usual one chosen', (
       tester,
     ) async {
       final draft = aarav();
       await show(tester, YearScreen(draft: draft));
       expect(find.text('Usual for age 7'), findsOneWidget);
-      expect(find.text('Year 5'), findsOneWidget);
+      expect(find.text('What grade is Aarav in?'), findsOneWidget);
+      expect(find.text('5th grade'), findsOneWidget);
       await tapAndWait(tester, find.text('Continue'));
       expect(draft.schoolYear, 'year_2');
       expect(find.text('went to /setup/start'), findsOneWidget);
@@ -91,13 +93,52 @@ void main() {
       expect(draft.schoolYear, 'kindergarten');
     });
 
-    test('a typed year becomes its id', () {
-      expect(yearIdFrom('Year 2'), 'year_2');
+    test('a typed grade becomes its id: US forms and the old ones', () {
+      for (final typed in [
+        '2',
+        '2nd',
+        '2nd grade',
+        'grade 2',
+        'Grade 2',
+        'gr 2',
+        'second',
+        'Second grade',
+        'Year 2',
+        'Yr 2',
+      ]) {
+        expect(yearIdFrom(typed), 'year_2', reason: typed);
+      }
       expect(yearIdFrom(' 5 '), 'year_5');
-      expect(yearIdFrom('Kindy'), 'kindergarten');
-      expect(yearIdFrom('Year 0'), isNull);
-      expect(yearIdFrom('Year 6'), isNull);
-      expect(yearIdFrom('second'), isNull);
+      expect(yearIdFrom('fifth grade'), 'year_5');
+      expect(yearIdFrom('1st'), 'year_1');
+      expect(yearIdFrom('3rd grade'), 'year_3');
+      for (final k in ['K', 'k', 'Kindergarten', 'Kindy']) {
+        expect(yearIdFrom(k), 'kindergarten', reason: k);
+      }
+      for (final no in ['Year 0', 'Year 6', '6th', 'sixth grade', 'Prep', '']) {
+        expect(yearIdFrom(no), isNull, reason: no);
+      }
+    });
+
+    testWidgets('a grade saved as text before the ids reads as its label, '
+        'and one that does not parse shows none', (tester) async {
+      late AppLocalizations l;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) {
+              l = AppLocalizations.of(context)!;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(yearLabel(l, 'year_2'), '2nd grade');
+      expect(yearLabel(l, 'Year 2'), '2nd grade');
+      expect(yearLabel(l, 'kindergarten'), 'Kindergarten');
+      expect(yearLabel(l, 'Year 6'), '');
+      expect(yearLabel(l, 'Prep'), '');
     });
   });
 

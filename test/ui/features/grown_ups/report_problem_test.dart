@@ -264,7 +264,7 @@ void main() {
     await tapText(tester, 'Send');
     expect(
       find.text(
-        "That lesson can't be found any more. Pick another, or Something "
+        "That lesson can't be found anymore. Pick another, or Something "
         'else.',
       ),
       findsOneWidget,

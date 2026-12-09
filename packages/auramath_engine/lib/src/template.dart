@@ -360,7 +360,7 @@ class ComparisonTemplate {
   }
 }
 
-const _spoken = {'cm': 'centimetres', 'm': 'metres', 'g': 'grams'};
+const _spoken = {'cm': 'centimeters', 'm': 'meters', 'g': 'grams'};
 
 final _atLeast = RegExp(r'^B >= (\d+)$');
 

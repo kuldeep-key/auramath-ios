@@ -337,13 +337,13 @@ abstract class AppLocalizations {
   /// No description provided for @exampleA.
   ///
   /// In en, this message translates to:
-  /// **'Building A is {a} metres tall.'**
+  /// **'Building A is {a} meters tall.'**
   String exampleA(int a);
 
   /// No description provided for @exampleB.
   ///
   /// In en, this message translates to:
-  /// **'Building B is {d} metres {relation}.'**
+  /// **'Building B is {d} meters {relation}.'**
   String exampleB(int d, String relation);
 
   /// No description provided for @exampleTake.
@@ -361,7 +361,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleTogether.
   ///
   /// In en, this message translates to:
-  /// **'Together: {a} + {b} = {total} metres.'**
+  /// **'Together: {a} + {b} = {total} meters.'**
   String exampleTogether(int a, int b, int total);
 
   /// No description provided for @exampleShorter.
@@ -511,7 +511,7 @@ abstract class AppLocalizations {
   /// No description provided for @sideKindEnd.
   ///
   /// In en, this message translates to:
-  /// **'These are tricky. We\'ll practise them again soon. Back to the case!'**
+  /// **'These are tricky. We\'ll practice them again soon. Back to the case!'**
   String get sideKindEnd;
 
   /// No description provided for @sideAnswerIs.
@@ -541,7 +541,7 @@ abstract class AppLocalizations {
   /// No description provided for @lessonLostInternetBody.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll carry on from here when it\'s back.'**
+  /// **'We\'ll keep going from here when it\'s back.'**
   String get lessonLostInternetBody;
 
   /// No description provided for @lessonTryAgain.
@@ -691,7 +691,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairImAGrownUp.
   ///
   /// In en, this message translates to:
-  /// **'I\'m a parent or carer'**
+  /// **'I\'m a parent or caregiver'**
   String get pairImAGrownUp;
 
   /// No description provided for @pairHaveAccount.
@@ -871,7 +871,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairCarryOn.
   ///
   /// In en, this message translates to:
-  /// **'Carry on here?'**
+  /// **'Continue here?'**
   String get pairCarryOn;
 
   /// No description provided for @pairStartedOn.
@@ -889,7 +889,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairCarryOnHere.
   ///
   /// In en, this message translates to:
-  /// **'Carry on here'**
+  /// **'Continue here'**
   String get pairCarryOnHere;
 
   /// No description provided for @guYourChild.
@@ -1201,7 +1201,7 @@ abstract class AppLocalizations {
   /// No description provided for @guHomePausedBody.
   ///
   /// In en, this message translates to:
-  /// **'Lessons can\'t start until a parent or carer agrees again to how we keep their learning. You can do that in Your data and rights.'**
+  /// **'Lessons can\'t start until a parent or guardian agrees again to how we keep their learning. You can do that in Your data and rights.'**
   String get guHomePausedBody;
 
   /// No description provided for @guHomePausedLink.
@@ -1285,7 +1285,7 @@ abstract class AppLocalizations {
   /// No description provided for @guSetBarPatternsDetail.
   ///
   /// In en, this message translates to:
-  /// **'Accessibility: stripes and dots, not only colour'**
+  /// **'Accessibility: stripes and dots, not only color'**
   String get guSetBarPatternsDetail;
 
   /// No description provided for @guSetLeftHand.
@@ -1651,7 +1651,7 @@ abstract class AppLocalizations {
   /// No description provided for @guRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'It signs out straight away and keeps nothing. Progress stays safe in the family account.'**
+  /// **'It signs out right away and keeps nothing. Progress stays safe in the family account.'**
   String get guRemoveBody;
 
   /// No description provided for @guRemoveButton.
@@ -1663,7 +1663,7 @@ abstract class AppLocalizations {
   /// No description provided for @guRemoveGone.
   ///
   /// In en, this message translates to:
-  /// **'That phone isn\'t in your family any more.'**
+  /// **'That phone isn\'t in your family anymore.'**
   String get guRemoveGone;
 
   /// No description provided for @guRemovedTitle.
@@ -1687,7 +1687,7 @@ abstract class AppLocalizations {
   /// No description provided for @guRemoveGrownUpBody.
   ///
   /// In en, this message translates to:
-  /// **'They\'re signed out straight away and can\'t open the family account any more. You can invite them again later.'**
+  /// **'They\'re signed out right away and can\'t open the family account anymore. You can invite them again later.'**
   String get guRemoveGrownUpBody;
 
   /// No description provided for @guRemoveGrownUpButton.
@@ -1699,7 +1699,7 @@ abstract class AppLocalizations {
   /// No description provided for @guRemoveGrownUpGone.
   ///
   /// In en, this message translates to:
-  /// **'They aren\'t in your family any more.'**
+  /// **'They aren\'t in your family anymore.'**
   String get guRemoveGrownUpGone;
 
   /// No description provided for @guCancelInviteTitle.
@@ -1729,7 +1729,7 @@ abstract class AppLocalizations {
   /// No description provided for @guCancelInviteGone.
   ///
   /// In en, this message translates to:
-  /// **'That invite isn\'t waiting any more.'**
+  /// **'That invite isn\'t waiting anymore.'**
   String get guCancelInviteGone;
 
   /// No description provided for @guSignOutBrowserTitle.
@@ -1741,7 +1741,7 @@ abstract class AppLocalizations {
   /// No description provided for @guSignOutBrowserBody.
   ///
   /// In en, this message translates to:
-  /// **'It\'s signed out straight away. Anyone using it would need to sign in again.'**
+  /// **'It\'s signed out right away. Anyone using it would need to sign in again.'**
   String get guSignOutBrowserBody;
 
   /// No description provided for @guSignOutBrowserButton.
@@ -1795,19 +1795,19 @@ abstract class AppLocalizations {
   /// No description provided for @guAddChildYear.
   ///
   /// In en, this message translates to:
-  /// **'School year (optional)'**
+  /// **'Grade (optional)'**
   String get guAddChildYear;
 
   /// No description provided for @guAddChildYearHint.
   ///
   /// In en, this message translates to:
-  /// **'For example, Year 2'**
+  /// **'For example, 2nd grade'**
   String get guAddChildYearHint;
 
   /// No description provided for @guAddChildYearUnknown.
   ///
   /// In en, this message translates to:
-  /// **'Type Kindergarten or a year from 1 to 5.'**
+  /// **'Type K for kindergarten, or a grade from 1 to 5.'**
   String get guAddChildYearUnknown;
 
   /// No description provided for @guAddChildAgree.
@@ -1831,7 +1831,7 @@ abstract class AppLocalizations {
   /// No description provided for @guRightsBody.
   ///
   /// In en, this message translates to:
-  /// **'Everything we hold is stored in Australia and belongs to your family.'**
+  /// **'Everything we hold belongs to your family.'**
   String get guRightsBody;
 
   /// No description provided for @guStoredTitle.
@@ -1849,7 +1849,7 @@ abstract class AppLocalizations {
   /// No description provided for @guStored2.
   ///
   /// In en, this message translates to:
-  /// **'Each child\'s first name, and their age, school year and goal if you gave them'**
+  /// **'Each child\'s first name, and their age, grade and goal if you gave them'**
   String get guStored2;
 
   /// No description provided for @guStored3.
@@ -1915,7 +1915,7 @@ abstract class AppLocalizations {
   /// No description provided for @guDeleteAccountBody.
   ///
   /// In en, this message translates to:
-  /// **'Everyone, everything, straight away'**
+  /// **'Everyone, everything, right away'**
   String get guDeleteAccountBody;
 
   /// No description provided for @guDeleteTitle.
@@ -1981,7 +1981,7 @@ abstract class AppLocalizations {
   /// No description provided for @guDeleteNow.
   ///
   /// In en, this message translates to:
-  /// **'It happens straight away, not in 30 days. If you want a copy first, download everything before you delete.'**
+  /// **'It happens right away, not in 30 days. If you want a copy first, download everything before you delete.'**
   String get guDeleteNow;
 
   /// No description provided for @guDeleteDownloadFirst.
@@ -2083,7 +2083,7 @@ abstract class AppLocalizations {
   /// No description provided for @guConsentAgainLinkBody.
   ///
   /// In en, this message translates to:
-  /// **'Lessons can start again straight away'**
+  /// **'Lessons can start again right away'**
   String get guConsentAgainLinkBody;
 
   /// No description provided for @guConsentError.
@@ -2101,7 +2101,7 @@ abstract class AppLocalizations {
   /// No description provided for @guWithdrawBody.
   ///
   /// In en, this message translates to:
-  /// **'Lessons stop straight away on every phone, and no child can be added. Nothing is deleted: what we keep stays until you delete it here. You can agree again any time.'**
+  /// **'Lessons stop right away on every phone, and no child can be added. Nothing is deleted: what we keep stays until you delete it here. You can agree again any time.'**
   String get guWithdrawBody;
 
   /// No description provided for @guWithdrawButton.
@@ -2119,7 +2119,7 @@ abstract class AppLocalizations {
   /// No description provided for @guAgainBody.
   ///
   /// In en, this message translates to:
-  /// **'You agree, as their parent or carer, that we keep each child\'s first name and every step of their lessons, so lessons can carry on. You can withdraw again or delete everything any time.'**
+  /// **'You agree, as their parent or guardian, that we keep each child\'s first name and every step of their lessons, so lessons can continue. You can withdraw again or delete everything any time.'**
   String get guAgainBody;
 
   /// No description provided for @guAgainButton.
@@ -2137,7 +2137,7 @@ abstract class AppLocalizations {
   /// No description provided for @guNotifyBody.
   ///
   /// In en, this message translates to:
-  /// **'A short note: what was practised, how much help was needed, something to try tonight.'**
+  /// **'A short note: what was practiced, how much help was needed, something to try tonight.'**
   String get guNotifyBody;
 
   /// No description provided for @guNotifyCard.
@@ -2455,7 +2455,7 @@ abstract class AppLocalizations {
   /// No description provided for @guLearningEditBody.
   ///
   /// In en, this message translates to:
-  /// **'Name, age and school year'**
+  /// **'Name, age and grade'**
   String get guLearningEditBody;
 
   /// No description provided for @guChildDoing.
@@ -2503,7 +2503,7 @@ abstract class AppLocalizations {
   /// No description provided for @guChildYear.
   ///
   /// In en, this message translates to:
-  /// **'School year'**
+  /// **'Grade'**
   String get guChildYear;
 
   /// No description provided for @guChildNotSet.
@@ -2569,7 +2569,7 @@ abstract class AppLocalizations {
   /// No description provided for @guEditYear.
   ///
   /// In en, this message translates to:
-  /// **'School year'**
+  /// **'Grade'**
   String get guEditYear;
 
   /// No description provided for @guEditAvatar.
@@ -2635,7 +2635,7 @@ abstract class AppLocalizations {
   /// No description provided for @guMonthBody.
   ///
   /// In en, this message translates to:
-  /// **'From 1 {month} to today.'**
+  /// **'From {month} 1 to today.'**
   String guMonthBody(String month);
 
   /// No description provided for @guMonthSessions.
@@ -3001,7 +3001,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupWelcomeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Personalised maths.\nTargeted growth.'**
+  /// **'Personalized math.\nTargeted growth.'**
   String get setupWelcomeTitle;
 
   /// No description provided for @setupWelcomeBody.
@@ -3031,7 +3031,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupNameSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Only the first name. No surname.'**
+  /// **'Only the first name. No last name.'**
   String get setupNameSubtitle;
 
   /// No description provided for @setupNameNote.
@@ -3061,7 +3061,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupYearTitle.
   ///
   /// In en, this message translates to:
-  /// **'Which school year is {name} in?'**
+  /// **'What grade is {name} in?'**
   String setupYearTitle(String name);
 
   /// No description provided for @setupYearUsual.
@@ -3076,11 +3076,35 @@ abstract class AppLocalizations {
   /// **'Kindergarten'**
   String get setupKindergarten;
 
-  /// No description provided for @setupYearN.
+  /// No description provided for @setupGrade1.
   ///
   /// In en, this message translates to:
-  /// **'Year {n}'**
-  String setupYearN(int n);
+  /// **'1st grade'**
+  String get setupGrade1;
+
+  /// No description provided for @setupGrade2.
+  ///
+  /// In en, this message translates to:
+  /// **'2nd grade'**
+  String get setupGrade2;
+
+  /// No description provided for @setupGrade3.
+  ///
+  /// In en, this message translates to:
+  /// **'3rd grade'**
+  String get setupGrade3;
+
+  /// No description provided for @setupGrade4.
+  ///
+  /// In en, this message translates to:
+  /// **'4th grade'**
+  String get setupGrade4;
+
+  /// No description provided for @setupGrade5.
+  ///
+  /// In en, this message translates to:
+  /// **'5th grade'**
+  String get setupGrade5;
 
   /// No description provided for @setupStartTitle.
   ///
@@ -3259,7 +3283,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupGoalSchoolDetail.
   ///
   /// In en, this message translates to:
-  /// **'Keep pace with the NSW syllabus'**
+  /// **'Keep up with math at school'**
   String get setupGoalSchoolDetail;
 
   /// No description provided for @setupGoalNotSure.
@@ -3289,13 +3313,13 @@ abstract class AppLocalizations {
   /// No description provided for @setupDataStored.
   ///
   /// In en, this message translates to:
-  /// **'Stored in Australia'**
+  /// **'Stored on Google Cloud'**
   String get setupDataStored;
 
   /// No description provided for @setupDataStoredDetail.
   ///
   /// In en, this message translates to:
-  /// **'On servers in Australia.'**
+  /// **'On Google Cloud servers.'**
   String get setupDataStoredDetail;
 
   /// No description provided for @setupDataTaps.
@@ -3325,13 +3349,13 @@ abstract class AppLocalizations {
   /// No description provided for @setupDataFirstName.
   ///
   /// In en, this message translates to:
-  /// **'First name, age, school year'**
+  /// **'First name, age, grade'**
   String get setupDataFirstName;
 
   /// No description provided for @setupDataFirstNameDetail.
   ///
   /// In en, this message translates to:
-  /// **'And what was practised. No gender, no birthday.'**
+  /// **'And what was practiced. No gender, no birthday.'**
   String get setupDataFirstNameDetail;
 
   /// DRAFT (ACC-10) for Legal and Julia: the processors, under D-15/D-50. Not final wording.
@@ -3343,7 +3367,7 @@ abstract class AppLocalizations {
   /// DRAFT (ACC-10) for Legal and Julia. Names the model provider, the voice service and email, as ACC-10 asks. The email service is not chosen yet (BE-02).
   ///
   /// In en, this message translates to:
-  /// **'Google Cloud in Sydney runs Auramath, its AI model (Gemini) and its voice. An email service sends your sign-in emails and notes. They work only for us, and none of them gets a name.'**
+  /// **'Google Cloud runs Auramath, its AI model (Gemini) and its voice. An email service sends your sign-in emails and notes. They work only for us, and none of them gets a name.'**
   String get setupDataHelpersDetail;
 
   /// DRAFT (ACC-10) for Legal and Julia: her weekly summary during the home week.
@@ -3385,7 +3409,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupDataAiDetail.
   ///
   /// In en, this message translates to:
-  /// **'Gemini, on Google Cloud in Sydney. It sees the problem and the taps, never a name, age or anything about your family.'**
+  /// **'Gemini, on Google Cloud. It sees the problem and the taps, never a name, age or anything about your family.'**
   String get setupDataAiDetail;
 
   /// No description provided for @setupDataVoice.
@@ -3397,7 +3421,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupDataVoiceDetail.
   ///
   /// In en, this message translates to:
-  /// **'Google Cloud\'s voice, in Sydney. It gets the words on screen, nothing about your child.'**
+  /// **'Google Cloud\'s voice. It gets the words on screen, nothing about your child.'**
   String get setupDataVoiceDetail;
 
   /// No description provided for @setupDataEmail.
@@ -3631,7 +3655,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupReadyBody.
   ///
   /// In en, this message translates to:
-  /// **'{name}\'s turn: let them have a go at today\'s tutor-set work. We will send you an update of their progress from today.'**
+  /// **'{name}\'s turn: let them try today\'s tutor-set work. We will send you an update of their progress from today.'**
   String setupReadyBody(String name);
 
   /// No description provided for @setupReadyNoHelp.
@@ -3805,7 +3829,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupProgressFollowsDetail.
   ///
   /// In en, this message translates to:
-  /// **'Lessons carry on from any phone in the family.'**
+  /// **'Lessons continue from any phone in the family.'**
   String get setupProgressFollowsDetail;
 
   /// No description provided for @setupJoinDone.
@@ -3949,13 +3973,13 @@ abstract class AppLocalizations {
   /// DRAFT, for Julia (AI-07): a note for the grown-up at the top of the first-meeting scene.
   ///
   /// In en, this message translates to:
-  /// **'Parent or carer: please stay for this part.'**
+  /// **'Parent or caregiver: please stay for this part.'**
   String get kidMeetGrownUp;
 
   /// DRAFT, for Julia (AI-07): line 1 of the case partner's disclosure. A line the content bundle serves (policy line.intro.*) replaces these.
   ///
   /// In en, this message translates to:
-  /// **'Hi! I\'m your tutor. I help you crack maths cases.'**
+  /// **'Hi! I\'m your tutor. I help you crack math cases.'**
   String get kidMeetLine1;
 
   /// DRAFT, for Julia (AI-07): line 2, the disclosure itself.
@@ -4018,10 +4042,10 @@ abstract class AppLocalizations {
   /// **'The {name}'**
   String lessonItIs(String name);
 
-  /// DRAFT, for Julia (TUT-16): what a screen reader says for the H1-4b highlight, since colour is not the only signal.
+  /// DRAFT, for Julia (TUT-16): what a screen reader says for the H1-4b highlight, since color is not the only signal.
   ///
   /// In en, this message translates to:
-  /// **'\'It\' and the {name} are in the same colour.'**
+  /// **'\'It\' and the {name} are in the same color.'**
   String lessonItHighlighted(String name);
 
   /// DRAFT, for Julia and Design (TUT-18): the detour pause, a strip at the top of a side lesson saying the case is paused with its board kept. No Figma frame yet.
@@ -4135,7 +4159,7 @@ abstract class AppLocalizations {
   /// DRAFT, for Julia (LES-16): after a first wrong Quick sum; it gets one more try. Avoids the forbidden 'try again'.
   ///
   /// In en, this message translates to:
-  /// **'Check it and have one more go.'**
+  /// **'Check it and try one more time.'**
   String get kidQuickOneMore;
 
   /// DRAFT, for Julia (LES-16): a first wrong Quick sum that was a regrouping slip (a dropped carry, or the smaller digit taken from the larger).
@@ -4147,7 +4171,7 @@ abstract class AppLocalizations {
   /// DRAFT, for Julia (LES-16, no Figma frame): the regrouping side lesson after a Quick sums slip, once the blocks are worked. The answer isn't given: the child types it on the one more try.
   ///
   /// In en, this message translates to:
-  /// **'That\'s regrouping! Now have one more go at your sum.'**
+  /// **'That\'s regrouping! Now try one more time.'**
   String get kidQuickSideDone;
 
   /// DRAFT, for Julia (LES-16): the button that ends Quick sums' regrouping side lesson.
@@ -4453,13 +4477,13 @@ abstract class AppLocalizations {
   /// DRAFT, for Julia (NFR-03; prototype ErrChild, 16 Nov): under That didn't work.
   ///
   /// In en, this message translates to:
-  /// **'Let\'s have another go.'**
+  /// **'Let\'s give it another try.'**
   String get kidErrLine;
 
   /// DRAFT, for Julia (NFR-03; prototype ErrChild, 16 Nov): tries the read again.
   ///
   /// In en, this message translates to:
-  /// **'Have another go'**
+  /// **'Give it another try'**
   String get kidErrRetry;
 
   /// DRAFT, for Key (SES-07; prototype WelcomeBack, 16 Nov): back on a later day with no case waiting.
@@ -4489,7 +4513,7 @@ abstract class AppLocalizations {
   /// DRAFT, for Key (ACC-01; prototype Open, 16 Nov): a grown-up sets up.
   ///
   /// In en, this message translates to:
-  /// **'Parents and carers'**
+  /// **'Parents and caregivers'**
   String get pairParentsAndCarers;
 
   /// DRAFT, for Key (ACC-01; prototype Open, 16 Nov): a grown-up signs in.
@@ -4741,7 +4765,7 @@ abstract class AppLocalizations {
   /// DRAFT (SES-04, prototype LostNet).
   ///
   /// In en, this message translates to:
-  /// **'Your drawing is safe. We\'ll carry on when it\'s back.'**
+  /// **'Your drawing is safe. We\'ll keep going when it\'s back.'**
   String get lostInternetBody;
 
   /// DRAFT (PLAT-09, prototype NeedNet and LostNet): look for the internet again.
@@ -4903,7 +4927,7 @@ abstract class AppLocalizations {
   /// DRAFT (PAR-13): the server's 404 for the session picked.
   ///
   /// In en, this message translates to:
-  /// **'That lesson can\'t be found any more. Pick another, or Something else.'**
+  /// **'That lesson can\'t be found anymore. Pick another, or Something else.'**
   String get reportGone;
 
   /// DRAFT (PAR-13): the server refused the report (400).
@@ -4996,7 +5020,7 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get kidBack;
 
-  /// DRAFT (PAR-14): a Family area screen couldn't reach the server (no internet, or the server didn't answer). Plain words for a parent or carer; never the technical detail.
+  /// DRAFT (PAR-14): a Family area screen couldn't reach the server (no internet, or the server didn't answer). Plain words for a parent or caregiver; never the technical detail.
   ///
   /// In en, this message translates to:
   /// **'Can\'t connect right now. Please check the internet.'**
@@ -5005,7 +5029,7 @@ abstract class AppLocalizations {
   /// DRAFT (PAR-14): a Family area screen got an answer it couldn't use (a server error, or something unexpected). Plain words; never the technical detail.
   ///
   /// In en, this message translates to:
-  /// **'That didn\'t work just now. Please give it a moment, then have another go.'**
+  /// **'That didn\'t work just now. Please give it a moment, then try again.'**
   String get guSomethingWrong;
 
   /// DRAFT (Figma section 15, 17 Nov): the sign at a land's last stop, its peak with the summit flag (or its medal once the level is passed). Never a number.

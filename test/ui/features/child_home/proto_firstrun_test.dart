@@ -216,10 +216,10 @@ void main() {
       ),
     );
     expect(find.text("That didn't work"), findsOneWidget);
-    expect(find.text("Let's have another go."), findsOneWidget);
+    expect(find.text("Let's give it another try."), findsOneWidget);
     expect(find.textContaining('503'), findsNothing);
     expect(find.textContaining('Exception'), findsNothing);
-    await tapAndSettle(tester, find.text('Have another go'));
+    await tapAndSettle(tester, find.text('Give it another try'));
     expect(reads, 2);
     await tapAndSettle(tester, find.text('Go home'));
     expect(find.text('went to ${Paths.home}'), findsOneWidget);

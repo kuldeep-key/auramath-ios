@@ -56,7 +56,7 @@ void main() {
         },
         {
           'landId': 'harbour',
-          'name': 'Harbour Scales',
+          'name': 'Harbor Scales',
           'teaser': true,
           'open': false,
           'stops': [],
@@ -101,7 +101,7 @@ void main() {
       'Orchard Gate',
       'Old Oak Bridge',
       'Twisty Tree',
-      'Harbour Scales',
+      'Harbor Scales',
     ]) {
       expect(find.bySemanticsLabel(RegExp(hidden)), findsNothing);
       expect(find.textContaining(hidden), findsNothing);

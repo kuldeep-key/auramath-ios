@@ -61,7 +61,7 @@ void main() {
 
   testWidgets('flag off: Show me how stays the side lesson', (tester) async {
     await twiceReversed(tester, on: false);
-    expect(find.text('Building A is 6 metres tall.'), findsOneWidget);
+    expect(find.text('Building A is 6 meters tall.'), findsOneWidget);
     expect(find.byKey(const Key('bar5')), findsNothing);
   });
 }
