@@ -87,6 +87,14 @@ class _SignInMethodsState extends State<SignInMethods> {
     }
     final devLink = await widget.account.sendEmailLink(email);
     if (!mounted) return;
+    // a dev server that sends no email returns a listed tester's link
+    // (DEV_DIRECT_SIGNIN): follow it now rather than wait for a mailbox
+    final direct = devLink == null ? null : linkToken(devLink);
+    if (direct != null) {
+      await widget.account.verifyEmailLink(direct);
+      await widget.onSignedIn();
+      return;
+    }
     await context.push(
       SetupPaths.checkEmail(
         widget.checkEmailPath,
