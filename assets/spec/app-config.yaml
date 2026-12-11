@@ -97,6 +97,7 @@ flags:                          # PLAT-06. Remote flags; defaults shown
   answer_cards: false             # QST-11 (Q1): bands A–B answer with cards (3/A, 4/B), C–D with the pad; skeleton — logic in answer_mode.dart, sheet + mistake-list (QST-15/16) + level-max not yet served
   block_bars: false               # QST-09 (Q1): bands A–B draw the model as place-value blocks (BlockBar), C–D keep plain bars; primitive built, board picks by band once band is served (QST-25)
   matched_sets: false             # QST-31 (Q1): comparison at band A L1 opens with a matched-sets picture drawn from the numbers (MatchedSetsView); object art is Apoorv's (QST-10), glyph placeholder until then
+  model_by_band: false            # QST-08 (Q1): how much of the model the app draws vs the child builds climbs A→D (model_build.dart); engine selects steps by band once band is served (QST-25); today's board is band D
   weight_stories: false         # CON-11 (M3): the selector skips stories whose quantity is mass while off
   # v0.5.0 rewards and celebrations (rewards/rules.yaml, D-51)
   habit_badges: false           # REW-10

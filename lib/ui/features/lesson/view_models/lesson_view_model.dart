@@ -1203,6 +1203,14 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// count-match guard (matchedSetsMatch) runs where problems are served.
   bool matchedSetsPictures = false;
 
+  /// The flag `model_by_band` (QST-08, §6.3.2): how much of the model the
+  /// app draws vs the child builds climbs A→D (modelBuildForBand in
+  /// model_build.dart). Today's board is band D's full flow. Off until the
+  /// engine selects the build steps by band — which needs band served
+  /// (QST-25) and is an engine-level change. BLD-13 (the unknown has no
+  /// length before the answer) already holds at every band.
+  bool modelByBand = false;
+
   /// The method the child tapped this case, if any (`counted_on`,
   /// `counted_back`, `used_bond`, `made_ten`, `tens_and_ones`).
   String? workedOutMethod;
