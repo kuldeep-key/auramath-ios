@@ -192,6 +192,7 @@ class _QuestionViewState extends State<QuestionView>
         ),
         if (_helpOpen)
           HelpSheet(
+            useJuliaNames: widget.vm.helpOptionNames,
             onClose: () => setState(() => _helpOpen = false),
             onChoose: _help,
           ),

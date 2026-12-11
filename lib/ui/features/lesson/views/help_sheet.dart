@@ -16,6 +16,7 @@ class HelpSheet extends StatelessWidget {
     required this.onChoose,
     this.onEasierSentence,
     this.hint = true,
+    this.useJuliaNames = false,
   });
 
   final VoidCallback onClose;
@@ -27,6 +28,11 @@ class HelpSheet extends StatelessWidget {
 
   /// False on a step with no hint rung (TUT-04): no "A hint".
   final bool hint;
+
+  /// The flag `help_option_names` (QST-17): the hint and worked-example
+  /// options read "Help me solve" and "Help me draw" in place of "A hint"
+  /// and "Show me how". The easier option is "Something easier" either way.
+  final bool useJuliaNames;
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +52,13 @@ class HelpSheet extends StatelessWidget {
         const SizedBox(height: 16),
         for (final (label, icon, input) in [
           if (hint)
-            (l.aHint, Icons.lightbulb_outline_rounded, const HintTaken()),
+            (
+              useJuliaNames ? l.helpMeSolve : l.aHint,
+              Icons.lightbulb_outline_rounded,
+              const HintTaken(),
+            ),
           (
-            l.showMeHow,
+            useJuliaNames ? l.helpMeDraw : l.showMeHow,
             Icons.play_circle_outline_rounded,
             const ShowMeHowTaken(),
           ),

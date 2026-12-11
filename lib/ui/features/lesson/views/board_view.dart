@@ -194,6 +194,7 @@ class _BoardViewState extends State<BoardView> {
         if (_helpOpen)
           HelpSheet(
             hint: vm.canHint,
+            useJuliaNames: vm.helpOptionNames,
             onClose: () => setState(() => _helpOpen = false),
             onChoose: (input) {
               setState(() => _helpOpen = false);

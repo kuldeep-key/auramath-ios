@@ -262,6 +262,18 @@ abstract class AppLocalizations {
   /// **'Something easier'**
   String get anEasierOne;
 
+  /// No description provided for @helpMeSolve.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me solve'**
+  String get helpMeSolve;
+
+  /// No description provided for @helpMeDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me draw'**
+  String get helpMeDraw;
+
   /// No description provided for @stillThere.
   ///
   /// In en, this message translates to:

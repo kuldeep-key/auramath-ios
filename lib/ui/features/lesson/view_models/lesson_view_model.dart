@@ -1179,6 +1179,11 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// example.
   bool barSenseLessons = false;
 
+  /// The flag `help_option_names` (QST-17): Help me's options take Julia's
+  /// names — "Help me solve", "Help me draw" and "Something easier" — in
+  /// place of "A hint" and "Show me how".
+  bool helpOptionNames = false;
+
   /// The flag `read_aloud`: with it on and read-aloud off for this child,
   /// the Sound screen asks once a sitting (NFR-06, journey 20).
   bool readAloudFlag = false;

@@ -93,6 +93,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get anEasierOne => 'Something easier';
 
   @override
+  String get helpMeSolve => 'Help me solve';
+
+  @override
+  String get helpMeDraw => 'Help me draw';
+
+  @override
   String get stillThere => 'Still there?';
 
   @override
