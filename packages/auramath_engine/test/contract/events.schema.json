@@ -82,7 +82,8 @@
         "undo_used",
         "value_entered",
         "word_meaning_opened",
-        "worked_example_shown"
+        "worked_example_shown",
+        "worked_out"
       ]
     },
     "child_ref": {
@@ -674,6 +675,22 @@
         "properties": {
           "payload": {
             "$ref": "#/$defs/self_rating_given"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "name": {
+            "const": "worked_out"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/worked_out"
           }
         }
       }
@@ -1869,6 +1886,30 @@
             "easy",
             "ok",
             "tricky"
+          ]
+        }
+      }
+    },
+    "worked_out": {
+      "type": "object",
+      "required": [
+        "problem_id",
+        "method"
+      ],
+      "additionalProperties": false,
+      "description": "QST-06 (E7, BT25): the method the child tapped after a right answer; never changes credit, goes to the parent note",
+      "properties": {
+        "problem_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9._-]+$"
+        },
+        "method": {
+          "enum": [
+            "counted_on",
+            "counted_back",
+            "used_bond",
+            "made_ten",
+            "tens_and_ones"
           ]
         }
       }

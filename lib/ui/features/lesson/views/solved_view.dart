@@ -16,6 +16,7 @@ import '../../../core/theme/tokens.dart';
 import '../../child_home/views/badge_disc.dart' show badgeArt;
 import '../view_models/lesson_view_model.dart';
 import 'self_rating.dart';
+import 'worked_out.dart';
 
 /// After the case, in the prototype's order: Y2 "case cracked" with the
 /// tutor cheering and the solved celebration (one of confetti, a star
@@ -33,7 +34,7 @@ class SolvedView extends StatefulWidget {
   State<SolvedView> createState() => _SolvedViewState();
 }
 
-enum _Phase { solved, rate, badge }
+enum _Phase { solved, workedOut, rate, badge }
 
 class _SolvedViewState extends State<SolvedView> {
   _Phase _phase = _Phase.solved;
@@ -54,13 +55,31 @@ class _SolvedViewState extends State<SolvedView> {
     super.dispose();
   }
 
-  /// Next on Y2 (y2next): the faces first if they're offered.
+  /// Next on Y2 (y2next): "How did you work it out?" first if it's
+  /// offered (QST-06), then the faces if they are.
   void _next() {
+    if (vm.offerWorkedOut) {
+      vm.workedOutShown();
+      setState(() => _phase = _Phase.workedOut);
+    } else {
+      _toRate();
+    }
+  }
+
+  /// After the method tap (or its skip): the faces if offered.
+  void _toRate() {
     if (vm.offerRating && vm.rating == null) {
       setState(() => _phase = _Phase.rate);
     } else {
       _afterRating();
     }
+  }
+
+  /// A method name: it presses in, then the faces-or-next 350 ms later.
+  /// It never changes the problem's credit.
+  void _pickedMethod(String method) {
+    vm.workedOut(method);
+    _afterRate = Timer(const Duration(milliseconds: 350), _toRate);
   }
 
   /// afterRate: the badge while the flag is on, else the next case.
@@ -106,6 +125,7 @@ class _SolvedViewState extends State<SolvedView> {
                     child: SpeakButton(
                       text: switch (_phase) {
                         _Phase.solved => '${l.caseCracked} $praise',
+                        _Phase.workedOut => l.howWorkedOutAsk,
                         _Phase.rate => l.lessonRateAsk,
                         _Phase.badge =>
                           '${badge?.name ?? ''}. ${badge?.says ?? ''}',
@@ -124,6 +144,7 @@ class _SolvedViewState extends State<SolvedView> {
                               praise,
                               (box.maxHeight * .4).clamp(96, 200),
                             ),
+                            _Phase.workedOut => _workedOut(l),
                             _Phase.rate => _rate(l),
                             _Phase.badge => _badge(l),
                           },
@@ -131,13 +152,17 @@ class _SolvedViewState extends State<SolvedView> {
                       ),
                     ),
                   ),
-                  if (_phase == _Phase.rate)
+                  if (_phase == _Phase.rate || _phase == _Phase.workedOut)
                     TextButton(
-                      key: const Key('rateSkip'),
+                      key: Key(
+                        _phase == _Phase.rate ? 'rateSkip' : 'workedOutSkip',
+                      ),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(56, 56),
                       ),
-                      onPressed: _afterRating,
+                      onPressed: _phase == _Phase.rate
+                          ? _afterRating
+                          : _toRate,
                       child: Text(
                         l.lessonRateSkip,
                         style: AuraText.link.copyWith(
@@ -153,7 +178,9 @@ class _SolvedViewState extends State<SolvedView> {
                         label: _phase == _Phase.badge ? l.addToSash : l.next,
                         // the server's next case may still be on its way
                         onPressed: _phase == _Phase.solved
-                            ? (vm.offerRating || vm.showBadges
+                            ? (vm.offerWorkedOut ||
+                                      vm.offerRating ||
+                                      vm.showBadges
                                   ? _next
                                   : vm.nextProblemId == null
                                   ? null
@@ -211,6 +238,19 @@ class _SolvedViewState extends State<SolvedView> {
           style: AuraText.play.copyWith(fontSize: 17),
           textAlign: TextAlign.center,
         ),
+      ),
+    ],
+  );
+
+  Widget _workedOut(AppLocalizations l) => Column(
+    key: const Key('workedOut'),
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Ribbon(text: l.howWorkedOutAsk),
+      const SizedBox(height: 22),
+      ListenableBuilder(
+        listenable: vm,
+        builder: (_, _) => WorkedOut(vm: vm, onPick: _pickedMethod),
       ),
     ],
   );

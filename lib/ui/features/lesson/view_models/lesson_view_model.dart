@@ -1170,6 +1170,38 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// Next without a face: no rating.
   void skipRating() {}
 
+  /// The flag `how_worked_out` (QST-06, E7, BT25): after a right answer,
+  /// at most once a session, the child may tap a method name. It never
+  /// changes credit; it goes to the parent note.
+  bool howWorkedOut = false;
+
+  /// The method the child tapped this case, if any (`counted_on`,
+  /// `counted_back`, `used_bond`, `made_ten`, `tens_and_ones`).
+  String? workedOutMethod;
+
+  /// Offer "How did you work it out?": the flag on, and not yet offered
+  /// this sitting. The solved screen only shows after a right answer, so
+  /// this rides on it.
+  bool get offerWorkedOut => howWorkedOut && !_sitting.workedOutAsked;
+
+  /// The question is showing: it counts as this sitting's one offer,
+  /// whether or not the child taps a method.
+  void workedOutShown() {
+    _sitting.workedOutAsked = true;
+    notifyListeners();
+  }
+
+  /// A method tapped: `worked_out` to the parent note. It never changes
+  /// the problem's credit.
+  Future<void> workedOut(String method) async {
+    if (workedOutMethod != null) return;
+    workedOutMethod = method;
+    notifyListeners();
+    await _record([
+      SpecEvent('worked_out', {'problem_id': _problem.id, 'method': method}),
+    ]);
+  }
+
   /// Why the lesson opened (`session_started`, DAT-05): the child on their
   /// own phone, or a grown-up's phone handed over.
   String launchSource = 'child_opened';

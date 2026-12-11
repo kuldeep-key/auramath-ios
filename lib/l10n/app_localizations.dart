@@ -3916,6 +3916,42 @@ abstract class AppLocalizations {
   /// **'Skip'**
   String get lessonRateSkip;
 
+  /// KEY-DRAFT for Julia (QST-06, E7, BT25): above the method names, at most once a session after a right answer. Optional; a tap never changes credit.
+  ///
+  /// In en, this message translates to:
+  /// **'How did you work it out?'**
+  String get howWorkedOutAsk;
+
+  /// KEY-DRAFT for Julia (QST-06 method name).
+  ///
+  /// In en, this message translates to:
+  /// **'I counted on'**
+  String get workedOutCountedOn;
+
+  /// KEY-DRAFT for Julia (QST-06 method name).
+  ///
+  /// In en, this message translates to:
+  /// **'I counted back'**
+  String get workedOutCountedBack;
+
+  /// KEY-DRAFT for Julia (QST-06 method name).
+  ///
+  /// In en, this message translates to:
+  /// **'I used a bond'**
+  String get workedOutUsedBond;
+
+  /// KEY-DRAFT for Julia (QST-06 method name).
+  ///
+  /// In en, this message translates to:
+  /// **'I made ten'**
+  String get workedOutMadeTen;
+
+  /// KEY-DRAFT for Julia (QST-06 method name).
+  ///
+  /// In en, this message translates to:
+  /// **'I used tens and ones'**
+  String get workedOutTensAndOnes;
+
   /// Policy line.quiet.draw-story (ASK-J42, not yet approved): W1's title when the library has no line.
   ///
   /// In en, this message translates to:

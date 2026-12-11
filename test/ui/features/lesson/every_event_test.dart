@@ -20,6 +20,7 @@ const notInOneProblem = {
   'problem_left': 'leaving a case ends it',
   'easier_chosen': 'something easier switches the case',
   'self_rating_given': 'the self_rating flag, after a solved case',
+  'worked_out': 'the how_worked_out flag, after a right answer (QST-06)',
   'prompt_offered': 'the server\'s decision (ai_decisions)',
   // D-54: the server writes these into the child's log, never a phone
   'badge_awarded': 'the server writes it (D-54)',

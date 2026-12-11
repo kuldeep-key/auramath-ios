@@ -92,6 +92,7 @@ flags:                          # PLAT-06. Remote flags; defaults shown
   real_families: false          # PRV-05: only with recorded legal review sign-off
   bar_sense_side_lessons: false   # TUT-17 (tentative, D-28)
   help_option_names: false        # QST-17 (Q1): Help me's options take Julia's names — "Help me solve", "Help me draw", "Something easier"
+  how_worked_out: false           # QST-06 (Q1): "How did you work it out?" tap, at most once a session after a right answer; never changes credit, goes to the parent note
   weight_stories: false         # CON-11 (M3): the selector skips stories whose quantity is mass while off
   # v0.5.0 rewards and celebrations (rewards/rules.yaml, D-51)
   habit_badges: false           # REW-10

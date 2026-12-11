@@ -180,6 +180,7 @@ class _LessonRouteState extends State<_LessonRoute> {
       ..readAloudFlag = flags.on('read_aloud')
       ..barSenseLessons = flags.on('bar_sense_side_lessons')
       ..helpOptionNames = flags.on('help_option_names')
+      ..howWorkedOut = flags.on('how_worked_out')
       // D-51: no badge after each case. The big badges come from the
       // server's rewards (the stop medal, habit and land badges) and the
       // session badge at the end (REW-01), so the v4 case badge stays off

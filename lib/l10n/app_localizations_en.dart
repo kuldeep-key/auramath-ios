@@ -2231,6 +2231,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lessonRateSkip => 'Skip';
 
   @override
+  String get howWorkedOutAsk => 'How did you work it out?';
+
+  @override
+  String get workedOutCountedOn => 'I counted on';
+
+  @override
+  String get workedOutCountedBack => 'I counted back';
+
+  @override
+  String get workedOutUsedBond => 'I used a bond';
+
+  @override
+  String get workedOutMadeTen => 'I made ten';
+
+  @override
+  String get workedOutTensAndOnes => 'I used tens and ones';
+
+  @override
   String get lessonDrawStoryOut => 'Can you draw the story out?';
 
   @override

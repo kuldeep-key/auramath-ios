@@ -23,6 +23,10 @@ class Sitting {
   /// The Sound screen was shown this sitting (NFR-06, journey 20): once.
   bool soundAsked = false;
 
+  /// "How did you work it out?" was offered this sitting (QST-06, E7,
+  /// BT25): at most once a session.
+  bool workedOutAsked = false;
+
   /// Cases finished since the child last went Home (SES-01): from
   /// [stopAfter], the next-case screen says it is a good place to stop.
   /// Kept on this phone only, for this sitting; never shown as a number.
