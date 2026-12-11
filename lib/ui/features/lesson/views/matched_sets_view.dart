@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/tokens.dart';
 import '../view_models/matched_sets.dart';
 
 /// QST-31 (Q1) — a matched-sets picture, drawn in code from the problem's
@@ -128,7 +129,7 @@ class _Overlay extends CustomPainter {
     final rowBy = object + gap + object / 2;
     if (pairs > 0) {
       final line = Paint()
-        ..color = const Color(0xFF6B7280)
+        ..color = AuraColors.line
         ..strokeWidth = 2;
       for (var i = 0; i < pairs; i++) {
         canvas.drawLine(Offset(_cx(i), rowAy), Offset(_cx(i), rowBy), line);
@@ -136,7 +137,7 @@ class _Overlay extends CustomPainter {
     }
     if (circleExtras && sets.extras > 0) {
       final ring = Paint()
-        ..color = const Color(0xFFDC2626)
+        ..color = AuraColors.blue
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3;
       final onA = sets.a > sets.b;
