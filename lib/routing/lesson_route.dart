@@ -183,6 +183,7 @@ class _LessonRouteState extends State<_LessonRoute> {
       ..howWorkedOut = flags.on('how_worked_out')
       ..methodCheck = flags.on('method_check')
       ..answerCards = flags.on('answer_cards')
+      ..blockBars = flags.on('block_bars')
       // D-51: no badge after each case. The big badges come from the
       // server's rewards (the stop medal, habit and land badges) and the
       // session badge at the end (REW-01), so the v4 case badge stays off

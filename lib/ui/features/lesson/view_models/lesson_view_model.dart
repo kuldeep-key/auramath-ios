@@ -1189,6 +1189,12 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// biggest answer are served.
   bool answerCards = false;
 
+  /// The flag `block_bars` (QST-09, §6.3.3): bands A–B draw the model as
+  /// place-value blocks (BlockBar in core/board/block_bar.dart), bands C–D
+  /// keep the plain bars to scale (Bar). Off until band is served (QST-25)
+  /// and the board chooses the widget by band.
+  bool blockBars = false;
+
   /// The method the child tapped this case, if any (`counted_on`,
   /// `counted_back`, `used_bond`, `made_ten`, `tens_and_ones`).
   String? workedOutMethod;
