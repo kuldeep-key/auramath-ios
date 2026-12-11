@@ -1175,6 +1175,13 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// changes credit; it goes to the parent note.
   bool howWorkedOut = false;
 
+  /// The flag `method_check` (QST-12, §6.7.2, BT23): after a right
+  /// "I know it", the child taps "Which sum did you do?". The card logic
+  /// lives in method_check.dart; this flag and the hook at the `Solved`
+  /// case below are its skeleton. Off until the sheet and the serving
+  /// consequence (QST-01) are wired.
+  bool methodCheck = false;
+
   /// The method the child tapped this case, if any (`counted_on`,
   /// `counted_back`, `used_bond`, `made_ten`, `tens_and_ones`).
   String? workedOutMethod;
@@ -1703,6 +1710,14 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
         case NextVariant(:final problemId):
           goTo(problemId, sameLevel: true);
         case Solved(:final badgeId, nextProblemId: final next):
+          // INJECTION POINT — QST-12 method check: when `methodCheck` is
+          // on and this solve came via "I know it" (the drawing skipped),
+          // present "Which sum did you do?" from
+          // method_check.sumCards(pack, _problem, age: childAge) before
+          // moving on, log `method_checked` with its outcome, and on
+          // `without_method` mark the next problem of this structure to
+          // start with the drawing. The last step needs structure identity
+          // served (QST-01), so it is deferred, not faked.
           knowPrompt = null;
           this.badgeId = badgeId;
           if (_nextProblem == null) {

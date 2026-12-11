@@ -55,6 +55,7 @@
         "i_know_it_opened",
         "idle_prompt_shown",
         "kept_mark_added",
+        "method_checked",
         "number_sentence_entered",
         "object_moved",
         "object_placed",
@@ -691,6 +692,22 @@
         "properties": {
           "payload": {
             "$ref": "#/$defs/worked_out"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "name": {
+            "const": "method_checked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/method_checked"
           }
         }
       }
@@ -1887,6 +1904,30 @@
             "ok",
             "tricky"
           ]
+        }
+      }
+    },
+    "method_checked": {
+      "type": "object",
+      "required": [
+        "problem_id",
+        "outcome"
+      ],
+      "additionalProperties": false,
+      "description": "QST-12 (BT23): the method check after a right 'I know it'. solved_alone when the chosen sum fits, without_method when it does not",
+      "properties": {
+        "problem_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9._-]+$"
+        },
+        "outcome": {
+          "enum": [
+            "solved_alone",
+            "without_method"
+          ]
+        },
+        "form": {
+          "type": "string"
         }
       }
     },
