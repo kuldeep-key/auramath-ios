@@ -1195,6 +1195,14 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// and the board chooses the widget by band.
   bool blockBars = false;
 
+  /// The flag `matched_sets` (QST-31, Q1, §6.4.3): comparison at band A L1
+  /// opens with a matched-sets picture, drawn in code from the numbers
+  /// (MatchedSetsView). Off until the picture is placed in the opening
+  /// flow. Object art is Apoorv's library (QST-10) — the widget takes a
+  /// glyph string and uses the emoji placeholder until then; the
+  /// count-match guard (matchedSetsMatch) runs where problems are served.
+  bool matchedSetsPictures = false;
+
   /// The method the child tapped this case, if any (`counted_on`,
   /// `counted_back`, `used_bond`, `made_ten`, `tens_and_ones`).
   String? workedOutMethod;
