@@ -1182,6 +1182,13 @@ class LessonViewModel extends ChangeNotifier with _LessonGaps {
   /// consequence (QST-01) are wired.
   bool methodCheck = false;
 
+  /// The flag `answer_cards` (QST-11, §6.7.1): bands A–B answer with cards
+  /// (3 in A, 4 in B), bands C–D with the number pad. The mode/count/pad
+  /// logic lives in answer_mode.dart. Off until the card sheet is wired
+  /// and the problem's mistake list (QST-15/QST-16) and the level's
+  /// biggest answer are served.
+  bool answerCards = false;
+
   /// The method the child tapped this case, if any (`counted_on`,
   /// `counted_back`, `used_bond`, `made_ten`, `tens_and_ones`).
   String? workedOutMethod;

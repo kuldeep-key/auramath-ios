@@ -94,6 +94,7 @@ flags:                          # PLAT-06. Remote flags; defaults shown
   help_option_names: false        # QST-17 (Q1): Help me's options take Julia's names — "Help me solve", "Help me draw", "Something easier"
   how_worked_out: false           # QST-06 (Q1): "How did you work it out?" tap, at most once a session after a right answer; never changes credit, goes to the parent note
   method_check: false             # QST-12 (Q1): "Which sum did you do?" after a right "I know it"; skeleton — card logic in method_check.dart, sheet + serving consequence (QST-01) not yet wired
+  answer_cards: false             # QST-11 (Q1): bands A–B answer with cards (3/A, 4/B), C–D with the pad; skeleton — logic in answer_mode.dart, sheet + mistake-list (QST-15/16) + level-max not yet served
   weight_stories: false         # CON-11 (M3): the selector skips stories whose quantity is mass while off
   # v0.5.0 rewards and celebrations (rewards/rules.yaml, D-51)
   habit_badges: false           # REW-10
