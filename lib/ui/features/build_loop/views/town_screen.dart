@@ -39,11 +39,11 @@ class _TownScreenState extends State<TownScreen> {
     'Tap a plot — solve its puzzle to build it.',
   ];
 
-  // where each job's plot sits on the grid
+  // each job's plot, placed along the village path network (see TownGame)
   static const _plots = [
-    (jobId: 'wall', col: 1, row: 1),
-    (jobId: 'plank', col: 3, row: 2),
-    (jobId: 'order', col: 2, row: 4),
+    (jobId: 'wall', col: 2, row: 2),
+    (jobId: 'plank', col: 4, row: 3),
+    (jobId: 'order', col: 3, row: 5),
   ];
 
   @override

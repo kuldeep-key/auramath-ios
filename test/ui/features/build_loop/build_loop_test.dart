@@ -83,10 +83,16 @@ void main() {
     await tester.pumpWidget(host(GameWidget(game: game)));
     await tester.pump(const Duration(milliseconds: 200));
     expect(game.world.children.whereType<PlotComponent>().length, 3);
-    // refreshing after a build does not throw (reflects controller state)
-    controller.markBuilt('wall');
+    // build every plot and let the pop animation run: the drawn house,
+    // shop, foundation and tiles all render without throwing
+    controller
+      ..markBuilt('wall')
+      ..markBuilt('plank')
+      ..markBuilt('order');
     game.refreshPlots();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
     expect(tapped, isNull); // nothing tapped yet
   });
 

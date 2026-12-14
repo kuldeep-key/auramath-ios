@@ -1,18 +1,18 @@
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 
 import 'iso.dart';
 import 'plot_component.dart';
+import 'town_art.dart';
 import 'town_sprites.dart';
 
-/// The isometric town — "Maple Hill" — rendered with Flame. A grid of
-/// ground tiles (grass, a path, water, trees) with building plots the child
-/// taps to open a job. Pan with a drag, pinch to zoom. All art is
-/// placeholder (see town_sprites.dart); the solve loop and content are the
-/// existing build_loop ones.
+/// The isometric town — "Maple Hill" — drawn in code with Flame. A laid-out
+/// village: grass with winding dirt paths, a pond, a farm patch and trees,
+/// and building plots the child taps to open a job. Pan with a drag, pinch
+/// to zoom. All art is drawn (town_art.dart); content and the solve loop are
+/// the existing build_loop ones.
 class TownGame extends FlameGame with ScaleDetector {
   TownGame({
     required this.plots,
@@ -20,20 +20,27 @@ class TownGame extends FlameGame with ScaleDetector {
     required this.onTapPlot,
   });
 
-  /// (jobId, col, row) for each building plot.
   final List<({String jobId, int col, int row})> plots;
   final bool Function(String jobId) isBuilt;
   final void Function(String jobId) onTapPlot;
 
   final _iso = const Iso();
   final _plotComponents = <String, PlotComponent>{};
+  // every tile shares the same local diamond (each is positioned by centre)
+  late final List<Offset> _diamond = [
+    for (final v in _iso.diamond(Vector2.zero())) Offset(v.x, v.y),
+  ];
 
-  static const _cols = 6;
-  static const _rows = 6;
-  // the town's ground plan; a tree sits on a few grass cells
-  static const _trees = {(0, 0), (5, 0), (0, 4), (4, 5), (5, 5)};
-  static const _pathCol = 2;
-  static const _waterRow = 5;
+  static const _cols = 8;
+  static const _rows = 8;
+  // a small village plan
+  static const _water = {(6, 5), (7, 5), (6, 6), (7, 6), (7, 7)};
+  static const _paths = {
+    (3, 1), (3, 2), (3, 3), (3, 4), (3, 5),
+    (4, 3), (5, 3), (2, 3), (3, 6),
+  };
+  static const _trees = {(0, 0), (1, 5), (6, 1), (0, 6), (5, 6), (1, 1)};
+  static const _farm = (6, 2);
 
   double _startZoom = 1;
 
@@ -46,18 +53,21 @@ class TownGame extends FlameGame with ScaleDetector {
     for (var row = 0; row < _rows; row++) {
       for (var col = 0; col < _cols; col++) {
         if (plotCells.containsKey((col, row))) continue;
-        final ground = col == _pathCol
-            ? Ground.path
-            : row == _waterRow
+        final depth = col + row;
+        final ground = _water.contains((col, row))
             ? Ground.water
+            : _paths.contains((col, row))
+            ? Ground.path
             : Ground.grass;
-        final art = (_trees.contains((col, row)) && ground == Ground.grass)
-            ? grassWithTree()
-            : tileArt(ground);
         world.add(
-          _TileComponent(art: art, iso: _iso)
+          _SceneTile(
+            corners: _diamond,
+            ground: ground,
+            tree: _trees.contains((col, row)),
+            farm: (col, row) == _farm,
+          )
             ..position = _iso.centre(col, row)
-            ..priority = col + row,
+            ..priority = depth * 10,
         );
       }
     }
@@ -73,9 +83,8 @@ class TownGame extends FlameGame with ScaleDetector {
       _plotComponents[p.jobId] = plot;
       world.add(plot);
     }
-    // frame the town
-    camera.viewfinder.position = _iso.centre((_cols - 1) ~/ 2, _rows ~/ 2);
-    camera.viewfinder.zoom = 1.6;
+    camera.viewfinder.position = _iso.centre(_cols ~/ 2, _rows ~/ 2);
+    camera.viewfinder.zoom = 1.4;
   }
 
   /// Re-read built state (after a job is solved and the town comes back).
@@ -97,7 +106,6 @@ class TownGame extends FlameGame with ScaleDetector {
     if ((scale - 1).abs() > 0.01) {
       camera.viewfinder.zoom = (_startZoom * scale).clamp(0.6, 3.5);
     } else {
-      // a one-finger drag pans: move the camera opposite the gesture
       final delta = info.delta.global;
       camera.viewfinder.position +=
           Vector2(-delta.x, -delta.y) / camera.viewfinder.zoom;
@@ -105,50 +113,33 @@ class TownGame extends FlameGame with ScaleDetector {
   }
 }
 
-/// One ground tile: a flat isometric diamond with a thin side, and an
-/// optional prop glyph (tree, water sparkle).
-class _TileComponent extends PositionComponent {
-  _TileComponent({required this.art, required this.iso});
+/// One cell of the town: its ground tile, plus an optional tree or farm
+/// patch drawn on top.
+class _SceneTile extends PositionComponent {
+  _SceneTile({
+    required this.corners,
+    required this.ground,
+    required this.tree,
+    required this.farm,
+  });
 
-  final TileArt art;
-  final Iso iso;
-
-  late final _corners = iso.diamond(Vector2.zero());
-  final _glyphPaint = TextPaint(style: const TextStyle(fontSize: 22));
+  final List<Offset> corners;
+  final Ground ground;
+  final bool tree;
+  final bool farm;
 
   @override
   void render(Canvas canvas) {
-    final top = _corners[0];
-    final right = _corners[1];
-    final bottom = _corners[2];
-    final left = _corners[3];
-    const depth = 8.0;
-    final side = Paint()..color = art.side;
-    canvas
-      ..drawPath(
-        Path()
-          ..moveTo(left.x, left.y)
-          ..lineTo(bottom.x, bottom.y)
-          ..lineTo(right.x, right.y)
-          ..lineTo(right.x, right.y + depth)
-          ..lineTo(bottom.x, bottom.y + depth)
-          ..lineTo(left.x, left.y + depth)
-          ..close(),
-        side,
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(top.x, top.y)
-          ..lineTo(right.x, right.y)
-          ..lineTo(bottom.x, bottom.y)
-          ..lineTo(left.x, left.y)
-          ..close(),
-        Paint()..color = art.top,
-      );
-    // INJECTION POINT: when art.sprite != null, draw the sprite instead.
-    final glyph = art.glyph;
-    if (glyph != null) {
-      _glyphPaint.render(canvas, glyph, Vector2(0, -6), anchor: Anchor.center);
+    // INJECTION POINT: if groundSprite(ground) != null, draw the sprite.
+    switch (ground) {
+      case Ground.grass:
+        TownArt.grass(canvas, corners);
+      case Ground.path:
+        TownArt.path(canvas, corners);
+      case Ground.water:
+        TownArt.water(canvas, corners);
     }
+    if (farm) TownArt.farm(canvas, corners);
+    if (tree) TownArt.tree(canvas);
   }
 }

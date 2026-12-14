@@ -1,112 +1,70 @@
-import 'package:flutter/material.dart';
-
-import '../../../core/theme/tokens.dart';
-
 // ============================================================================
 //  SPRITE REGISTRY — the single asset-injection point for the town.
 //
-//  There is NO real art yet: the town's tiles, props and buildings are drawn
-//  as flat isometric shapes with an emoji/vector glyph on top. When Apoorv's
-//  picture library lands (QST-10), drop the real sprites in HERE and nothing
-//  else in the town needs to change:
+//  The town is DRAWN in code (see town_art.dart): shaded isometric tiles,
+//  layered trees, little houses/shops with pitched roofs and soft shadows,
+//  a pond and fenced foundations. Those drawn defaults are the real look.
 //
+//  When Apoorv's picture library (QST-10) lands, drop the real sprites in
+//  HERE and nothing else in the town changes:
 //    1. add the image files under assets/town/ and to pubspec `assets:`,
-//    2. give each TileArt / BuildingArt a `sprite` path below,
-//    3. the town renderer will prefer the sprite over the placeholder glyph.
-//
-//  Until then every entry has `sprite: null` and renders the placeholder.
-//  Do not scatter colours/emoji through the town components — keep them here.
+//    2. set the `sprite` path on the matching Ground / BuildingArt below,
+//    3. the renderer prefers the sprite; otherwise it draws (town_art.dart).
+//  The emoji on each entry is only a LAST-RESORT fallback (e.g. an unknown
+//  job id), never the normal render.
 // ============================================================================
 
-/// The look of one ground tile.
-class TileArt {
-  const TileArt({required this.top, required this.side, this.glyph, this.sprite});
+/// Ground tile kinds. The drawing lives in TownArt; [groundSprite] is the
+/// per-kind injection point (null → draw it).
+enum Ground { grass, path, water }
 
-  /// The diamond's top face colour.
-  final Color top;
+/// Apoorv's tile sprite for a ground kind; null → TownArt draws it.
+String? groundSprite(Ground g) => switch (g) {
+  Ground.grass => null, // INJECTION POINT
+  Ground.path => null, // INJECTION POINT
+  Ground.water => null, // INJECTION POINT
+};
 
-  /// The thin left/right edge colour, for a little isometric depth.
-  final Color side;
+/// How a building is drawn: a house or a (slightly bigger) shop.
+enum BuildingKind { house, shop }
 
-  /// An optional prop drawn centred on the tile (a tree, water sparkle).
-  final String? glyph;
-
-  /// Apoorv's sprite asset path; null → draw the placeholder. INJECTION POINT.
-  final String? sprite;
-}
-
-/// The look of a building on a plot, by how far it is built.
+/// The look of a building on a plot.
 class BuildingArt {
   const BuildingArt({
-    required this.emptyGlyph,
-    required this.builtGlyph,
-    required this.plotTop,
-    required this.plotSide,
+    required this.kind,
+    required this.roof,
+    required this.fallbackGlyph,
     this.sprite,
   });
 
-  /// Glyph on an empty plot (a sign / scaffolding) and a built one.
-  final String emptyGlyph;
-  final String builtGlyph;
-  final Color plotTop;
-  final Color plotSide;
+  final BuildingKind kind;
 
-  /// Apoorv's building sprite (built state); null → placeholder. INJECTION POINT.
+  /// The pitched-roof colour (TownArt shades it light/dark).
+  final int roof;
+
+  /// Last-resort glyph if neither a sprite nor a drawer is available.
+  final String fallbackGlyph;
+
+  /// Apoorv's building sprite (built state); null → draw it. INJECTION POINT.
   final String? sprite;
 }
 
-/// Ground tile kinds.
-enum Ground { grass, path, water }
+// Roof colours mirror TownArt's palette (kept as ints so this file has no
+// Flutter import; TownArt resolves them to Color).
+const _red = 0xFFE2574C;
+const _teal = 0xFF3FB5A6;
+const _orange = 0xFFEE9F3E;
 
-const _grass = TileArt(top: Color(0xFF8ED17A), side: Color(0xFF5FA24E));
-const _grassTree = TileArt(
-  top: Color(0xFF8ED17A),
-  side: Color(0xFF5FA24E),
-  glyph: '🌳',
-);
-const _path = TileArt(top: Color(0xFFE8D7A6), side: Color(0xFFCBB578));
-const _water = TileArt(
-  top: Color(0xFF7FC7E8),
-  side: Color(0xFF4F9FC9),
-  glyph: '💧',
-);
-
-TileArt tileArt(Ground g) => switch (g) {
-  Ground.grass => _grass,
-  Ground.path => _path,
-  Ground.water => _water,
-};
-
-TileArt grassWithTree() => _grassTree;
-
-/// Building art per job id (wall / plank / order). The built glyph is the
-/// payoff the child sees when the job is done; a real sprite replaces it.
 const _buildings = <String, BuildingArt>{
-  'wall': BuildingArt(
-    emptyGlyph: '🚧',
-    builtGlyph: '🧱',
-    plotTop: Color(0xFFD9C29A),
-    plotSide: Color(0xFFB89C6C),
-  ),
-  'plank': BuildingArt(
-    emptyGlyph: '🪚',
-    builtGlyph: '🏠',
-    plotTop: Color(0xFFD9C29A),
-    plotSide: Color(0xFFB89C6C),
-  ),
-  'order': BuildingArt(
-    emptyGlyph: '📦',
-    builtGlyph: '🏪',
-    plotTop: Color(0xFFD9C29A),
-    plotSide: Color(0xFFB89C6C),
-  ),
+  'wall': BuildingArt(kind: BuildingKind.house, roof: _red, fallbackGlyph: '🏠'),
+  'plank': BuildingArt(kind: BuildingKind.house, roof: _teal, fallbackGlyph: '🏠'),
+  'order': BuildingArt(kind: BuildingKind.shop, roof: _orange, fallbackGlyph: '🏪'),
 };
 
 BuildingArt buildingArt(String jobId) =>
     _buildings[jobId] ??
     const BuildingArt(
-      emptyGlyph: '🚧',
-      builtGlyph: '🏠',
-      plotTop: AuraColors.line,
-      plotSide: AuraColors.barShade,
+      kind: BuildingKind.house,
+      roof: _red,
+      fallbackGlyph: '🏠',
     );
