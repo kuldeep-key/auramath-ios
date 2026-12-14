@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../data/town_content.dart';
 import '../flow/town_ui.dart';
+import 'build_stage.dart';
 import 'site_check.dart' show DashedBorder;
 import 'town_kit.dart';
 
@@ -200,9 +201,21 @@ class _Stripes extends CustomPainter {
 }
 
 class BarPlate extends StatelessWidget {
-  const BarPlate({super.key, required this.view, required this.compact});
+  const BarPlate({
+    super.key,
+    required this.view,
+    required this.compact,
+    this.wide = false,
+  });
   final PlateView view;
   final bool compact;
+
+  /// Lying across the screen under the picture: the bars at the left,
+  /// their key and the number sentence beside them.
+  final bool wide;
+
+  /// The height the tallest bar may reach.
+  double get _barH => wide ? 100 : 132;
 
   /// What the plate is showing, as a word: it changes when the picture
   /// does (a new problem, an answer going in), so the change can fade.
@@ -223,97 +236,126 @@ class BarPlate extends StatelessWidget {
       HousePlate() => _house(v),
       ModelPlate() => _model(v),
     };
+    final bars = Container(
+      height: _barH + 3,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFC9CEDA), width: 3)),
+      ),
+      child: cols,
+    );
+    Widget key(PlateKey k, double size) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 14,
+            height: 14,
+            margin: const EdgeInsets.only(right: 7),
+            decoration: BoxDecoration(
+              color: switch (k.cls) {
+                'a' => _barA,
+                'b' => _barB,
+                'd' => _barD,
+                _ => _barW,
+              },
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          // the label has all the room the value leaves
+          Expanded(
+            child: Text(
+              k.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Tk.text(size, height: 1.2),
+            ),
+          ),
+          if (k.val.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text(
+              _nbsp(k.val),
+              style: Tk.text(size, weight: FontWeight.w900, height: 1.2),
+            ),
+          ],
+        ],
+      ),
+    );
+    final line = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: done
+            ? const Color(0xFFEAF7E3)
+            : wide
+            ? const Color(0xFFF4F6FB)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          sentence,
+          maxLines: 1,
+          style: Tk.text(19, weight: FontWeight.w900, height: 1.3),
+        ),
+      ),
+    );
+    final decoration = BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x1A23263A),
+          offset: Offset(0, 4),
+          blurRadius: 14,
+        ),
+      ],
+    );
+    if (wide) {
+      return Container(
+        height: BuildStage.plateHeight,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: decoration,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: bars,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final k in keys) key(k, 17),
+                  const SizedBox(height: 4),
+                  line,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       // with the key showing, room for its labels in full
       constraints: BoxConstraints(minWidth: 128, maxWidth: compact ? 160 : 214),
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A23263A),
-            offset: Offset(0, 4),
-            blurRadius: 14,
-          ),
-        ],
-      ),
+      decoration: decoration,
       child: IntrinsicWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 135,
-              decoration: const BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFFC9CEDA), width: 3),
-                ),
-              ),
-              child: cols,
-            ),
+            bars,
             if (!compact) ...[
               const SizedBox(height: 10),
-              for (final k in keys)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 14,
-                        height: 14,
-                        margin: const EdgeInsets.only(right: 7),
-                        decoration: BoxDecoration(
-                          color: switch (k.cls) {
-                            'a' => _barA,
-                            'b' => _barB,
-                            'd' => _barD,
-                            _ => _barW,
-                          },
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          k.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Tk.text(16, height: 1.2),
-                        ),
-                      ),
-                      if (k.val.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        const Spacer(),
-                        Text(
-                          _nbsp(k.val),
-                          style: Tk.text(
-                            16,
-                            weight: FontWeight.w900,
-                            height: 1.2,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+              for (final k in keys) key(k, 16),
             ],
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: done ? const Color(0xFFEAF7E3) : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              alignment: Alignment.center,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  sentence,
-                  maxLines: 1,
-                  style: Tk.text(19, weight: FontWeight.w900, height: 1.3),
-                ),
-              ),
-            ),
+            line,
           ],
         ),
       ),
@@ -329,7 +371,7 @@ class BarPlate extends StatelessWidget {
     final n = t.parts[0], r = t.parts[1];
     final i = n.value + r.value;
     final a = t.unit;
-    final o = (132 * 0.74) / i;
+    final o = (_barH * 0.74) / i;
     final s = n.value * o, c = r.value * o;
     bool fits(double h) => h >= 26;
     Widget part(Part p, double h, Color color, BorderRadius radius) => SizedBox(
@@ -373,11 +415,11 @@ class BarPlate extends StatelessWidget {
         ),
       );
     } else {
-      final h = math.min(132.0, e * o);
+      final h = math.min(_barH, e * o);
       final lo = math.min(h, i * o), hi = math.max(h, i * o);
       whole = SizedBox(
         width: 46,
-        height: 132,
+        height: _barH,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
@@ -398,7 +440,7 @@ class BarPlate extends StatelessWidget {
                 left: -4,
                 right: -4,
                 bottom: lo,
-                height: math.max(6.0, math.min(132.0, hi) - lo),
+                height: math.max(6.0, math.min(_barH, hi) - lo),
                 child: DashedBorder(
                   color: const Color(0xFFE0A100),
                   radius: 12,
@@ -462,7 +504,7 @@ class BarPlate extends StatelessWidget {
 
   (Widget, List<PlateKey>, String, bool) _model(ModelPlate v) {
     final p = v.plate;
-    final o = (132 * 0.8) / p.max;
+    final o = (_barH * 0.8) / p.max;
     Widget seg(Seg e) {
       final h = math.max(14.0, e.v * o);
       final dashed = e.open

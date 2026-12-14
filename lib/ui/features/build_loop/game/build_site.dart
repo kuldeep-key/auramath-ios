@@ -43,6 +43,11 @@ class BuildSite {
   String? gapKey;
   bool gapShort = false;
   double? _puff;
+  double _t = 0; // seconds, for the sun and the clouds
+
+  void update(double dt) {
+    if (visible) _t += dt;
+  }
 
   double _truth(String k) => switch (k) {
     'walls' => truth.walls,
@@ -132,6 +137,35 @@ class BuildSite {
           colors: [Color(0xFF74C0FF), Color(0xFFAADCFF)],
         ).createShader(all),
     );
+    // a sun, and clouds drifting across the sky behind the house
+    final sun = Offset(w - 58, top + 30);
+    final glow = 30 + math.sin(_t * 1.3) * 2.5;
+    canvas.drawCircle(sun, glow + 14, flat(const Color(0xFFFFF3B0), 0.25));
+    canvas.drawCircle(sun, glow, flat(const Color(0xFFFFF3B0), 0.4));
+    canvas.drawCircle(sun, 21, flat(TownColors.sun));
+    final hillTop = gy - math.min(120.0, (gy - top) * 0.45);
+    for (final (fy, k, pace, phase) in const [
+      (0.12, 1.0, 9.0, 0.15),
+      (0.42, 0.72, 14.0, 0.6),
+      (0.7, 0.85, 11.0, 0.9),
+    ]) {
+      final span = w + 200;
+      final x = ((_t * pace / span + phase) % 1) * span - 100;
+      final cy = lerp(top + 8, math.max(top + 24, hillTop - 40), fy);
+      for (final (dx, dy, rad) in const [
+        (-28.0, 4.0, 16.0),
+        (-9.0, -8.0, 22.0),
+        (13.0, -4.0, 19.0),
+        (32.0, 5.0, 13.0),
+        (2.0, 8.0, 18.0),
+      ]) {
+        canvas.drawCircle(
+          Offset(x + dx * k, cy + dy * k),
+          rad * k,
+          flat(TownColors.white, 0.8),
+        );
+      }
+    }
     // the hill
     final r = gy;
     final i = r - math.min(120.0, (r - top) * 0.45);

@@ -607,11 +607,12 @@ class TownWorld {
     double? toScale,
     double fy = 0.42,
     double fx = 0.5,
+    int ms = 600,
   }) {
     final s = toScale ?? _homeZoom * 1.25;
     final c = iso(i * 4 + w * 2.0, j * 4 + h * 2.0);
     return _fly(
-      600,
+      ms,
       s,
       screen.width * fx - c.dx * s,
       screen.height * fy - c.dy * s,

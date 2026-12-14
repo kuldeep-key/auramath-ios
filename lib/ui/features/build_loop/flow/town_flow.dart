@@ -6,9 +6,11 @@ import 'package:flutter/widgets.dart';
 import '../../../../data/repositories/town_repository.dart';
 import '../data/town_content.dart';
 import '../game/build_site.dart';
+import '../game/gfx.dart';
 import '../game/house_sprite.dart';
 import '../game/town_game.dart';
 import '../game/town_world.dart';
+import '../ui/build_stage.dart';
 import '../ui/sheets.dart';
 import '../ui/site_check.dart';
 import 'town_ui.dart';
@@ -116,6 +118,7 @@ class TownFlow {
 
   void dispose() {
     if (_started) save();
+    _restageTimer?.cancel();
     _disposed = true;
   }
 
@@ -1488,6 +1491,32 @@ class TownFlow {
 
   (Placed, double Function())? _washOn;
 
+  /// The wash has faded: it is taken away (its clouds stop drifting).
+  void _dropWash() => unawaited(
+    wait(500).then((_) {
+      if (!ui.washOn && !_disposed) {
+        ui
+          ..wash = null
+          ..change();
+      }
+    }),
+  );
+  Future<void> Function()? _restage;
+
+  /// The panel's height changed during a build: the screen says so, and
+  /// the picture and plate take up the room there is.
+  void panelChanged() {
+    if (_restage == null) return;
+    // once it has settled: the panel resizes over a few frames
+    _restageTimer?.cancel();
+    _restageTimer = Timer(
+      const Duration(milliseconds: 140),
+      () => _restage?.call(),
+    );
+  }
+
+  Timer? _restageTimer;
+
   void _wash(Placed p, double radius) {
     final b = town.placedBounds(p);
     final was = ui.wash;
@@ -1566,16 +1595,59 @@ class TownFlow {
     // the signs and clouds go out with the rest of the town
     town.calmAround(t, true);
     final f = town.screen.width, p = town.screen.height;
-    final m = p - math.min(380.0, p * 0.62);
-    final h = [122.0, (f - 32) / 2.4, (m - 82) / 2].reduce(math.min);
-    final g = f - 16 - h;
-    final top = safeTop + 24 + h;
-    await _frame(t, g / f, top / p, h * 1.62);
-    var radius = h;
+    // the picture in the middle of the space above the question, the bar
+    // plate under it (BuildStage)
+    var stage = BuildStage.of(town.screen, safeTop, 0);
+    ui.stage = stage;
+    await _frame(
+      t,
+      stage.centre.dx / f,
+      stage.centre.dy / p,
+      stage.radius * BuildStage.artFill,
+    );
+    var radius = stage.radius;
     _washOn = (t, () => radius);
     ui
       ..washOn = true
       ..change();
+    // a taller panel (a long question, a hint) leaves less room: the
+    // picture and the plate move up together, gently
+    var moving = false, again = false;
+    Future<void> restage() async {
+      if (moving) {
+        again = true;
+        return;
+      }
+      moving = true;
+      do {
+        again = false;
+        final next = BuildStage.of(town.screen, safeTop, ui.panelHeight);
+        if (next.sameAs(stage)) break;
+        final from = radius;
+        // one short move: the same picture, a little bigger or smaller
+        final k = (town.scale * next.radius / stage.radius).clamp(0.6, 3.2);
+        stage = next;
+        ui
+          ..stage = next
+          ..change();
+        unawaited(
+          game.tweens.run(380, (e) => radius = lerp(from, next.radius, e)),
+        );
+        await town.lookAt(
+          t.i,
+          t.j,
+          t.w,
+          t.h,
+          toScale: k,
+          fx: next.centre.dx / f,
+          fy: next.centre.dy / p,
+          ms: 380,
+        );
+      } while (again && !_disposed);
+      moving = false;
+    }
+
+    _restage = restage;
     var rungs = 0;
     var firstCheck = !session.checks.any((k) => k.id.startsWith(n.id));
     _armLeave();
@@ -1590,7 +1662,9 @@ class TownFlow {
         }
         final u = makeProblem(defs[r], band, rnd: _random);
         final d = modelFor(u);
-        ui.step(n.name, r, c);
+        ui
+          ..pieceLabel = defs[r].piece
+          ..step(n.name, r, c);
         final log = session.start(u);
         int? last;
         var coach = '';
@@ -1658,7 +1732,9 @@ class TownFlow {
       }
     } on LeftBuild {
       _disarmLeave();
+      _restage = null;
       ui
+        ..pieceLabel = ''
         ..onBack = null
         ..closePanel()
         ..hideChrome()
@@ -1668,6 +1744,7 @@ class TownFlow {
         ..building = false
         ..buildLite = false
         ..change();
+      _dropWash();
       _washOn = null;
       town
         ..calmAround(t, false)
@@ -1683,8 +1760,11 @@ class TownFlow {
       ..onBack = null
       ..hideChrome();
     t.done = true;
+    _restage = null;
+    ui.pieceLabel = '';
     // the finished building steps forward
     final y = math.min(f / 2 - 16, f * 0.42);
+    final h = radius;
     final grow = Stopwatch()..start();
     _washOn = (
       t,
@@ -1715,6 +1795,7 @@ class TownFlow {
         ..building = false
         ..buildLite = false
         ..change();
+      _dropWash();
       town
         ..calmAround(t, false)
         ..badgesVisible = true;

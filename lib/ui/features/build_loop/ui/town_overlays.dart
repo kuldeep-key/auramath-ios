@@ -334,6 +334,33 @@ class TownTabBar extends StatelessWidget {
   );
 }
 
+/// The piece a question builds ("Garden fence"), as a little tag by the
+/// build's picture.
+class PieceTag extends StatelessWidget {
+  const PieceTag({super.key, required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => label.isEmpty
+      ? const SizedBox.shrink()
+      : Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Tk.yellow,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(color: Tk.yellowLip, offset: Offset(0, 3)),
+            ],
+          ),
+          child: Text(
+            '🔨 $label',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Tk.text(15, weight: FontWeight.w900, height: 1.2),
+          ),
+        );
+}
+
 // ── the fox's helper card ──
 
 class HelperHost extends StatefulWidget {

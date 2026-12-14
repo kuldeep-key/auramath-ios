@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../flow/town_ui.dart';
 
@@ -268,4 +270,37 @@ class SheetHeading extends StatelessWidget {
       style: Tk.text(14, weight: FontWeight.w900, color: color, spacing: 0.7),
     ),
   );
+}
+
+/// Tells [onChange] its child's size whenever layout gives it a new one,
+/// including every step of an animated resize (which no rebuild announces).
+class SizeReporter extends SingleChildRenderObjectWidget {
+  const SizeReporter({super.key, required this.onChange, super.child});
+  final ValueChanged<Size> onChange;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSizeReporter(onChange);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderSizeReporter).onChange = onChange;
+}
+
+class _RenderSizeReporter extends RenderProxyBox {
+  _RenderSizeReporter(this.onChange);
+  ValueChanged<Size> onChange;
+  Size? _told;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final now = size;
+    if (now == _told) return;
+    _told = now;
+    // after the frame: the listener may want to rebuild
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached) onChange(now);
+    });
+  }
 }

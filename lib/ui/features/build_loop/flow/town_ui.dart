@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/town_content.dart';
+import '../ui/build_stage.dart';
 
 // What is on screen over the town, as plain state the widgets draw: the
 // fox's helper card, the bottom sheet, the lesson panel with its bar plate
@@ -463,6 +464,12 @@ class TownUi extends ChangeNotifier {
   String placeTip = '';
   int placeNudge = 0;
   VoidCallback? onPlaceBack, onPlaceHere;
+
+  // ── a build from the catalogue: where its picture and plate stand ──
+  BuildStage? stage;
+
+  /// The piece being worked out now ("Garden fence"), shown by the picture.
+  String pieceLabel = '';
 
   // ── passing effects ──
   bool finished = false;
