@@ -979,6 +979,8 @@ class TownFlow {
         : houseChoices(e, start);
     ui.ctrls = tiles
         ? TileCtrls(values, start, e.unit, (v) {
+            // a card of the question before, still fading out: not ours
+            if (done.isCompleted) return;
             ui.setFrame(frame, v);
             unawaited(wait(420).then((_) => pick(v)));
           }, onHelp)
@@ -1561,10 +1563,8 @@ class TownFlow {
       ..building = true
       ..buildLite = true
       ..change();
-    town
-      ..badgesVisible = false
-      ..fogVisible = false
-      ..calmAround(t, true);
+    // the signs and clouds go out with the rest of the town
+    town.calmAround(t, true);
     final f = town.screen.width, p = town.screen.height;
     final m = p - math.min(380.0, p * 0.62);
     final h = [122.0, (f - 32) / 2.4, (m - 82) / 2].reduce(math.min);

@@ -189,7 +189,10 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
           builder: (context, box) {
             final size = box.biggest;
             final small = size.height < 700;
-            final panelH = ui.panelOn ? ui.panelHeight : 0.0;
+            // through a build the panel's height counts even while it is
+            // away between two questions, so the bar plate keeps its size
+            // instead of growing and shrinking each time
+            final panelH = ui.panelOn || ui.building ? ui.panelHeight : 0.0;
             final plateTop = sat + 74;
             final avail = size.height - panelH - 10 - plateTop;
             final view = ui.plate;
@@ -215,8 +218,13 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                   fit: StackFit.expand,
                   children: [
                     // the world
-                    ColorFiltered(
-                      colorFilter: ui.sunset ? _sunset : _noFilter,
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: ui.sunset ? 1 : 0),
+                      duration: const Duration(milliseconds: 1200),
+                      builder: (context, t, child) => ColorFiltered(
+                        colorFilter: _sunsetAt(t),
+                        child: child,
+                      ),
                       child: Listener(
                         onPointerDown: (e) =>
                             flow.placePointerDown(e.localPosition),
@@ -354,10 +362,32 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           child: AnimatedOpacity(
                             opacity: ui.plateOn && !ui.bondOn ? 1 : 0,
                             duration: const Duration(milliseconds: 300),
-                            child: Transform.scale(
+                            child: AnimatedScale(
                               scale: fit,
                               alignment: Alignment.topLeft,
-                              child: BarPlate(view: view, compact: compact),
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeOutCubic,
+                              // a new picture, or an answer going in,
+                              // cross-fades; the plate resizes with it
+                              child: AnimatedSize(
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topLeft,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 240),
+                                  layoutBuilder: (current, previous) => Stack(
+                                    alignment: Alignment.topLeft,
+                                    children: [...previous, ?current],
+                                  ),
+                                  child: BarPlate(
+                                    key: ValueKey(
+                                      '${BarPlate.stateOf(view)}|$compact',
+                                    ),
+                                    view: view,
+                                    compact: compact,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -369,9 +399,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         child: AnimatedOpacity(
                           opacity: ui.bondOn ? 1 : 0,
                           duration: const Duration(milliseconds: 300),
-                          child: Transform.scale(
+                          child: AnimatedScale(
                             scale: bfit,
                             alignment: Alignment.topLeft,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
                             child: BondBoard(
                               parts: ui.bondParts,
                               whole: ui.bondWhole,
@@ -431,24 +463,38 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                       small: small,
                     ),
                     // placing a building
-                    if (ui.placeBar)
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: sab + 12,
-                        child: PlaceBar(ui: ui),
-                      ),
-                    // passing effects
-                    ConfettiLayer(seq: ui.confetti),
-                    if (ui.finished)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: size.height * 0.22 - 44,
-                        child: const IgnorePointer(
-                          child: Center(child: FinishedBanner()),
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: sab + 12,
+                      child: IgnorePointer(
+                        ignoring: !ui.placeBar,
+                        child: AnimatedSlide(
+                          offset: Offset(0, ui.placeBar ? 0 : 1.6),
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          child: PlaceBar(ui: ui),
                         ),
                       ),
+                    ),
+                    // passing effects
+                    ConfettiLayer(seq: ui.confetti),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: size.height * 0.22 - 44,
+                      child: IgnorePointer(
+                        child: Center(
+                          // pops in; fades away rather than vanishing
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            child: ui.finished
+                                ? const FinishedBanner()
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ),
                     if (ui.seedFloat != null)
                       IgnorePointer(
                         child: SeedFloat(
@@ -485,11 +531,9 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   }
 }
 
-const _noFilter = ColorFilter.mode(Color(0x00000000), BlendMode.dst);
-
-// the demo's sunset: sepia 35 %, a little dimmer
-final _sunset = ColorFilter.matrix(() {
-  const k = 0.35, b = 0.92;
+// the demo's sunset (sepia 35 %, a little dimmer), [t] of the way there
+ColorFilter _sunsetAt(double t) {
+  final k = 0.35 * t, b = 1 - 0.08 * t;
   const sepia = [
     [0.393, 0.769, 0.189],
     [0.349, 0.686, 0.168],
@@ -504,8 +548,8 @@ final _sunset = ColorFilter.matrix(() {
       ..add(0)
       ..add(0);
   }
-  return [...m, 0.0, 0.0, 0.0, 1.0, 0.0];
-}());
+  return ColorFilter.matrix([...m, 0.0, 0.0, 0.0, 1.0, 0.0]);
+}
 
 /// Everything faded but a circle round the build.
 class WashPainter extends CustomPainter {

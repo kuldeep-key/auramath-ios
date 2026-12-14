@@ -108,10 +108,11 @@ class TownHud extends StatelessWidget {
             ),
           ],
         ),
-        if (ui.leaveBtn)
-          Positioned(
-            top: 56,
-            left: 0,
+        Positioned(
+          top: 56,
+          left: 0,
+          child: _Eased(
+            on: ui.leaveBtn,
             child: Pressable(
               onTap: onLeave,
               travel: 3,
@@ -139,10 +140,12 @@ class TownHud extends StatelessWidget {
               ),
             ),
           ),
-        if (ui.homeBtn)
-          Positioned(
-            top: 64,
-            right: 0,
+        ),
+        Positioned(
+          top: 64,
+          right: 0,
+          child: _Eased(
+            on: ui.homeBtn,
             child: Pressable(
               onTap: onHome,
               semanticLabel: 'Back to my house',
@@ -162,7 +165,31 @@ class TownHud extends StatelessWidget {
               ),
             ),
           ),
+        ),
       ],
+    ),
+  );
+}
+
+/// A key that eases in and out (a little scale and a fade), and takes no
+/// taps while it is away.
+class _Eased extends StatelessWidget {
+  const _Eased({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !on,
+    child: AnimatedOpacity(
+      opacity: on ? 1 : 0,
+      duration: const Duration(milliseconds: 220),
+      child: AnimatedScale(
+        scale: on ? 1 : 0.8,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        child: child,
+      ),
     ),
   );
 }
@@ -329,14 +356,20 @@ class HelperHost extends StatefulWidget {
 
 class _HelperHostState extends State<HelperHost> {
   HelperState? _shown; // kept while the card slides away
+  bool _top = false;
 
   @override
   Widget build(BuildContext context) {
     final ui = widget.ui;
     final h = ui.helper;
-    if (h != null) _shown = h;
+    if (h != null) {
+      _shown = h;
+      // where it stands is settled when it comes, and held while it
+      // leaves: a card on its way out never jumps to the other end
+      _top = ui.panelOn;
+    }
     final on = h != null;
-    final top = ui.panelOn;
+    final top = _top;
     final s = _shown;
     final card = s == null
         ? const SizedBox.shrink()
@@ -408,36 +441,49 @@ class _HelperCard extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  state.text,
-                  style: Tk.text(small ? 17 : 20, height: 1.3),
-                ),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, ?current],
               ),
-              if (state.buttons.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                for (var i = 0; i < state.buttons.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  TownBtn(
-                    state.buttons[i].label,
-                    key: ValueKey('helper-$i'),
-                    kind:
-                        state.buttons[i].kind ??
-                        (i == state.buttons.length - 1
-                            ? BtnKind.yellow
-                            : BtnKind.white),
-                    minHeight: small ? 56 : null,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    onTap: () => state.onTap(i),
+              child: Column(
+                key: ObjectKey(state),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      state.text,
+                      style: Tk.text(small ? 17 : 20, height: 1.3),
+                    ),
                   ),
+                  if (state.buttons.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    for (var i = 0; i < state.buttons.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      TownBtn(
+                        state.buttons[i].label,
+                        key: ValueKey('helper-$i'),
+                        kind:
+                            state.buttons[i].kind ??
+                            (i == state.buttons.length - 1
+                                ? BtnKind.yellow
+                                : BtnKind.white),
+                        minHeight: small ? 56 : null,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        onTap: () => state.onTap(i),
+                      ),
+                    ],
+                  ],
                 ],
-              ],
-            ],
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -549,6 +595,8 @@ class _SheetHostState extends State<SheetHost> {
             Align(
               alignment: Alignment.bottomCenter,
               child: _Slide(
+                // each sheet slides in for itself, even straight after another
+                key: ObjectKey(s),
                 open: open,
                 child: Container(
                   width: double.infinity,
@@ -582,7 +630,7 @@ class _SheetHostState extends State<SheetHost> {
 
 /// Slides its child up from below on first show, and back down on close.
 class _Slide extends StatefulWidget {
-  const _Slide({required this.open, required this.child});
+  const _Slide({super.key, required this.open, required this.child});
   final bool open;
   final Widget child;
 

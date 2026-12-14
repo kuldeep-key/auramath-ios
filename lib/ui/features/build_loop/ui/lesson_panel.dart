@@ -27,7 +27,8 @@ class LessonTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dots = <Widget>[];
-    Widget dot(Color c, {bool ring = false}) => Container(
+    Widget dot(Color c, {bool ring = false}) => AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
       width: 14,
       height: 14,
       margin: const EdgeInsets.only(left: 8),
@@ -112,11 +113,19 @@ class LessonTopBar extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Text(
-              ui.topTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Tk.text(20, weight: FontWeight.w900),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...previous, ?current],
+              ),
+              child: Text(
+                ui.topTitle,
+                key: ValueKey(ui.topTitle),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Tk.text(20, weight: FontWeight.w900),
+              ),
             ),
           ),
           ...dots,
@@ -194,6 +203,14 @@ class BarPlate extends StatelessWidget {
   const BarPlate({super.key, required this.view, required this.compact});
   final PlateView view;
   final bool compact;
+
+  /// What the plate is showing, as a word: it changes when the picture
+  /// does (a new problem, an answer going in), so the change can fade.
+  static String stateOf(PlateView v) => switch (v) {
+    HousePlate() => '${v.problem.def.id}:${v.problem.slots}:${v.value}',
+    ModelPlate() =>
+      '${v.plate.sentence}:${v.plate.keys.map((k) => k.val).join(',')}',
+  };
 
   /// How tall the plate lays out at full size.
   static double naturalHeight(PlateView v, bool compact) =>
@@ -669,14 +686,31 @@ class _BondPainter extends CustomPainter {
 
 // ── the bottom panel ──
 
-class LessonPanel extends StatelessWidget {
+class LessonPanel extends StatefulWidget {
   const LessonPanel({super.key, required this.ui, required this.safeBottom});
   final TownUi ui;
   final double safeBottom;
 
   @override
+  State<LessonPanel> createState() => _LessonPanelState();
+}
+
+class _LessonPanelState extends State<LessonPanel> {
+  bool _wasOn = false;
+
+  @override
   Widget build(BuildContext context) {
+    final ui = widget.ui;
+    final safeBottom = widget.safeBottom;
     final small = MediaQuery.sizeOf(context).height < 700;
+    // New content while the panel is on screen cross-fades. Content that
+    // arrives as it comes back from out of sight is just there: nobody
+    // should see the last question leaving on the way up.
+    final outOfSight =
+        !_wasOn &&
+        DateTime.now().difference(ui.panelClosedAt).inMilliseconds > 300;
+    _wasOn = ui.panelOn;
+    final swap = Duration(milliseconds: outOfSight ? 0 : 220);
     return Container(
       padding: EdgeInsets.fromLTRB(16, 14, 16, safeBottom + 12),
       decoration: const BoxDecoration(
@@ -692,24 +726,57 @@ class LessonPanel extends StatelessWidget {
       ),
       child: SingleChildScrollView(
         physics: const ClampingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!ui.stripHidden) ...[
-              _Strip(ui: ui, small: small),
-              const SizedBox(height: 10),
-            ],
-            if (!ui.frameHidden) ...[
-              _Frame(ui.frame, ui.frameValue, small),
-              const SizedBox(height: 10),
-            ],
-            if (ui.coach.isNotEmpty) ...[
-              _Coach(ui.coach, () => ui.say(ui.coach), small),
-              const SizedBox(height: 10),
-            ],
-            _Controls(ui: ui, small: small),
-          ],
+        // what the panel holds changes in place (a question, a choice, the
+        // worked steps): it cross-fades and the panel resizes, never a swap
+        child: AnimatedSize(
+          duration: Duration(milliseconds: outOfSight ? 1 : 280),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: swap,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: [...previous, ?current],
+            ),
+            child: Column(
+              key: ValueKey(
+                '${ui.stripHidden ? '' : ui.stripText}|'
+                '${ui.frameHidden ? '' : ui.frame.$1}|${ui.ctrls.runtimeType}',
+              ),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!ui.stripHidden) ...[
+                  _Strip(ui: ui, small: small),
+                  const SizedBox(height: 10),
+                ],
+                if (!ui.frameHidden) ...[
+                  _Frame(ui.frame, ui.frameValue, small),
+                  const SizedBox(height: 10),
+                ],
+                // the fox's line comes and changes with a fade
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previous, ?current],
+                  ),
+                  child: ui.coach.isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          key: ValueKey(ui.coach),
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _Coach(
+                            ui.coach,
+                            () => ui.say(ui.coach),
+                            small,
+                          ),
+                        ),
+                ),
+                _Controls(ui: ui, small: small),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -21,7 +21,15 @@ class BuildSite {
 
   bool visible = false;
   double alpha = 1;
-  bool dimmed = false;
+  double _dim = 0; // 0: the house plain; 1: dimmed right back
+
+  /// Dims the house behind a site check, and brings it back, gently.
+  set dimmed(bool on) {
+    final from = _dim, to = on ? 1.0 : 0.0;
+    if (from == to) return;
+    tweens.run(300, (e) => _dim = lerp(from, to, e));
+  }
+
   Size screen = const Size(393, 852);
 
   HouseSpec built = const HouseSpec();
@@ -148,11 +156,11 @@ class BuildSite {
 
     // the house, scaled to fit between the top bar and the question panel
     final e = _fit;
-    final dim = dimmed;
+    final dim = _dim > 0;
     if (dim) {
       canvas.saveLayer(
         all,
-        Paint()..color = const Color.fromRGBO(0, 0, 0, 0.18),
+        Paint()..color = Color.fromRGBO(0, 0, 0, lerp(1, 0.18, _dim)),
       );
     }
     canvas.save();

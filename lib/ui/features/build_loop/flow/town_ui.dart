@@ -280,7 +280,12 @@ class TownUi extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// When the panel last went away, so content that arrives while it is
+  /// out of sight is simply there when it comes back.
+  DateTime panelClosedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   void closePanel() {
+    if (panelOn) panelClosedAt = DateTime.now();
     panelOn = false;
     notifyListeners();
   }

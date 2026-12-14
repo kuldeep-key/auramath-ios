@@ -99,6 +99,10 @@ class _Construction {
   _Construction(this.i, this.j, this.w, this.h);
   final int i, j, w, h;
   double t = 0, last = 0;
+
+  /// 0..1: it fades in when the work starts and out when it stops.
+  double fade = 0;
+  bool leaving = false;
   final puffs = <List<double>>[]; // x, y, age
   double get z => iso((i + w) * 4.0, (j + h) * 4.0).dy + 1;
 }
@@ -144,6 +148,8 @@ class TownWorld {
   bool houseVisible = true;
 
   bool glowOn = false;
+  double _glowA = 0, _bubbleA = 0;
+  bool _bubbleOn = false;
   TextPainter? _bubbleText;
   double _t = 0;
 
@@ -161,6 +167,7 @@ class TownWorld {
 
   // calm disc under a building being built
   Placed? _calm;
+  double _calmT = 0; // 0: the whole town; 1: only the build, on a calm lawn
 
   // placing a building: the ghost under the finger
   PlacingGhost? placing;
@@ -492,12 +499,26 @@ class TownWorld {
   VoidCallback construction(int i, int j, int w, int h) {
     final c = _Construction(i, j, w, h);
     _sites.add(c);
-    return () => _sites.remove(c);
+    return () => c.leaving = true;
   }
 
   /// Clears the ground round [p] and hides the rest of the town's props,
   /// so the building being built stands alone.
-  void calmAround(Placed p, bool on) => _calm = on ? p : null;
+  void calmAround(Placed p, bool on) {
+    // the town fades out round the build and back in: never a pop
+    if (on) {
+      _calm = p;
+      final from = _calmT;
+      tweens.run(450, (e) => _calmT = lerp(from, 1, e), Ease.inOutCubic);
+    } else {
+      final from = _calmT;
+      tweens.run(450, (e) => _calmT = lerp(from, 0, e), Ease.inOutCubic).then((
+        _,
+      ) {
+        if (_calmT <= 0) _calm = null;
+      });
+    }
+  }
 
   // ── the mayor's house ──
 
@@ -516,27 +537,28 @@ class TownWorld {
   void stopCelebrate() => _celebrateT = null;
 
   void setBubble(String? text) {
-    _bubbleText = text == null
-        ? null
-        : (TextPainter(
-            text: TextSpan(
-              text: text,
-              style: const TextStyle(
-                fontFamily: 'Nunito',
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                height: 1.25,
-                color: TownColors.ink,
-              ),
-            ),
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: 170));
+    _bubbleOn = text != null;
+    // going: the words stay while the bubble fades out
+    if (text == null) return;
+    _bubbleText = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w800,
+          fontSize: 15,
+          height: 1.25,
+          color: TownColors.ink,
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 170);
   }
 
   Rect? _bubbleBounds() {
     final t = _bubbleText;
-    if (t == null) return null;
+    if (t == null || !_bubbleOn) return null;
     final n = t.width + 28, r = t.height + 20;
     final c = plotCenter;
     final by = c.dy - 92 + math.sin(_t * 2.4) * 3;
@@ -702,7 +724,13 @@ class TownWorld {
       b.alpha = math.min(o, s);
     }
     if (_celebrateT != null) _celebrateT = _celebrateT! + dt;
+    _sites.removeWhere((c) => c.leaving && c.fade <= 0);
+    // the glow and the speech bubble ease in and out
+    _glowA += ((glowOn ? 1 : 0) - _glowA) * math.min(1.0, dt * 9);
+    _bubbleA += ((_bubbleOn ? 1 : 0) - _bubbleA) * math.min(1.0, dt * 9);
+    if (!_bubbleOn && _bubbleA < 0.02) _bubbleText = null;
     for (final c in _sites) {
+      c.fade = (c.fade + (c.leaving ? -dt : dt) / 0.3).clamp(0.0, 1.0);
       c.t += dt;
       final t = (c.t * 1.6) % 1;
       Offset l(double a, double b) =>
@@ -741,66 +769,78 @@ class TownWorld {
 
     canvas.drawPicture(_ground);
     canvas.drawPicture(_decor);
-    _renderProps(canvas);
-
-    final calm = _calm != null;
+    final c = _calm == null ? 0.0 : _calmT;
     final at = iso(mayorPlot.i * 4.0, mayorPlot.j * 4.0);
-    if (glowOn) _renderGlow(canvas);
-    if (_houseShown && houseVisible && !calm) {
-      ghost.draw(
-        canvas,
-        at + Offset(0, ghostDy),
-        const HouseSpec(),
-        site: _ghostSite,
-        alpha: ghostAlpha,
-      );
-      house.draw(
-        canvas,
-        at,
-        _houseSpec ?? const HouseSpec(),
-        done: _houseSpec?.done ?? false,
-        surround: true,
-      );
-    }
-    if (_celebrateT != null && !calm) _renderCelebrate(canvas);
-    if (placing != null) _renderPlacing(canvas, placing!);
-    if (fogVisible) _renderFog(canvas);
-    if (badgesVisible) {
-      for (final b in _badges) {
-        b.render(canvas);
+    // the rest of the town: all there, fading, or gone while a build is on
+    if (c < 1) {
+      if (c > 0) {
+        canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - c));
       }
+      _renderProps(canvas, except: _calm);
+      if (_glowA > 0.01) _renderGlow(canvas);
+      if (_houseShown && houseVisible) {
+        ghost.draw(
+          canvas,
+          at + Offset(0, ghostDy),
+          const HouseSpec(),
+          site: _ghostSite,
+          alpha: ghostAlpha,
+        );
+        house.draw(
+          canvas,
+          at,
+          _houseSpec ?? const HouseSpec(),
+          done: _houseSpec?.done ?? false,
+          surround: true,
+        );
+      }
+      if (_celebrateT != null) _renderCelebrate(canvas);
+      if (c > 0) canvas.restore();
+    }
+    final calm = _calm;
+    if (calm != null) _renderCalm(canvas, calm, c);
+    if (placing != null) _renderPlacing(canvas, placing!);
+    if (c < 1) {
+      if (c > 0) {
+        canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - c));
+      }
+      if (fogVisible) _renderFog(canvas);
+      if (badgesVisible) {
+        for (final b in _badges) {
+          b.render(canvas);
+        }
+      }
+      if (c > 0) canvas.restore();
     }
     _renderBubble(canvas);
     canvas.restore();
     if (fade) canvas.restore();
   }
 
-  void _renderProps(Canvas canvas) {
-    // back to front: the second plot's garden, the calm disc, then the
-    // kit, the placed buildings and any building site, by depth
+  /// The build alone on a calm lawn, coming in as the town goes out.
+  void _renderCalm(Canvas canvas, Placed calm, double c) {
+    final centre = iso(calm.i * 4 + calm.w * 2.0, calm.j * 4 + calm.h * 2.0);
+    final o = (calm.w + calm.h) * 4 * 1.25 + 170, s = o / 2;
+    canvas.drawOval(
+      Rect.fromCenter(center: centre, width: (o + 14) * 2, height: (s + 7) * 2),
+      flat(TownColors.grass, 0.6 * c),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: centre, width: o * 2, height: s * 2),
+      flat(TownColors.grass, c),
+    );
+    _drawPlaced(canvas, calm);
+    for (final site in _sites) {
+      _renderSite(canvas, site);
+    }
+  }
+
+  void _renderProps(Canvas canvas, {Placed? except}) {
+    // back to front: the second plot's garden, then the kit, the placed
+    // buildings and any building site, by depth
     if (_dressed) {
       final p2 = _plots[1];
-      if (_calm == null) {
-        house.drawSurround(canvas, iso(p2.i * 4.0, p2.j * 4.0));
-      }
-    }
-    final calm = _calm;
-    if (calm != null) {
-      final c = iso(calm.i * 4 + calm.w * 2.0, calm.j * 4 + calm.h * 2.0);
-      final o = (calm.w + calm.h) * 4 * 1.25 + 170, s = o / 2;
-      canvas.drawOval(
-        Rect.fromCenter(center: c, width: (o + 14) * 2, height: (s + 7) * 2),
-        flat(TownColors.grass, 0.6),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(center: c, width: o * 2, height: s * 2),
-        flat(TownColors.grass),
-      );
-      _drawPlaced(canvas, calm);
-      for (final site in _sites) {
-        _renderSite(canvas, site);
-      }
-      return;
+      house.drawSurround(canvas, iso(p2.i * 4.0, p2.j * 4.0));
     }
     final items = <(double, void Function())>[];
     if (_dressed) {
@@ -819,10 +859,14 @@ class TownWorld {
       }
     }
     for (final p in placed) {
-      if (p.visible) items.add((p.z, () => _drawPlaced(canvas, p)));
+      if (p.visible && !identical(p, except)) {
+        items.add((p.z, () => _drawPlaced(canvas, p)));
+      }
     }
-    for (final site in _sites) {
-      items.add((site.z, () => _renderSite(canvas, site)));
+    if (except == null) {
+      for (final site in _sites) {
+        items.add((site.z, () => _renderSite(canvas, site)));
+      }
     }
     items.sort((a, b) => a.$1.compareTo(b.$1));
     for (final it in items) {
@@ -843,7 +887,7 @@ class TownWorld {
       iso(e + 8, t + 8),
       iso(e, t + 8),
     ], 8);
-    final a = 0.55 + math.sin(_t * 3) * 0.35;
+    final a = (0.55 + math.sin(_t * 3) * 0.35) * _glowA;
     canvas.drawPath(path, flat(TownColors.white, 0.35 * a));
     canvas.drawPath(
       path,
@@ -856,7 +900,14 @@ class TownWorld {
 
   void _renderBubble(Canvas canvas) {
     final t = _bubbleText;
-    if (t == null) return;
+    if (t == null || _bubbleA < 0.02) return;
+    final soft = _bubbleA < 0.98;
+    if (soft) {
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromRGBO(0, 0, 0, _bubbleA),
+      );
+    }
     final n = t.width + 28, r = t.height + 20;
     final c = plotCenter;
     final by = c.dy - 92 + math.sin(_t * 2.4) * 3;
@@ -881,6 +932,7 @@ class TownWorld {
       flat(TownColors.white),
     );
     t.paint(canvas, Offset(c.dx - t.width / 2, by - 10 - t.height));
+    if (soft) canvas.restore();
   }
 
   void _renderFog(Canvas canvas) {
@@ -964,6 +1016,11 @@ class TownWorld {
   }
 
   void _renderSite(Canvas canvas, _Construction c) {
+    if (c.fade <= 0) return;
+    final soft = c.fade < 1;
+    if (soft) {
+      canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, c.fade));
+    }
     Offset l(double a, double b) =>
         iso((c.i + a * c.w) * 4, (c.j + b * c.h) * 4);
     final u = l(0.78, 0.22), f = l(0.22, 0.8), m = l(0.5, 0.5);
@@ -1064,6 +1121,7 @@ class TownWorld {
     );
     canvas.drawRRect(headR, clay(const Color(0xFF8F97A8), headR.outerRect));
     canvas.restore();
+    if (soft) canvas.restore();
   }
 
   void _renderPlacing(Canvas canvas, PlacingGhost p) {
