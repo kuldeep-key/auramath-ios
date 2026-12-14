@@ -42,9 +42,14 @@ class TownHud extends StatelessWidget {
     required this.ui,
     required this.onHome,
     required this.onLeave,
+    this.visiting = false,
   });
   final TownUi ui;
   final VoidCallback onHome, onLeave;
+
+  /// A grown-up looking in: the keys only. The seeds and the growth bar
+  /// are the child's own game, and read too much like a score here.
+  final bool visiting;
 
   @override
   // tall enough to hold the keys under the plates: a key outside its
@@ -54,62 +59,63 @@ class TownHud extends StatelessWidget {
     child: Stack(
       clipBehavior: Clip.none,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _Plate(
-              label: 'Seeds',
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('🌱', style: TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${ui.seeds}',
-                    style: Tk.text(20, weight: FontWeight.w900).copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
+        if (!visiting)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _Plate(
+                label: 'Seeds',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('🌱', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${ui.seeds}',
+                      style: Tk.text(20, weight: FontWeight.w900).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            _Plate(
-              label: 'Town growth',
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('🏡', style: TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 84,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE6ECF7),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 900),
-                      curve: Curves.easeOutCubic,
-                      widthFactor: (ui.growth / 2).clamp(0.0, 1.0),
-                      heightFactor: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF8FD16E), Color(0xFF5DBB63)],
+              _Plate(
+                label: 'Town growth',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('🏡', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 84,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE6ECF7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedFractionallySizedBox(
+                        duration: const Duration(milliseconds: 900),
+                        curve: Curves.easeOutCubic,
+                        widthFactor: (ui.growth / 2).clamp(0.0, 1.0),
+                        heightFactor: 1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF8FD16E), Color(0xFF5DBB63)],
+                            ),
+                            borderRadius: BorderRadius.circular(999),
                           ),
-                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         Positioned(
-          top: 56,
+          top: visiting ? 0 : 56,
           left: 0,
           child: _Eased(
             on: ui.leaveBtn,
@@ -142,13 +148,15 @@ class TownHud extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: 64,
+          top: visiting ? 0 : 64,
           right: 0,
           child: _Eased(
             on: ui.homeBtn,
             child: Pressable(
               onTap: onHome,
-              semanticLabel: 'Back to my house',
+              semanticLabel: visiting
+                  ? 'Back to the mayor’s house'
+                  : 'Back to my house',
               builder: (context, down) => Container(
                 key: const ValueKey('town-home'),
                 width: 72,
@@ -189,6 +197,140 @@ class _Eased extends StatelessWidget {
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutBack,
         child: child,
+      ),
+    ),
+  );
+}
+
+// ── a grown-up looking in ──
+
+/// For a grown-up looking at a child's town: whose it is, and what stands
+/// in it, by name. Names only: no counts and no scores (PAR-03).
+class VisitCard extends StatelessWidget {
+  const VisitCard({
+    super.key,
+    required this.name,
+    required this.made,
+    required this.reached,
+  });
+
+  final String name;
+  final ({List<String> built, List<String> building}) made;
+
+  /// False: the server did not answer, so this is the phone's own copy.
+  final bool reached;
+
+  Widget _line(String label, List<String> names) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label  ',
+            style: Tk.text(14, weight: FontWeight.w900, color: Tk.muted),
+          ),
+          TextSpan(text: names.join(', ')),
+        ],
+      ),
+      style: Tk.text(16, height: 1.25),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = made.built.isEmpty && made.building.isEmpty;
+    return Semantics(
+      container: true,
+      child: Container(
+        key: const ValueKey('town-visit-card'),
+        padding: const EdgeInsets.fromLTRB(18, 14, 14, 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(color: Color(0x2423263A), offset: Offset(0, 5)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$name’s town',
+                    style: Tk.text(20, weight: FontWeight.w900),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8EFFF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Look only',
+                    style: Tk.text(13, weight: FontWeight.w900, color: Tk.navy),
+                  ),
+                ),
+              ],
+            ),
+            if (empty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  reached
+                      ? 'Nothing built yet. The town fills in as $name builds.'
+                      : 'The town can’t be reached just now. Check the '
+                            'internet and open it again.',
+                  style: Tk.text(16, color: Tk.muted, height: 1.25),
+                ),
+              ),
+            if (made.built.isNotEmpty) _line('Built', made.built),
+            if (made.building.isNotEmpty)
+              _line('Still building', made.building),
+            if (!empty && !reached)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'No internet: this is the town as this phone last had it.',
+                  style: Tk.text(13, color: Tk.muted, height: 1.25),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What a tap landed on, for a moment, for someone looking in.
+class VisitCaption extends StatelessWidget {
+  const VisitCaption({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      decoration: BoxDecoration(
+        color: Tk.ink,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: Tk.text(15, weight: FontWeight.w900, color: Colors.white),
       ),
     ),
   );

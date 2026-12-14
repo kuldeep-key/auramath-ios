@@ -1405,6 +1405,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guLearningEditBody => 'Name, age and grade';
 
   @override
+  String guTownLink(String name) {
+    return 'See $name\'s town';
+  }
+
+  @override
+  String guTownLinkBody(String name) {
+    return 'What $name has built in Sunny Meadow';
+  }
+
+  @override
   String guChildDoing(String name) {
     return 'How $name is doing';
   }

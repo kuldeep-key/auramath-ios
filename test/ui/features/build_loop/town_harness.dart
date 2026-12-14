@@ -34,6 +34,7 @@ class TownHarness {
     String? childId,
     DateTime Function()? now,
     VoidCallback? onHome,
+    String? visitOf,
   }) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -61,6 +62,7 @@ class TownHarness {
               repository: repository,
               childId: childId,
               now: now,
+              visitOf: visitOf,
               onHome: onHome ?? () {},
             ),
           ),

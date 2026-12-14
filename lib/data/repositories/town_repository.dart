@@ -113,6 +113,29 @@ class TownRepository {
     }
   }
 
+  /// The town to look at only (a grown-up, from the Family area): the
+  /// later of the server's copy and this phone's. Nothing is written and
+  /// nothing is sent, so looking can never change the child's town.
+  /// [reached] false: the server did not answer, so [state] is this
+  /// phone's own copy, if it has one.
+  Future<({Map<String, Object?>? state, bool reached})> look(
+    String childId, {
+    Duration wait = const Duration(seconds: 6),
+  }) async {
+    final mine = await _kept(childId);
+    try {
+      final j = (await _client.get(_path(childId)).timeout(wait)) as Map;
+      final theirs = (j['state'] as Map?)?.cast<String, Object?>();
+      return (
+        state: _savedAt(theirs) >= _savedAt(mine) ? theirs ?? mine : mine,
+        reached: true,
+      );
+    } on Object catch (e) {
+      debugPrint('town not read from the server: $e');
+      return (state: mine, reached: false);
+    }
+  }
+
   Future<Valley?> _keptValley(String id) async {
     final raw = await _store.read(_valleyKey(id));
     if (raw == null) return null;
