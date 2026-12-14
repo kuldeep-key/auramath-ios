@@ -438,7 +438,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         child: PlaceBar(ui: ui),
                       ),
                     // passing effects
-                    IgnorePointer(child: ConfettiLayer(seq: ui.confetti)),
+                    ConfettiLayer(seq: ui.confetti),
                     if (ui.finished)
                       Positioned(
                         left: 0,

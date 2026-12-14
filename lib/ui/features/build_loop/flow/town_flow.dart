@@ -1474,6 +1474,13 @@ class TownFlow {
 
   void _wash(Placed p, double radius) {
     final b = town.placedBounds(p);
+    final was = ui.wash;
+    // told only when it moves: this runs every frame of a build
+    if (was != null &&
+        (was.center - b.center).distance < 0.5 &&
+        (was.radius - radius).abs() < 0.5) {
+      return;
+    }
     ui.wash = (center: b.center, radius: radius);
     ui.change();
   }

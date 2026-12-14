@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/motion/motion.dart';
 import '../flow/town_flow.dart';
 import '../flow/town_ui.dart';
 import 'town_kit.dart';
@@ -649,39 +650,140 @@ class SeedFloat extends StatelessWidget {
   );
 }
 
+/// The celebration when a build is finished: two bursts of confetti from
+/// either side that arc up and tumble down, with a light shower from the
+/// top, for as long as "Finished!" shows; it thins and fades out at the
+/// end rather than stopping. A new [seq] plays it again; none has played
+/// at 0. With calm motion nothing is drawn (the banner does the job).
 class ConfettiLayer extends StatefulWidget {
   const ConfettiLayer({super.key, required this.seq});
   final int seq;
 
+  /// How long one celebration runs.
+  static const length = Duration(milliseconds: 3200);
+
   @override
   State<ConfettiLayer> createState() => _ConfettiLayerState();
+}
+
+class _Bit {
+  _Bit({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.color,
+    required this.round,
+    required this.spin,
+    required this.flip,
+    required this.sway,
+    required this.born,
+  });
+  double x, y, vx, vy;
+  final double size, spin, flip, sway, born;
+  final Color color;
+  final bool round;
+  double angle = 0;
 }
 
 class _ConfettiLayerState extends State<ConfettiLayer>
     with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3400),
-  );
-  List<List<double>> _bits = const [];
+    duration: ConfettiLayer.length,
+  )..addListener(_step);
+  final _bits = <_Bit>[];
+  double _t = 0; // seconds into the run
+  Size _size = Size.zero;
+
+  static const _colors = [
+    Color(0xFFFFC531),
+    Color(0xFF2F6BFF),
+    Color(0xFFEE7A5E),
+    Color(0xFF8FD16E),
+    Color(0xFFA77BD0),
+    Color(0xFF6CC8F0),
+    Color(0xFFFFFFFF),
+  ];
 
   @override
   void didUpdateWidget(ConfettiLayer old) {
     super.didUpdateWidget(old);
-    if (old.seq != widget.seq) {
-      final r = math.Random();
-      _bits = [
-        for (var i = 0; i < 70; i++)
-          [
-            r.nextDouble(), // x
-            r.nextDouble() * 0.4, // delay s
-            1.6 + r.nextDouble() * 1.2, // fall s
-            (r.nextDouble() - 0.5) * 120, // drift px
-            r.nextDouble() * 720, // spin deg
-            (i % 6).toDouble(),
-          ],
-      ];
-      _c.forward(from: 0);
+    if (old.seq != widget.seq) _play();
+  }
+
+  void _play() {
+    _bits.clear();
+    _t = 0;
+    if (calmMotion(context) || _size.isEmpty) return;
+    final r = math.Random();
+    final w = _size.width, h = _size.height;
+    double rnd(double a, double b) => a + r.nextDouble() * (b - a);
+    _Bit bit(double x, double y, double vx, double vy, double born) => _Bit(
+      x: x,
+      y: y,
+      vx: vx,
+      vy: vy,
+      size: rnd(7, 13),
+      color: _colors[r.nextInt(_colors.length)],
+      round: r.nextDouble() < 0.25,
+      spin: rnd(-9, 9),
+      flip: rnd(5, 11),
+      sway: rnd(0, math.pi * 2),
+      born: born,
+    );
+    // a burst from each side, up and inwards
+    for (final left in [true, false]) {
+      for (var i = 0; i < 55; i++) {
+        final a = rnd(0.45, 1.3); // radians above the horizontal
+        final v = rnd(0.7, 1.35) * h;
+        _bits.add(
+          bit(
+            left ? -8 : w + 8,
+            h * rnd(0.4, 0.52),
+            // some cross the screen, some stay near their own side
+            math.cos(a) * v * (left ? 1 : -1) * rnd(0.3, 0.95),
+            -math.sin(a) * v,
+            rnd(0, 0.18),
+          ),
+        );
+      }
+    }
+    // and a shower from the top, a little later
+    for (var i = 0; i < 40; i++) {
+      _bits.add(
+        bit(
+          rnd(0, w),
+          rnd(-40, -10),
+          rnd(-20, 20),
+          rnd(40, 140),
+          rnd(0.2, 1.3),
+        ),
+      );
+    }
+    _last = 0;
+    _c.forward(from: 0);
+  }
+
+  double _last = 0;
+
+  void _step() {
+    final now = _c.value * ConfettiLayer.length.inMilliseconds / 1000;
+    final dt = (now - _last).clamp(0.0, 0.05);
+    _last = now;
+    _t = now;
+    final gravity = _size.height * 1.15;
+    final drag = math.exp(-1.7 * dt);
+    for (final b in _bits) {
+      if (now < b.born) continue;
+      b
+        ..vy += gravity * dt
+        ..vx *= drag
+        ..vy = math.min(b.vy * (b.vy < 0 ? drag : 1), _size.height * 0.55)
+        ..x += (b.vx + math.sin(b.sway + now * 5) * 28) * dt
+        ..y += b.vy * dt
+        ..angle += b.spin * dt;
     }
   }
 
@@ -692,55 +794,63 @@ class _ConfettiLayerState extends State<ConfettiLayer>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (context, _) => _c.isAnimating
-        ? CustomPaint(
-            size: Size.infinite,
-            painter: _ConfettiPainter(_bits, _c.value * 3.4),
-          )
-        : const SizedBox.expand(),
+  Widget build(BuildContext context) => IgnorePointer(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        _size = box.biggest;
+        return AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) => _c.isAnimating
+              ? CustomPaint(
+                  size: Size.infinite,
+                  painter: _ConfettiPainter(_bits, _t, _c.value),
+                )
+              : const SizedBox.expand(),
+        );
+      },
+    ),
   );
 }
 
 class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.bits, this.t);
-  final List<List<double>> bits;
-  final double t;
-
-  static const _colors = [
-    Color(0xFFFFC531),
-    Color(0xFF2F6BFF),
-    Color(0xFFEE7A5E),
-    Color(0xFF8FD16E),
-    Color(0xFFA77BD0),
-    Color(0xFF6CC8F0),
-  ];
+  _ConfettiPainter(this.bits, this.t, this.progress);
+  final List<_Bit> bits;
+  final double t, progress;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // the whole celebration fades over its last quarter
+    final fade = progress < 0.75 ? 1.0 : (1 - (progress - 0.75) / 0.25);
+    final paint = Paint();
     for (final b in bits) {
-      final p = ((t - b[1]) / b[2]).clamp(0.0, 1.0);
-      if (p <= 0 || p >= 1) continue;
+      if (t < b.born || b.y > size.height + 20) continue;
+      paint.color = b.color.withValues(alpha: fade.clamp(0.0, 1.0));
       canvas.save();
-      canvas.translate(
-        b[0] * size.width + b[3] * p,
-        -12 + size.height * 1.1 * p,
-      );
-      canvas.rotate(b[4] * p * math.pi / 180);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(-5, -7, 10, 14),
-          const Radius.circular(3),
-        ),
-        Paint()..color = _colors[b[5].toInt()],
-      );
+      canvas.translate(b.x, b.y);
+      canvas.rotate(b.angle);
+      // a flat piece turning over: it narrows and widens as it tumbles
+      canvas.scale(1, 0.25 + 0.75 * math.cos(b.sway + t * b.flip).abs());
+      if (b.round) {
+        canvas.drawCircle(Offset.zero, b.size * 0.45, paint);
+      } else {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: b.size,
+              height: b.size * 1.5,
+            ),
+            const Radius.circular(2.5),
+          ),
+          paint,
+        );
+      }
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_ConfettiPainter old) => old.t != t;
+  bool shouldRepaint(_ConfettiPainter old) => true;
 }
 
 // ── goodnight ──
