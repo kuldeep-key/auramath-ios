@@ -36,12 +36,16 @@ class SettingsScreen extends StatelessWidget {
     required this.repo,
     required this.email,
     required this.settings,
+    this.town = false,
   });
 
   final FamilyRepository family;
   final GrownUpRepository repo;
   final ReportEmailRepository email;
   final ChildSettingsRepository settings;
+
+  /// The town is on (flag `build_loop`): each child's town time shows.
+  final bool town;
 
   Future<_SettingsData> _load() async {
     List<Child> kids;
@@ -98,6 +102,7 @@ class SettingsScreen extends StatelessWidget {
                         key: ValueKey('settings-${child.id}'),
                         initial: s,
                         repo: settings,
+                        town: town,
                       ),
               ],
               PartLabel(l.guSetThisPhone),
@@ -128,10 +133,14 @@ class ChildSettingsCard extends StatefulWidget {
     super.key,
     required this.initial,
     required this.repo,
+    this.town = false,
   });
 
   final ChildSettings initial;
   final ChildSettingsRepository repo;
+
+  /// Show the town's time each day (flag `build_loop`).
+  final bool town;
 
   @override
   State<ChildSettingsCard> createState() => _ChildSettingsCardState();
@@ -184,14 +193,50 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
     }
   }
 
-  ChildSettings _with({int? minutes, bool setMinutes = false, bool? read}) =>
-      ChildSettings(
-        childId: _s.childId,
-        dailyLimitMinutes: setMinutes ? minutes : _s.dailyLimitMinutes,
-        dailyLimitIsDefault: setMinutes ? false : _s.dailyLimitIsDefault,
-        readAloud: read ?? _s.readAloud,
-        readAloudIsDefault: read != null ? false : _s.readAloudIsDefault,
-      );
+  ChildSettings _with({
+    int? minutes,
+    bool setMinutes = false,
+    bool? read,
+    int? town,
+    bool setTown = false,
+  }) => ChildSettings(
+    childId: _s.childId,
+    dailyLimitMinutes: setMinutes ? minutes : _s.dailyLimitMinutes,
+    dailyLimitIsDefault: setMinutes ? false : _s.dailyLimitIsDefault,
+    readAloud: read ?? _s.readAloud,
+    readAloudIsDefault: read != null ? false : _s.readAloudIsDefault,
+    townMinutes: setTown ? town : _s.townMinutes,
+    townMinutesIsDefault: setTown ? false : _s.townMinutesIsDefault,
+  );
+
+  /// The town's time each day: the same sheet, its own lengths.
+  Future<void> _pickTownMinutes() async {
+    final l = AppLocalizations.of(context)!;
+    final now = _s.townMinutes ?? _noLimit;
+    final picked = await showAuraSheet<int>(
+      context,
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHeading(title: l.guSetTownTime, body: l.guSetTownTimeSheetBody),
+          for (final m in [...ChildSettings.townMinuteChoices, _noLimit]) ...[
+            ChoiceTile(
+              label: m == _noLimit ? l.guSetNoLimit : l.guSetMinutesLong(m),
+              selected: m == now,
+              onTap: () => Navigator.of(context).pop(m),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+    if (picked == null || !mounted || picked == now) return;
+    final minutes = picked == _noLimit ? null : picked;
+    await _save(
+      _with(town: minutes, setTown: true),
+      () => widget.repo.save(_s.childId, townMinutes: minutes),
+    );
+  }
 
   /// The prototype's `pick`: a sheet of the lengths, and no limit.
   Future<void> _pickMinutes() async {
@@ -236,6 +281,17 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
             hint: l.guSetChangeHint,
             onTap: _saving ? null : _pickMinutes,
           ),
+          if (widget.town)
+            KvRow(
+              key: const Key('townTime'),
+              label: l.guSetTownTime,
+              value: _s.townMinutes == null
+                  ? l.guSetNoLimit
+                  : l.guSetMinutes(_s.townMinutes!),
+              chevron: true,
+              hint: l.guSetChangeHint,
+              onTap: _saving ? null : _pickTownMinutes,
+            ),
           SwitchRow(
             label: l.guSetReadAloud,
             detail: l.guSetReadAloudDetail,

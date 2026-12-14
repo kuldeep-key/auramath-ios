@@ -236,6 +236,9 @@
 
   "guSettingsTitle": "Settings",
   "guSetTime": "Time each day",
+  "guSetTownTime": "Town time each day",
+  "@guSetTownTime": {"description": "DRAFT, dev build_loop slice: Settings row for how long the child may play in the town a day."},
+  "guSetTownTimeSheetBody": "Night falls in the town after this much play. It opens again the next day.",
   "guSetMinutes": "{n} min",
   "@guSetMinutes": {"placeholders": {"n": {"type": "int"}}},
   "guSetReadAloud": "Read aloud",

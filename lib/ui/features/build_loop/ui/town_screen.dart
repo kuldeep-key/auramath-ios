@@ -28,6 +28,7 @@ class TownScreen extends StatefulWidget {
     this.childAge,
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
+    this.dayFor,
     this.tryCheck,
     this.now,
   });
@@ -47,8 +48,10 @@ class TownScreen extends StatefulWidget {
   /// For trying things out: a new town opens with the mayor's house built.
   final bool startInTown;
 
-  /// How long a town day lasts before sunset.
+  /// How long a town day lasts before sunset; [dayFor], when given and
+  /// answering, says instead (the grown-up's setting for this child).
   final Duration dayLength;
+  final Future<Duration> Function()? dayFor;
 
   /// For trying a site check out: carts, pegs or planks.
   final String? tryCheck;
@@ -91,6 +94,14 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
         // not known just now: the middle band
       }
     }
+    var day = widget.dayLength;
+    if (widget.dayFor != null) {
+      try {
+        day = await widget.dayFor!().timeout(const Duration(seconds: 5));
+      } on Object {
+        // not known just now: the usual day
+      }
+    }
     if (!mounted) return;
     final game = TownGame(sprites);
     final flow = TownFlow(
@@ -98,7 +109,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       ui: ui,
       content: content,
       band: band ?? 'B',
-      dayLength: widget.dayLength,
+      dayLength: day,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,

@@ -87,12 +87,14 @@ class ChildSettingsRepository {
     String childId, {
     Object? dailyLimitMinutes = _keep,
     Object? readAloud = _keep,
+    Object? townMinutes = _keep,
   }) async {
     final s = ChildSettings.fromJson(
       await _client.put(_path(childId), {
         if (!identical(dailyLimitMinutes, _keep))
           'dailyLimitMinutes': dailyLimitMinutes,
         if (!identical(readAloud, _keep)) 'readAloud': readAloud,
+        if (!identical(townMinutes, _keep)) 'townMinutes': townMinutes,
       }),
       childId: childId,
     );

@@ -479,6 +479,51 @@ void main() {
       expect(g.store.values['lesson.minutes'], isNull);
     });
 
+    testWidgets('town time each day shows with the town on, and is saved', (
+      tester,
+    ) async {
+      final g = await Gu.make(tester);
+      g.server.on('PUT /api/children/child-2/settings', {
+        'childId': 'child-2',
+        'dailyLimitMinutes': null,
+        'dailyLimitIsDefault': true,
+        'readAloud': true,
+        'readAloudIsDefault': true,
+        'townMinutes': 45,
+        'townMinutesIsDefault': false,
+      });
+      // the town off (flag build_loop): no such row
+      await tester.pumpWidget(shotApp(screen(g)));
+      await tester.pumpAndSettle();
+      expect(find.text('Town time each day'), findsNothing);
+      // on: each child's town time, half an hour until set
+      await tester.pumpWidget(
+        shotApp(
+          SettingsScreen(
+            key: const Key('withTown'),
+            family: g.deps.family,
+            repo: g.repo,
+            email: ReportEmailRepository(g.deps.client),
+            settings: g.settings,
+            town: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(inCard('child-2', 'Town time each day'), findsOneWidget);
+      expect(inCard('child-2', '30 min'), findsOneWidget);
+      await tester.ensureVisible(inCard('child-2', 'Town time each day'));
+      await tester.tap(inCard('child-2', 'Town time each day'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('45 minutes'));
+      await tester.pumpAndSettle();
+      expect(g.bodyOf('PUT /api/children/child-2/settings'), {
+        'townMinutes': 45,
+      });
+      expect(find.text('Saved'), findsOneWidget);
+      expect(inCard('child-2', '45 min'), findsOneWidget);
+    });
+
     testWidgets('no limit is sent as null', (tester) async {
       final g = await Gu.make(tester);
       g.server.on('PUT /api/children/child-1/settings', {

@@ -1240,6 +1240,18 @@ abstract class AppLocalizations {
   /// **'Time each day'**
   String get guSetTime;
 
+  /// DRAFT, dev build_loop slice: Settings row for how long the child may play in the town a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Town time each day'**
+  String get guSetTownTime;
+
+  /// No description provided for @guSetTownTimeSheetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Night falls in the town after this much play. It opens again the next day.'**
+  String get guSetTownTimeSheetBody;
+
   /// No description provided for @guSetMinutes.
   ///
   /// In en, this message translates to:

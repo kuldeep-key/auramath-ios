@@ -676,6 +676,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guSetTime => 'Time each day';
 
   @override
+  String get guSetTownTime => 'Town time each day';
+
+  @override
+  String get guSetTownTimeSheetBody =>
+      'Night falls in the town after this much play. It opens again the next day.';
+
+  @override
   String guSetMinutes(int n) {
     return '$n min';
   }

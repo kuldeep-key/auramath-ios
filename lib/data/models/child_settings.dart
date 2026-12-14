@@ -48,6 +48,8 @@ class ChildSettings {
     this.dailyLimitIsDefault = true,
     this.readAloud = false,
     this.readAloudIsDefault = true,
+    this.townMinutes = defaultTownMinutes,
+    this.townMinutesIsDefault = true,
     this.today,
   });
 
@@ -62,6 +64,11 @@ class ChildSettings {
       dailyLimitIsDefault: j['dailyLimitIsDefault'] != false,
       readAloud: j['readAloud'] == true,
       readAloudIsDefault: j['readAloudIsDefault'] != false,
+      // an older server sends neither: the town's half hour
+      townMinutes: j.containsKey('townMinutes')
+          ? _int(j['townMinutes'])
+          : defaultTownMinutes,
+      townMinutesIsDefault: j['townMinutesIsDefault'] != false,
       today: dailyTimeFromJson(j['today']),
     );
   }
@@ -78,6 +85,11 @@ class ChildSettings {
   final bool readAloud;
   final bool readAloudIsDefault;
 
+  /// The town (flag `build_loop`): minutes of play a day before night
+  /// falls there; null: no limit.
+  final int? townMinutes;
+  final bool townMinutesIsDefault;
+
   /// What is left of the day when it was read; never cached (it is
   /// stale the moment the child plays).
   final DailyTime? today;
@@ -89,9 +101,18 @@ class ChildSettings {
     'dailyLimitIsDefault': dailyLimitIsDefault,
     'readAloud': readAloud,
     'readAloudIsDefault': readAloudIsDefault,
+    'townMinutes': townMinutes,
+    'townMinutesIsDefault': townMinutesIsDefault,
   };
 
   /// The lengths the Family area offers, in minutes; the server takes
   /// 5 to 240, or null for no limit.
   static const minuteChoices = [10, 15, 20, 30];
+
+  /// The town's day until a grown-up sets one.
+  static const defaultTownMinutes = 30;
+
+  /// The town lengths the Family area offers, in minutes; the server
+  /// takes 5 to 120, or null for no limit.
+  static const townMinuteChoices = [15, 30, 45, 60];
 }

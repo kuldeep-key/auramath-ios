@@ -73,6 +73,7 @@ List<RouteBase> grownUpRoutes(Deps deps) {
         repo: repo,
         email: email,
         settings: ChildSettingsRepository(deps.client, deps.store),
+        town: deps.flags.on('build_loop'),
       ),
     ),
     GoRoute(
