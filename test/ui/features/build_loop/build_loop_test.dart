@@ -1,6 +1,9 @@
 import 'package:auramath/l10n/app_localizations.dart';
+import 'package:flame/game.dart';
 import 'package:auramath/ui/features/build_loop/build_loop_content.dart';
 import 'package:auramath/ui/features/build_loop/build_loop_controller.dart';
+import 'package:auramath/ui/features/build_loop/town/plot_component.dart';
+import 'package:auramath/ui/features/build_loop/town/town_game.dart';
 import 'package:auramath/ui/features/build_loop/views/job_screen.dart';
 import 'package:auramath/ui/features/build_loop/views/town_screen.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +23,11 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
 
-  testWidgets('the town lists Today\'s jobs and opens one', (tester) async {
+  // The Flame town runs a continuous game loop, so never pumpAndSettle it:
+  // pump fixed durations instead.
+  testWidgets('the Flame town shows the HUD and opens a job from the sheet', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(500, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -35,15 +42,52 @@ void main() {
         ),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 100));
+    // the Flame world and the HUD are up
+    expect(
+      find.byWidgetPredicate((w) => w is GameWidget),
+      findsOneWidget,
+    );
+    expect(find.text('Maple Hill'), findsOneWidget);
+    expect(find.textContaining('🌱'), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('todaysJobs')));
-    await tester.pumpAndSettle();
+    await tester.pump(); // open the sheet
+    await tester.pump(const Duration(milliseconds: 400));
     // all three Now-scope jobs, no multiplication
     expect(find.byKey(const Key('job-wall')), findsOneWidget);
     expect(find.byKey(const Key('job-plank')), findsOneWidget);
     expect(find.byKey(const Key('job-order')), findsOneWidget);
     await tester.tap(find.byKey(const Key('job-plank')));
-    await tester.pumpAndSettle();
-    expect(played?.id, 'plank');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(played?.id, 'plank'); // reaches the solve flow
+  });
+
+  testWidgets('the Flame town loads one building plot per job', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = BuildLoopController(seed: 1);
+    String? tapped;
+    final game = TownGame(
+      plots: const [
+        (jobId: 'wall', col: 1, row: 1),
+        (jobId: 'plank', col: 3, row: 2),
+        (jobId: 'order', col: 2, row: 4),
+      ],
+      isBuilt: controller.isBuilt,
+      onTapPlot: (id) => tapped = id,
+    );
+    await tester.pumpWidget(host(GameWidget(game: game)));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(game.world.children.whereType<PlotComponent>().length, 3);
+    // refreshing after a build does not throw (reflects controller state)
+    controller.markBuilt('wall');
+    game.refreshPlots();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tapped, isNull); // nothing tapped yet
   });
 
   testWidgets('a right answer builds the piece; a wrong one does not', (
