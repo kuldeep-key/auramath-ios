@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
 import '../data/town_content.dart';
 import '../flow/town_flow.dart';
@@ -21,20 +22,29 @@ class TownScreen extends StatefulWidget {
   const TownScreen({
     super.key,
     required this.onHome,
-    this.band = 'B',
+    this.repository,
+    this.childId,
+    this.band,
+    this.childAge,
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
     this.tryCheck,
-    this.mayorName = 'Mayor',
-    this.avatarAsset = 'assets/images/detective_girl.jpg',
+    this.now,
   });
 
+  /// Back to the app's Home (the tab bar's Home, and from Goodnight).
   final VoidCallback onHome;
 
-  /// The child's band, A–D.
-  final String band;
+  /// Where the town is kept (the phone and the server); null keeps
+  /// nothing.
+  final TownRepository? repository;
+  final String? childId;
 
-  /// Skip the first build: open on the town with the mayor's house built.
+  /// The child's band, A–D. Null: from [childAge], else B.
+  final String? band;
+  final Future<int?> Function()? childAge;
+
+  /// For trying things out: a new town opens with the mayor's house built.
   final bool startInTown;
 
   /// How long a town day lasts before sunset.
@@ -42,13 +52,13 @@ class TownScreen extends StatefulWidget {
 
   /// For trying a site check out: carts, pegs or planks.
   final String? tryCheck;
-  final String mayorName, avatarAsset;
+  final DateTime Function()? now;
 
   @override
   State<TownScreen> createState() => TownScreenState();
 }
 
-class TownScreenState extends State<TownScreen> {
+class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   TownGame? _game;
   TownFlow? _flow;
   final ui = TownUi();
@@ -62,22 +72,40 @@ class TownScreenState extends State<TownScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _open();
   }
 
   Future<void> _open() async {
     final sprites = await TownSprites.open();
     final content = await TownContent.load();
+    final repo = widget.repository;
+    final kept = repo == null ? null : await repo.load(widget.childId);
+    var band = widget.band;
+    if (band == null && widget.childAge != null) {
+      try {
+        band = content.bandForAge(
+          await widget.childAge!().timeout(const Duration(seconds: 3)),
+        );
+      } on Object {
+        // not known just now: the middle band
+      }
+    }
     if (!mounted) return;
     final game = TownGame(sprites);
     final flow = TownFlow(
       game: game,
       ui: ui,
       content: content,
-      band: widget.band,
+      band: band ?? 'B',
       dayLength: widget.dayLength,
       tryCheck: widget.tryCheck,
+      startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
+      saved: kept?.state,
+      onSave: repo == null ? null : (s) => repo.save(widget.childId, s),
+      valley: repo == null ? null : () => repo.valley(widget.childId),
+      now: widget.now,
     );
     game.onTick = flow.tick;
     unawaited(game.kitReady.then((_) => flow.kitReady()));
@@ -85,11 +113,27 @@ class TownScreenState extends State<TownScreen> {
       _game = game;
       _flow = flow;
     });
+    // once the game knows its size
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) flow.start();
+    });
+  }
+
+  /// Leaving the app: keep the town now, and send it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _flow?.save();
+      unawaited(widget.repository?.flush());
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _flow?.dispose();
+    unawaited(widget.repository?.flush());
     ui.dispose();
     super.dispose();
   }
@@ -416,26 +460,6 @@ class TownScreenState extends State<TownScreen> {
                         onHold: flow.report,
                         onHome: widget.onHome,
                       ),
-                    // home
-                    IgnorePointer(
-                      ignoring: !ui.splash,
-                      child: AnimatedOpacity(
-                        opacity: ui.splash ? 1 : 0,
-                        duration: const Duration(milliseconds: 450),
-                        child: TownSplash(
-                          name: widget.mayorName,
-                          avatar: widget.avatarAsset,
-                          safeTop: sat,
-                          safeBottom: sab,
-                          onGo: () =>
-                              flow.letsGo(startInTown: widget.startInTown),
-                          onDays: flow.townDays,
-                          onBoard: flow.neighbours,
-                          onLock: flow.grownUpsNote,
-                          onBack: widget.onHome,
-                        ),
-                      ),
-                    ),
                     // the bottom sheet, over everything
                     SheetHost(ui: ui, safeBottom: sab, maxHeight: size.height),
                   ],

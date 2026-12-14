@@ -254,7 +254,7 @@ class SiteCheckSet {
 }
 
 class TownContent {
-  TownContent._(this._builds, this.problems, this.siteChecks) {
+  TownContent._(this._builds, this.problems, this.siteChecks, this._ageToBand) {
     catalog = [
       for (final b in _builds)
         if (b['kind'] == 'build' && _catalog.containsKey(b['id']))
@@ -289,6 +289,11 @@ class TownContent {
   }
 
   final List<Map<String, dynamic>> _builds;
+  final Map<String, String> _ageToBand;
+
+  /// The band for a child of [age] (the content's own table); null for an
+  /// age it does not list.
+  String? bandForAge(int? age) => age == null ? null : _ageToBand['$age'];
   final List<PieceDef> problems;
   final List<SiteCheck> siteChecks;
   late final List<CatalogItem> catalog;
@@ -314,6 +319,7 @@ class TownContent {
                 SiteCheck(k as Map<String, dynamic>),
             ]
           : const [],
+      (c['age_to_band'] as Map?)?.cast<String, String>() ?? const {},
     );
   }
 

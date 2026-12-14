@@ -1,0 +1,192 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../services/api.dart';
+import '../services/api_client.dart';
+import '../services/key_store.dart';
+
+/// The valley this week (`neighbours` of `GET /api/children/{id}/town`):
+/// the neighbour towns' stars so far, and the child's own. The towns are
+/// the game's, not other families.
+class Valley {
+  const Valley({required this.week, required this.stars, required this.towns});
+
+  static Valley? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final towns = j['towns'];
+    if (j['week'] is! String || towns is! List) return null;
+    return Valley(
+      week: j['week'] as String,
+      stars: (j['stars'] as num?)?.toInt() ?? 0,
+      towns: [
+        for (final t in towns.whereType<Map>())
+          if (t['name'] is String && t['stars'] is num)
+            (name: t['name'] as String, stars: (t['stars'] as num).toInt()),
+      ],
+    );
+  }
+
+  /// The Monday the week began, YYYY-MM-DD.
+  final String week;
+  final int stars;
+  final List<({String name, int stars})> towns;
+
+  Map<String, Object?> toJson() => {
+    'week': week,
+    'stars': stars,
+    'towns': [
+      for (final t in towns) {'name': t.name, 'stars': t.stars},
+    ],
+  };
+}
+
+/// The child's town (flag `build_loop`), kept twice: on the phone, written
+/// at once, so it is there with no internet and the moment the app opens;
+/// and on the server (`/api/children/{id}/town`), so it is on every family
+/// phone and comes back after a reinstall. Opening the town takes
+/// whichever copy was saved later. A save that can't reach the server is
+/// sent with the next one; it never blocks the child or shows an error.
+class TownRepository {
+  TownRepository(
+    this._client,
+    this._store, {
+    this.sendAfter = const Duration(seconds: 2),
+  });
+
+  final ApiClient _client;
+  final KeyStore _store;
+
+  /// How long saves are gathered before one is sent to the server.
+  final Duration sendAfter;
+
+  static String _key(String childId) => 'town.$childId';
+  static String _valleyKey(String childId) => 'town.valley.$childId';
+  static String _path(String childId) => '/api/children/$childId/town';
+
+  Timer? _timer;
+  String? _unsentChild;
+  Map<String, Object?>? _unsent;
+  Future<void>? _sending;
+
+  static int _savedAt(Map<String, Object?>? s) =>
+      (s?['savedAt'] as num?)?.toInt() ?? 0;
+
+  Future<Map<String, Object?>?> _kept(String childId) async {
+    final raw = await _store.read(_key(childId));
+    if (raw == null) return null;
+    try {
+      return (jsonDecode(raw) as Map).cast<String, Object?>();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The town as last saved, the later of the phone's copy and the
+  /// server's, and the valley this week. Null state: a new town. With no
+  /// child chosen ([childId] null) the phone's own copy only.
+  Future<({Map<String, Object?>? state, Valley? valley})> load(
+    String? childId, {
+    Duration wait = const Duration(seconds: 4),
+  }) async {
+    final id = childId ?? 'local';
+    final mine = await _kept(id);
+    if (childId == null) return (state: mine, valley: null);
+    try {
+      final j = (await _client.get(_path(childId)).timeout(wait)) as Map;
+      final valley = Valley.fromJson(j['neighbours']);
+      if (valley != null) {
+        await _store.write(_valleyKey(id), jsonEncode(valley.toJson()));
+      }
+      final theirs = (j['state'] as Map?)?.cast<String, Object?>();
+      if (theirs != null && _savedAt(theirs) >= _savedAt(mine)) {
+        await _store.write(_key(id), jsonEncode(theirs));
+        return (state: theirs, valley: valley);
+      }
+      // this phone's copy is the later one (saved with no internet)
+      if (mine != null) _queue(childId, mine);
+      return (state: mine, valley: valley);
+    } on Object catch (e) {
+      debugPrint('town not read from the server: $e');
+      return (state: mine, valley: await _keptValley(id));
+    }
+  }
+
+  Future<Valley?> _keptValley(String id) async {
+    final raw = await _store.read(_valleyKey(id));
+    if (raw == null) return null;
+    try {
+      return Valley.fromJson(jsonDecode(raw));
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Keeps [state] on the phone now, and sends it to the server shortly.
+  Future<void> save(String? childId, Map<String, Object?> state) async {
+    await _store.write(_key(childId ?? 'local'), jsonEncode(state));
+    if (childId != null) _queue(childId, state);
+  }
+
+  void _queue(String childId, Map<String, Object?> state) {
+    _unsentChild = childId;
+    _unsent = state;
+    _timer?.cancel();
+    _timer = Timer(sendAfter, () => unawaited(flush()));
+  }
+
+  /// Sends what waits, now (leaving the town, or the timer).
+  Future<void> flush() async {
+    _timer?.cancel();
+    await _sending;
+    final childId = _unsentChild, state = _unsent;
+    if (childId == null || state == null) return;
+    _unsent = null;
+    final done = _send(childId, state);
+    _sending = done;
+    await done;
+    if (identical(_sending, done)) _sending = null;
+  }
+
+  Future<void> _send(String childId, Map<String, Object?> state) async {
+    try {
+      final j = await _client.put(_path(childId), {'state': state});
+      final valley = Valley.fromJson((j as Map)['neighbours']);
+      if (valley != null) {
+        await _store.write(_valleyKey(childId), jsonEncode(valley.toJson()));
+      }
+    } on ApiException catch (e) {
+      debugPrint('town not saved to the server: $e');
+      // not reached: it goes with the next save. Refused (400): this copy
+      // will never be taken, so it is not sent again.
+      if (e.offline && _unsent == null) {
+        _unsentChild = childId;
+        _unsent = state;
+      }
+    } on Object catch (e) {
+      debugPrint('town not saved to the server: $e');
+    }
+  }
+
+  /// The valley this week, fresh from the server after any waiting save;
+  /// with no internet, as last read. Null: never read.
+  Future<Valley?> valley(
+    String? childId, {
+    Duration wait = const Duration(seconds: 4),
+  }) async {
+    if (childId == null) return null;
+    await flush();
+    try {
+      final j = (await _client.get(_path(childId)).timeout(wait)) as Map;
+      final valley = Valley.fromJson(j['neighbours']);
+      if (valley != null) {
+        await _store.write(_valleyKey(childId), jsonEncode(valley.toJson()));
+        return valley;
+      }
+    } on Object catch (e) {
+      debugPrint('valley not read: $e');
+    }
+    return _keptValley(childId);
+  }
+}

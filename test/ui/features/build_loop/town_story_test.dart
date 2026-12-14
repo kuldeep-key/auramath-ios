@@ -68,10 +68,6 @@ void main() {
     }
 
     await settle(300, 8);
-    expect(find.text('Your town is waiting!'), findsOneWidget);
-    await shot('home');
-
-    await tap('Let’s go');
     await settle(500, 3);
     expect(find.textContaining('Welcome to Sunny Meadow'), findsOneWidget);
     await shot('arrive');

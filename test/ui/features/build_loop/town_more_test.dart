@@ -13,9 +13,7 @@ void main() {
   ) async {
     final h = TownHarness(tester, 'veg');
     await h.open(startInTown: true);
-    await h.tap('Let’s go');
     await h.settle(500, 3);
-    await h.tap('OK!');
 
     await h.tap('Town days', exact: true);
     expect(find.textContaining('in Sunny Meadow'), findsWidgets);
@@ -114,7 +112,6 @@ void main() {
   testWidgets('sunset, goodnight and the grown-ups’ report', (tester) async {
     final h = TownHarness(tester, 'night');
     await h.open(startInTown: true, dayLength: Duration.zero);
-    await h.tap('Let’s go');
     await h.settle(500, 3);
     expect(find.text('Sunset in Sunny Meadow'), findsOneWidget);
     await h.shot('sunset');
@@ -141,7 +138,6 @@ void main() {
   ) async {
     final h = TownHarness(tester, 'bandc');
     await h.open(band: 'C', tryCheck: 'planks');
-    await h.tap('Let’s go');
     await h.settle(500, 3);
     await h.tap('Hello!');
     await h.tap('Show me');
@@ -208,7 +204,6 @@ void main() {
   testWidgets('the next planting peg', (tester) async {
     final h = TownHarness(tester, 'pegs');
     await h.open(tryCheck: 'pegs');
-    await h.tap('Let’s go');
     await h.settle(500, 3);
     await h.tap('Hello!');
     await h.tap('Show me');

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/ui/features/build_loop/flow/town_flow.dart';
 import 'package:auramath/ui/features/build_loop/game/town_game.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
@@ -17,7 +18,7 @@ class TownHarness {
   final WidgetTester tester;
   final String prefix;
   final _boundary = GlobalKey();
-  final _screen = GlobalKey<TownScreenState>();
+  var _screen = GlobalKey<TownScreenState>();
   final _out = Platform.environment['TOWN_SHOTS'];
   int _n = 0;
 
@@ -29,6 +30,10 @@ class TownHarness {
     bool startInTown = false,
     Duration dayLength = const Duration(minutes: 30),
     String? tryCheck,
+    TownRepository? repository,
+    String? childId,
+    DateTime Function()? now,
+    VoidCallback? onHome,
   }) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -48,12 +53,15 @@ class TownHarness {
           child: RepaintBoundary(
             key: _boundary,
             child: TownScreen(
-              key: _screen,
+              key: _screen = GlobalKey<TownScreenState>(),
               band: band,
               startInTown: startInTown,
               dayLength: dayLength,
               tryCheck: tryCheck,
-              onHome: () {},
+              repository: repository,
+              childId: childId,
+              now: now,
+              onHome: onHome ?? () {},
             ),
           ),
         ),
@@ -95,6 +103,12 @@ class TownHarness {
     expect(f, findsOneWidget, reason: 'the answer card $v');
     await tester.tap(f);
     await settle(500, 6);
+  }
+
+  /// Taps the mayor's plot on the map.
+  Future<void> tapPlot() async {
+    await tester.tapAt(game.town.toScreen(game.town.plotCenter));
+    await settle();
   }
 
   /// Unmounts the screen and lets every pending timer run out.

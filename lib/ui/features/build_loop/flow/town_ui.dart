@@ -157,7 +157,6 @@ class TownUi extends ChangeNotifier {
   void hush() => silencer?.call();
 
   // ── the big modes ──
-  bool splash = true;
   bool building = false;
   bool buildLite = false;
   bool sunset = false;

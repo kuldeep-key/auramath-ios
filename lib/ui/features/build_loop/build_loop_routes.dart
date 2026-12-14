@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
@@ -11,10 +12,14 @@ import 'ui/town_screen.dart';
 // redirects Home, so nothing is reachable and the app is unchanged.
 //
 // For trying things out, as the v5 demo's own links: `?band=A..D` picks
-// the number sets, `?start=town` opens with the mayor's house built, and
+// the number sets (else the child's age decides), `?start=town` opens a
+// new town with the mayor's house built, and
 // `?day=<seconds>` sets how long a town day lasts, and
 // `?sitecheck=carts|pegs|planks` tries a site check in the first build.
 List<RouteBase> buildLoopRoutes(Deps deps) {
+  // one for the app's life: a save still on its way outlives the screen
+  final town = TownRepository(deps.client, deps.store);
+
   String? guard(BuildContext context, GoRouterState state) =>
       deps.flags.on('build_loop') ? null : Paths.home;
 
@@ -30,7 +35,16 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
           key: state.pageKey,
           arrive: Arrive.fade,
           child: TownScreen(
-            band: const {'A', 'B', 'C', 'D'}.contains(band) ? band! : 'B',
+            repository: town,
+            childId: deps.account.childId,
+            band: const {'A', 'B', 'C', 'D'}.contains(band) ? band : null,
+            childAge: () async {
+              final id = deps.account.childId;
+              for (final c in await deps.family.children()) {
+                if (c.id == id) return c.age;
+              }
+              return null;
+            },
             startInTown: q['start'] == 'town',
             tryCheck: q['sitecheck'],
             dayLength: day == null

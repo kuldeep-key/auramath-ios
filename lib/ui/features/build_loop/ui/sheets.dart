@@ -124,31 +124,6 @@ class _HouseIcon extends CustomPainter {
   bool shouldRepaint(_) => false;
 }
 
-/// A title, a line and one button.
-class NoteSheet extends StatelessWidget {
-  const NoteSheet({
-    super.key,
-    required this.title,
-    required this.body,
-    required this.button,
-    required this.onTap,
-  });
-  final String title, body, button;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SheetTitle(title),
-      Text(body, style: Tk.text(17, weight: FontWeight.w700, height: 1.4)),
-      const SizedBox(height: 14),
-      TownBtn(button, onTap: onTap, wide: true),
-    ],
-  );
-}
-
 /// "Take a break?" — leaving a build keeps every piece built so far.
 class BreakSheet extends StatelessWidget {
   const BreakSheet({
@@ -277,9 +252,13 @@ class NeighboursSheet extends StatelessWidget {
     required this.rows,
     required this.stars,
     required this.onOk,
+    this.offline = false,
   });
   final List<({String name, int stars, bool me})> rows;
   final int stars;
+
+  /// The other towns could not be read yet (no internet).
+  final bool offline;
   final VoidCallback onOk;
 
   @override
@@ -342,6 +321,14 @@ class NeighboursSheet extends StatelessWidget {
           ),
         ),
       ),
+      if (offline)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            'The other towns will show when the internet is back.',
+            style: Tk.text(16, weight: FontWeight.w700, color: Tk.muted),
+          ),
+        ),
       Text(
         'A new week starts on Monday.',
         style: Tk.text(16, weight: FontWeight.w700, color: Tk.muted),

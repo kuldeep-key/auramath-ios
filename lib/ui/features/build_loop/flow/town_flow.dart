@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../data/repositories/town_repository.dart';
 import '../data/town_content.dart';
 import '../game/build_site.dart';
 import '../game/house_sprite.dart';
@@ -39,8 +40,14 @@ class TownFlow {
     this.dayLength = const Duration(minutes: 30),
     this.offPiece = true,
     this.tryCheck,
+    this.startInTown = false,
+    this.saved,
+    this.onSave,
+    this.valley,
+    DateTime Function()? now,
     math.Random? random,
-  }) : _random = random ?? math.Random();
+  }) : _random = random ?? math.Random(),
+       _now = now ?? DateTime.now;
 
   final TownGame game;
   final TownUi ui;
@@ -58,7 +65,22 @@ class TownFlow {
 
   /// A wrong answer still builds the piece, at the wrong size.
   final bool offPiece;
+
+  /// For trying things out: a new town opens with the mayor's house built.
+  final bool startInTown;
+
+  /// The town as last saved (TownRepository), to carry on from; null is a
+  /// new town.
+  final Map<String, Object?>? saved;
+
+  /// Called with the town to keep, whenever something worth keeping
+  /// happens: a piece built, a build placed, seeds earned, night falling.
+  final void Function(Map<String, Object?> state)? onSave;
+
+  /// The valley this week, from the server (the neighbour towns' stars).
+  final Future<Valley?> Function()? valley;
   final math.Random _random;
+  final DateTime Function() _now;
 
   TownWorld get town => game.town;
   BuildSite get site => game.site;
@@ -70,12 +92,19 @@ class TownFlow {
   bool get tiles => band == 'A' || band == 'B';
 
   final _clock = Stopwatch();
+  int _playedBefore = 0; // ms played today before this visit
+  bool _night = false;
+  bool _introSeen = false;
+  final _builds = <({String id, int at})>[]; // every build finished
+  final _builtIds = <String>[]; // today's
+  HouseSpec? _savedHouse; // a house part-built on an earlier visit
+  int _savedPieces = 0;
+  int _lastSave = 0;
   bool _started = false;
   bool _signsTalk = false; // Q
   bool _busy = false; // em
   bool _freePlay = false; // tm
   String _menuTab = 'homes';
-  final _builtToday = <String>[];
   final visits = <DateTime>[];
   double _zp = 0;
   bool _houseDrawn = false; // Gp
@@ -85,7 +114,205 @@ class TownFlow {
 
   Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
-  void dispose() => _disposed = true;
+  void dispose() {
+    if (_started) save();
+    _disposed = true;
+  }
+
+  Duration get _played =>
+      Duration(milliseconds: _playedBefore) + _clock.elapsed;
+
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String _buildLabel(String id) =>
+      id == 'B01' ? 'The mayor’s house' : content.item(id).name;
+
+  // ── keeping the town ──
+
+  /// The town as a document to keep (the server checks the same shape:
+  /// ids, sizes, counts and dates only).
+  Map<String, Object?> snapshot() {
+    final h = site.visible || _houseDrawn && !state.built.contains('B01')
+        ? site.built
+        : null;
+    final done = state.built.contains('B01');
+    return {
+      'v': 1,
+      'savedAt': _now().millisecondsSinceEpoch,
+      'introSeen': _introSeen,
+      'seeds': session.seeds,
+      'growth': ui.growth,
+      'house': !done && _houseAt == 0 && _savedPieces == 0
+          ? null
+          : {
+              'walls': done ? _doneHouse.walls : h?.walls ?? _savedHouse?.walls,
+              'roof': done ? _doneHouse.roof : h?.roof ?? _savedHouse?.roof,
+              'chimneyTop': done
+                  ? _doneHouse.chimneyTop
+                  : h?.chimneyTop ?? _savedHouse?.chimneyTop,
+              'pieces': done ? 3 : math.max(_houseAt, _savedPieces),
+              'done': done,
+            },
+      'placed': [
+        for (final p in town.placed)
+          {'id': p.id, 'i': p.i, 'j': p.j, 'stage': p.stage, 'done': p.done},
+      ],
+      'builds': [
+        for (final b in _builds) {'id': b.id, 'at': b.at},
+      ],
+      'explored': state.explored.toList(),
+      'visits': [for (final v in visits) _ymd(v)],
+      'day': {
+        'date': _ymd(_now()),
+        'playedMs': math.min(_played.inMilliseconds, 86400000),
+        'night': _night,
+        'built': _builtIds,
+      },
+      'log': [
+        for (final l in session.log)
+          {
+            'id': l.id,
+            'answer': l.answer,
+            'tries': l.tries,
+            'hints': l.hintsAsked,
+            'outcome': l.outcome,
+          },
+      ],
+      'checks': [
+        for (final c in session.checks)
+          {
+            'id': c.id,
+            'format': c.format,
+            'tries': c.tries,
+            'outcome': c.outcome,
+          },
+      ],
+      'strategies': _strategies,
+      'wholeOrPart': _wholeOrPart,
+      'plays': _plays,
+      'askedWhy': _askedWhy,
+    };
+  }
+
+  HouseSpec _doneHouse = const HouseSpec(
+    walls: 3,
+    roof: 3,
+    chimneyTop: 2,
+    done: true,
+  );
+
+  void save() {
+    _lastSave = _clock.elapsedMilliseconds;
+    onSave?.call(snapshot());
+  }
+
+  /// Puts the town back as [saved] has it. Anything that does not read is
+  /// left as new: a town that opens beats one that refuses to.
+  void _restore(Map<String, Object?> j) {
+    T? at<T>(Object? v) => v is T ? v : null;
+    double? num_(Object? v) => v is num ? v.toDouble() : null;
+    _introSeen = j['introSeen'] == true;
+    session.seeds = at<num>(j['seeds'])?.toInt() ?? 0;
+    ui
+      ..seeds = session.seeds
+      ..growth = (num_(j['growth']) ?? 0).clamp(0, 2).toDouble();
+    for (final v in at<List>(j['visits']) ?? const []) {
+      final d = v is String ? DateTime.tryParse(v) : null;
+      if (d != null) visits.add(DateTime(d.year, d.month, d.day));
+    }
+    state.explored.addAll((at<List>(j['explored']) ?? const []).whereType());
+    for (final b in (at<List>(j['builds']) ?? const []).whereType<Map>()) {
+      final id = b['id'], when = b['at'];
+      if (id is String && when is num) {
+        _builds.add((id: id, at: when.toInt()));
+        state.built.add(id);
+      }
+    }
+    state.buildsDone = _builds.length;
+    final house = at<Map>(j['house']);
+    if (house != null) {
+      final spec = HouseSpec(
+        walls: num_(house['walls']),
+        roof: num_(house['roof']),
+        chimneyTop: num_(house['chimneyTop']),
+        done: house['done'] == true,
+      );
+      if (spec.done) {
+        _doneHouse = spec;
+        state.built.add('B01');
+      } else {
+        _savedHouse = spec;
+        _savedPieces = (at<num>(house['pieces'])?.toInt() ?? 0).clamp(0, 3);
+      }
+    }
+    for (final p in (at<List>(j['placed']) ?? const []).whereType<Map>()) {
+      final id = p['id'], i = p['i'], jj = p['j'];
+      if (id is! String || i is! num || jj is! num) continue;
+      final CatalogItem item;
+      try {
+        item = content.item(id);
+      } on StateError {
+        continue; // a build this app no longer has
+      }
+      final placed = town.addPlaced(
+        id,
+        item.art,
+        i.toInt(),
+        jj.toInt(),
+        item.tilesW,
+        item.tilesH,
+      );
+      placed
+        ..stage = at<num>(p['stage'])?.toInt() ?? 0
+        ..done = p['done'] == true;
+      final pieces = content.piecesOf(id);
+      final stageArt = placed.stage > 0 && placed.stage <= pieces.length
+          ? _art(item.art, pieces[placed.stage - 1].id)
+          : '';
+      placed.sprite = placed.done
+          ? 'cat-${item.art}'
+          : game.sprites.has(stageArt)
+          ? stageArt
+          : 'cat-${item.art}-site';
+      if (placed.done) {
+        state.built.add(id);
+      } else {
+        state.onMap.add(id);
+      }
+      game.sprites.loadBuilding(item.art);
+    }
+    // today's own: how long played, night, the report
+    final day = at<Map>(j['day']);
+    if (day != null && day['date'] == _ymd(_now())) {
+      _playedBefore = at<num>(day['playedMs'])?.toInt() ?? 0;
+      _night = day['night'] == true;
+      _builtIds.addAll((at<List>(day['built']) ?? const []).whereType());
+      for (final l in (at<List>(j['log']) ?? const []).whereType<Map>()) {
+        final id = l['id'];
+        if (id is! String) continue;
+        session.log.add(
+          PieceLog(id, at<num>(l['answer'])?.toInt() ?? 0)
+            ..tries.addAll((at<List>(l['tries']) ?? const []).whereType())
+            ..hintsAsked = at<num>(l['hints'])?.toInt() ?? 0
+            ..outcome = at<String>(l['outcome']),
+        );
+      }
+      for (final c in (at<List>(j['checks']) ?? const []).whereType<Map>()) {
+        final id = c['id'], format = c['format'];
+        if (id is! String || format is! String) continue;
+        session.checks.add(
+          SiteCheckLog(id, format)
+            ..tries.addAll((at<List>(c['tries']) ?? const []).whereType())
+            ..outcome = at<String>(c['outcome']) ?? 'clean',
+        );
+      }
+      _strategies.addAll((at<List>(j['strategies']) ?? const []).whereType());
+      _wholeOrPart.addAll((at<List>(j['wholeOrPart']) ?? const []).whereType());
+    }
+    _plays = at<num>(j['plays'])?.toInt() ?? 0;
+    _askedWhy = j['askedWhy'] == true;
+  }
 
   // ── wiring from the screen ──
 
@@ -132,7 +359,6 @@ class TownFlow {
         !ui.sheetOpen &&
         !ui.placeBar &&
         !ui.goodnight &&
-        !ui.splash &&
         ui.helper == null;
     final r = town.zoomRange;
     final up = _freePlay && !_busy;
@@ -152,6 +378,10 @@ class TownFlow {
         ..change();
     }
     town.zoomable = zoom;
+    // time played is kept as it passes, so closing the app loses none
+    if (_started && !_night && _clock.elapsedMilliseconds - _lastSave > 20000) {
+      save();
+    }
     final w = _washOn;
     if (w != null) _wash(w.$1, w.$2());
   }
@@ -172,38 +402,48 @@ class TownFlow {
     );
   }
 
-  // ── splash and the tab bar ──
+  // ── arriving, and the tab bar ──
 
-  void letsGo({bool startInTown = false}) {
-    ui
-      ..splash = false
-      ..change();
-    if (_started) {
-      town.goHome();
-      return;
-    }
+  /// Opens the town where the child left it: a new mayor is welcomed; a
+  /// house part-built waits on its plot; a town already going carries on.
+  void start() {
+    if (_started) return;
     _started = true;
+    final j = saved;
+    if (j != null) {
+      try {
+        _restore(j);
+      } on Object catch (e) {
+        debugPrint('town not restored: $e');
+      }
+    }
     _clock.start();
     _recordVisit();
-    if (startInTown) {
+    if (state.built.contains('B01') || (j == null && startInTown)) {
       _houseDrawn = true;
-      game.kitReady.then(
-        (_) => town.drawHouse(
-          const HouseSpec(walls: 3, roof: 3, chimneyTop: 2, done: true),
-          site: false,
-        ),
-      );
-      ui
-        ..growth = 1
-        ..change();
-      _afterHouse();
+      final spec = _doneHouse;
+      game.kitReady.then((_) => town.drawHouse(spec, site: false));
+      if (!state.built.contains('B01')) {
+        // trying things out: the house as if built before today
+        ui.growth = 1;
+        state.built.add('B01');
+        _builds.add((id: 'B01', at: 0));
+        state.buildsDone = _builds.length;
+      }
+      ui.change();
+      _afterHouse(arriving: true);
+    } else if (_savedPieces > 0) {
+      _resumeHouse();
+    } else if (_introSeen) {
+      _toThePlot();
     } else {
       _arrive();
     }
+    save();
   }
 
   void _recordVisit() {
-    final now = DateTime.now();
+    final now = _now();
     final today = DateTime(now.year, now.month, now.day);
     if (!visits.contains(today)) visits.add(today);
   }
@@ -224,14 +464,13 @@ class TownFlow {
   void tabBoard() => _only(neighbours);
   void tabHome() {
     if (_busy || ui.building) return;
-    ui
-      ..hideHelper()
-      ..splash = true
-      ..change();
+    ui.hideHelper();
+    save();
+    onLeaveTown();
   }
 
   Future<void> townDays([int lanterns = 4]) async {
-    final now = DateTime.now();
+    final now = _now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     final lit = visits.where((v) => !v.isBefore(monday)).length;
     final n = visits.isEmpty ? 1 : visits.length;
@@ -251,20 +490,34 @@ class TownFlow {
     await ui.closeSheet();
   }
 
+  /// The child's stars this week: builds finished since Monday, and
+  /// every land explored beyond the first.
+  int get starsThisWeek {
+    final now = _now();
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day - (now.weekday - 1),
+    ).millisecondsSinceEpoch;
+    return _builds.where((b) => b.at >= monday).length +
+        math.max(0, state.explored.length - 1);
+  }
+
+  /// Neighbour towns: the valley this week. The towns and their stars come
+  /// from the server and grow through the week; with none ever read (no
+  /// internet yet) only the child's own town shows.
   Future<void> neighbours() async {
     state.problemsTried = session.log.length;
-    final int stars = state.buildsDone + math.max(0, state.explored.length - 1);
-    const towns = [
-      ('Pebble Creek', 4),
-      ('Clover Bay', 7),
-      ('Honey Hollow', 11),
-      ('Willow End', 15),
-      ('Maple Ridge', 19),
-      ('Bramble Hill', 24),
-      ('Foxglove Green', 30),
-    ];
+    final stars = starsThisWeek;
+    Valley? v;
+    try {
+      v = await valley?.call();
+    } on Object catch (e) {
+      debugPrint('valley not read: $e');
+    }
     final all = [
-      for (final (n, v) in towns) (name: n, stars: v, me: false),
+      for (final t in v?.towns ?? const <({String name, int stars})>[])
+        (name: t.name, stars: t.stars, me: false),
       (name: 'Sunny Meadow', stars: stars, me: true),
     ];
     // stable, highest first; our town wins a tie
@@ -286,25 +539,12 @@ class TownFlow {
       (_) => NeighboursSheet(
         rows: rows,
         stars: stars,
+        offline: v == null,
         onOk: () => done.complete(),
       ),
     );
     ui.say(
       'Sunny Meadow has $stars ${stars == 1 ? 'star' : 'stars'} this week.',
-    );
-    await done.future;
-    await ui.closeSheet();
-  }
-
-  Future<void> grownUpsNote() async {
-    final done = Completer<void>();
-    ui.openSheet(
-      (_) => NoteSheet(
-        title: 'For grown-ups',
-        body: 'The grown-up area comes next.',
-        button: 'Close',
-        onTap: () => done.complete(),
-      ),
     );
     await done.future;
     await ui.closeSheet();
@@ -328,6 +568,14 @@ class TownFlow {
       const [HelperBtn('Show me', BtnKind.yellow)],
     );
     ui.hideHelper();
+    _introSeen = true;
+    save();
+    await _toThePlot();
+  }
+
+  /// The plot glows and waits for a tap: for a new mayor after the hello,
+  /// and for one who came back before choosing.
+  Future<void> _toThePlot() async {
     town.glowOn = true;
     town.setBubble('The mayor needs a house!');
     _signsTalk = true;
@@ -350,6 +598,25 @@ class TownFlow {
     town.setBubble(null);
     _signsTalk = false;
     await _chooseHouse();
+  }
+
+  /// A house part-built on an earlier visit stands on its plot, waiting.
+  Future<void> _resumeHouse() async {
+    _houseDrawn = true;
+    await game.kitReady;
+    town.drawHouse(_savedHouse, site: true);
+    town.setBubble('The house is waiting!');
+    _signsTalk = true;
+    await _waitPlotTap();
+    town.setBubble(null);
+    _signsTalk = false;
+    final stop = town.construction(mayorPlot.i, mayorPlot.j, 2, 2);
+    await ui.ask('Ready to keep building your house?', const [
+      HelperBtn('Let’s build', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    stop();
+    await _houseLoop();
   }
 
   Future<void> _chooseHouse() async {
@@ -506,8 +773,14 @@ class TownFlow {
             t,
             band,
             firstPlay: first,
+            // the chimney starts where the roof ended: the roof as built
+            // on an earlier visit, or this visit's roof problem
             prefer: t.id == 'B01-P3' && prev != null
-                ? {'a': prev.answer}
+                ? {
+                    'a': _savedPieces >= 2 && _savedHouse?.roof != null
+                        ? _savedHouse!.roof!.round()
+                        : prev.answer,
+                  }
                 : null,
             rnd: _random,
           ),
@@ -516,11 +789,21 @@ class TownFlow {
       _house = e;
       _houseAt = 0;
       _checkAt = null;
+      final kept = _savedHouse;
+      double truth(int n, double? built) =>
+          n < _savedPieces && built != null ? built : e[n].answer.toDouble();
       site.reset((
-        walls: e[0].answer.toDouble(),
-        roof: e[1].answer.toDouble(),
-        chimneyTop: e[2].answer.toDouble(),
+        walls: truth(0, kept?.walls),
+        roof: truth(1, kept?.roof),
+        chimneyTop: truth(2, kept?.chimneyTop),
       ));
+      if (kept != null && _savedPieces > 0) {
+        // the pieces built on an earlier visit are already standing
+        site.built = kept;
+        _houseAt = _savedPieces;
+      }
+      _savedHouse = null;
+      _savedPieces = 0;
     }
     final a = _house!;
     await game.kitReady;
@@ -556,6 +839,9 @@ class TownFlow {
       ui.step(name, n, count, _checkAt);
       if (n == 0 && c.family == 'PW') await _wholeOrPartStep(c);
       final d = await _solveHousePiece(c, key, rung);
+      // the piece stands: kept now, whatever the child does next
+      _houseAt = n + 1;
+      save();
       if (d.clean && !askedNow && !_askedWhy && _plays % 3 == 1) {
         askedNow = true;
         await _howDidYou();
@@ -586,6 +872,7 @@ class TownFlow {
         await _solveHousePiece(e, key, 1);
       }
       _houseAt = n + 1;
+      save();
     }
     _house = null;
     _askedWhy = askedNow;
@@ -711,7 +998,7 @@ class TownFlow {
         ? e.def.decidePrompt
         : hints[a - 1];
     void help() {
-      final now = DateTime.now();
+      final now = _now();
       if (now.difference(lastHelp).inMilliseconds < 2000 && a > 0) {
         ui.say(hints[a - 1]);
         return;
@@ -854,11 +1141,12 @@ class TownFlow {
       ..change();
     await town.zoom(false, ms: 1100, out: 1.7);
     town.celebrate(spec);
+    _doneHouse = spec;
+    _finished('B01');
     session.seeds += 10;
+    ui.growth = math.min(2, ui.growth + 1);
+    save();
     await _countSeeds(10);
-    ui
-      ..growth = math.min(2, ui.growth + 1)
-      ..change();
     final log = session.log;
     final own = log.where((e) => e.outcome == 'clean' || e.outcome == 'fixed');
     await ui.ask(
@@ -887,19 +1175,38 @@ class TownFlow {
 
   // ── the rest of the day: free building, then sunset ──
 
-  Future<void> _afterHouse() async {
-    state.built.add('B01');
-    state.buildsDone++;
-    _builtToday.add('The mayor’s house');
-    if (_clock.elapsed < dayLength) {
-      await ui.ask(
-        'The sun is still high! Tap Build to choose what to make next.',
-        const [HelperBtn('OK!', BtnKind.yellow)],
-      );
-      ui.hideHelper();
+  /// A build is finished: it counts for today, for the week's stars, and
+  /// for good.
+  void _finished(String id) {
+    state.built.add(id);
+    _builds.add((id: id, at: _now().millisecondsSinceEpoch));
+    state.buildsDone = _builds.length;
+    _builtIds.add(id);
+  }
+
+  /// With the house built the day is the child's own, until sunset.
+  /// [arriving]: the house was built on an earlier visit, so no telling
+  /// them the sun is high; and if night fell earlier today it is still
+  /// night.
+  Future<void> _afterHouse({bool arriving = false}) async {
+    if (_night) {
+      ui
+        ..sunset = true
+        ..goodnight = true
+        ..change();
+      return;
+    }
+    if (_played < dayLength) {
+      if (!arriving) {
+        await ui.ask(
+          'The sun is still high! Tap Build to choose what to make next.',
+          const [HelperBtn('OK!', BtnKind.yellow)],
+        );
+        ui.hideHelper();
+      }
       _freePlay = true;
       _signsTalk = true;
-      while (!_disposed && (_clock.elapsed < dayLength || _busy || ui.splash)) {
+      while (!_disposed && (_played < dayLength || _busy)) {
         await wait(1000);
       }
       if (_disposed) return;
@@ -925,7 +1232,7 @@ class TownFlow {
     final done = Completer<void>();
     ui.openSheet(
       (_) => SunsetSheet(
-        built: _builtToday,
+        built: [for (final id in _builtIds) _buildLabel(id)],
         tomorrow: next.why,
         onGoodnight: () => done.complete(),
       ),
@@ -933,6 +1240,8 @@ class TownFlow {
     ui.say('The sun is setting. Tomorrow: ${next.why}');
     await done.future;
     await ui.closeSheet();
+    _night = true;
+    save();
     ui
       ..goodnight = true
       ..change();
@@ -993,6 +1302,7 @@ class TownFlow {
       final r = town.addPlaced(n.id, n.art, t.i, t.j, n.tilesW, n.tilesH);
       r.sprite = 'cat-${n.art}-site';
       state.onMap.add(n.id);
+      save();
       final stop = town.construction(r.i, r.j, r.w, r.h);
       final a = await ui.ask(
         'Great spot for the ${n.name.toLowerCase()}! Shall we build it now?',
@@ -1199,9 +1509,8 @@ class TownFlow {
     final after = await _buildSteps(e, t);
     if (after != null) {
       state.onMap.remove(t.id);
-      state.built.add(t.id);
-      state.buildsDone++;
-      _builtToday.add(t.name);
+      _finished(t.id);
+      save();
       await ui.ask('The ${t.name.toLowerCase()} is finished! ${t.why}', const [
         HelperBtn('Yay!', BtnKind.yellow),
       ]);
@@ -1322,6 +1631,7 @@ class TownFlow {
               : 'cat-$l',
         );
         t.stage = r + 1;
+        save();
         ui.closePanel();
         await wait(500);
       }
@@ -1376,6 +1686,7 @@ class TownFlow {
     ui
       ..growth = math.min(2, ui.growth + 0.25)
       ..change();
+    save();
     return () async {
       _washOn = null;
       ui
