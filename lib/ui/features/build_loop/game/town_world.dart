@@ -402,6 +402,33 @@ class TownWorld {
 
   // ── geometry ──
 
+  /// Signs, labels and the speech bubble are things to read, not scenery:
+  /// they stay the size they are at the town's usual zoom however far in
+  /// or out the map is, standing on the same spot ([anchor]).
+  double get _labelScale => _homeZoom / scale;
+
+  void _atLabelSize(Canvas canvas, Offset anchor, VoidCallback draw) {
+    canvas.save();
+    canvas.translate(anchor.dx, anchor.dy);
+    canvas.scale(_labelScale);
+    canvas.translate(-anchor.dx, -anchor.dy);
+    draw();
+    canvas.restore();
+  }
+
+  Rect _labelRect(Rect r, Offset anchor) {
+    final k = _labelScale;
+    return Rect.fromLTRB(
+      anchor.dx + (r.left - anchor.dx) * k,
+      anchor.dy + (r.top - anchor.dy) * k,
+      anchor.dx + (r.right - anchor.dx) * k,
+      anchor.dy + (r.bottom - anchor.dy) * k,
+    );
+  }
+
+  /// Where the speech bubble's tip points: just over the plot.
+  Offset get _bubbleTip => plotCenter + const Offset(0, -81);
+
   Offset get plotCenter => iso(mayorPlot.i * 4 + 4, mayorPlot.j * 4 + 4);
 
   Offset toScreen(Offset world) =>
@@ -459,7 +486,9 @@ class TownWorld {
     if (!badgesVisible) return null;
     final w = toWorld(screenPoint);
     for (final b in _badges) {
-      if (b.alpha > 0.02 && b.bounds.contains(w)) return b.region;
+      if (b.alpha > 0.02 && _labelRect(b.bounds, b.at).contains(w)) {
+        return b.region;
+      }
     }
     return null;
   }
@@ -566,7 +595,10 @@ class TownWorld {
     final n = t.width + 28, r = t.height + 20;
     final c = plotCenter;
     final by = c.dy - 92 + math.sin(_t * 2.4) * 3;
-    return Rect.fromLTWH(c.dx - n / 2, by - r, n, r + 11);
+    return _labelRect(
+      Rect.fromLTWH(c.dx - n / 2, by - r, n, r + 11),
+      _bubbleTip,
+    );
   }
 
   // ── camera moves ──
@@ -723,7 +755,7 @@ class TownWorld {
     final top = helperTop ?? h;
     for (final b in _badges) {
       final n = toScreen(b.at);
-      final r = n.dy - 80 * scale, a = n.dy + 12;
+      final r = n.dy - 80 * _homeZoom, a = n.dy + 12;
       final o = r < 96 ? math.max(0.0, (r - 40) / 56) : 1.0;
       final s = ((math.min(top, h) - a) / 40).clamp(0.0, 1.0);
       b.alpha = math.min(o, s);
@@ -806,14 +838,20 @@ class TownWorld {
             spec.chimneyTop,
           ].where((v) => v != null).length;
           final tall = (spec.walls ?? 0) + (spec.roof ?? 0);
-          _renderTag(canvas, plotCenter + Offset(0, -34 - tall * 8), built, 3);
+          final over = plotCenter + Offset(0, -34 - tall * 8);
+          _atLabelSize(canvas, over, () => _renderTag(canvas, over, built, 3));
         }
       }
       // a build left part-way says so, above it
       for (final p in placed) {
         if (p.visible && !p.done && p.sprite.isNotEmpty) {
           final b = sprites.bounds(p.sprite, p.origin, 0.5);
-          _renderTag(canvas, Offset(b.center.dx, b.top), p.stage, p.pieces);
+          final over = Offset(b.center.dx, b.top);
+          _atLabelSize(
+            canvas,
+            over,
+            () => _renderTag(canvas, over, p.stage, p.pieces),
+          );
         }
       }
       if (_celebrateT != null) _renderCelebrate(canvas);
@@ -829,7 +867,7 @@ class TownWorld {
       if (fogVisible) _renderFog(canvas);
       if (badgesVisible) {
         for (final b in _badges) {
-          b.render(canvas);
+          _atLabelSize(canvas, b.at, () => b.render(canvas));
         }
       }
       if (c > 0) canvas.restore();
@@ -1036,6 +1074,11 @@ class TownWorld {
         Paint()..color = Color.fromRGBO(0, 0, 0, _bubbleA),
       );
     }
+    canvas.save();
+    final tip = _bubbleTip;
+    canvas.translate(tip.dx, tip.dy);
+    canvas.scale(_labelScale);
+    canvas.translate(-tip.dx, -tip.dy);
     final n = t.width + 28, r = t.height + 20;
     final c = plotCenter;
     final by = c.dy - 92 + math.sin(_t * 2.4) * 3;
@@ -1060,6 +1103,7 @@ class TownWorld {
       flat(TownColors.white),
     );
     t.paint(canvas, Offset(c.dx - t.width / 2, by - 10 - t.height));
+    canvas.restore();
     if (soft) canvas.restore();
   }
 
