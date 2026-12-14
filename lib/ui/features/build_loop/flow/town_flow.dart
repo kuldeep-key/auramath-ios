@@ -350,7 +350,9 @@ class TownFlow {
   /// Every frame: what chrome shows depends on where the story is.
   void tick() {
     final onTown = town.visible;
-    final home = onTown && !_freePlay && !ui.building && !town.plotOnScreen;
+    // in free play too: the demo sent the child back to the house by way
+    // of its own home screen, which the app's Home has replaced
+    final home = onTown && !ui.building && !ui.goodnight && !town.plotOnScreen;
     final tab = _freePlay && onTown && !_busy && !ui.building;
     final zoom =
         onTown &&
@@ -362,7 +364,10 @@ class TownFlow {
         ui.helper == null;
     final r = town.zoomRange;
     final up = _freePlay && !_busy;
+    final leave =
+        onTown && !_freePlay && !ui.building && !ui.goodnight && !ui.sheetOpen;
     if (home != ui.homeBtn ||
+        leave != ui.leaveBtn ||
         tab != ui.tabBar ||
         zoom != ui.zoomCtl ||
         up != ui.zoomUp ||
@@ -370,6 +375,7 @@ class TownFlow {
         ui.zoomOutDim != !r.zoomOut) {
       ui
         ..homeBtn = home
+        ..leaveBtn = leave
         ..tabBar = tab
         ..zoomCtl = zoom
         ..zoomUp = up
@@ -465,6 +471,14 @@ class TownFlow {
   void tabHome() {
     if (_busy || ui.building) return;
     ui.hideHelper();
+    save();
+    onLeaveTown();
+  }
+
+  /// Back to the app's Home from the town at any point outside a build
+  /// (the town is kept as it is).
+  void leave() {
+    if (ui.building) return;
     save();
     onLeaveTown();
   }

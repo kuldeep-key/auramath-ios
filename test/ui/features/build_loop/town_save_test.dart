@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -231,6 +232,39 @@ void main() {
     expect(find.textContaining('How tall is the roof?'), findsOneWidget);
     expect(h.game.site.built.walls, walls);
     await h.shot('roof-next');
+    await h.close();
+  });
+
+  testWidgets('a child can leave the town before building anything', (
+    tester,
+  ) async {
+    var left = 0;
+    final h = TownHarness(tester, 'leave');
+    await h.open(onHome: () => left++);
+    await h.settle(500, 3);
+    // the fox is talking: the way back is there all the same
+    expect(find.textContaining('Welcome to Sunny Meadow'), findsOneWidget);
+    await h.shot('way-back');
+    await tester.tap(find.byKey(const ValueKey('town-leave')));
+    await h.settle(100, 1);
+    expect(left, 1);
+    await h.close();
+  });
+
+  testWidgets('the key back to the house works when the plot is out of view', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'home-key');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    final town = h.game.town;
+    // drag the map until the mayor's plot is off the screen
+    town.panUpdate(const Offset(-900, 0), 1, Offset.zero);
+    await h.settle(200, 3);
+    expect(town.plotOnScreen, isFalse);
+    await tester.tap(find.byKey(const ValueKey('town-home')));
+    await h.settle(400, 4);
+    expect(town.plotOnScreen, isTrue);
     await h.close();
   });
 

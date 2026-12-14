@@ -37,91 +37,133 @@ class _Plate extends StatelessWidget {
 }
 
 class TownHud extends StatelessWidget {
-  const TownHud({super.key, required this.ui, required this.onHome});
+  const TownHud({
+    super.key,
+    required this.ui,
+    required this.onHome,
+    required this.onLeave,
+  });
   final TownUi ui;
-  final VoidCallback onHome;
+  final VoidCallback onHome, onLeave;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _Plate(
-            label: 'Seeds',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('🌱', style: TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
-                Text(
-                  '${ui.seeds}',
-                  style: Tk.text(20, weight: FontWeight.w900).copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+  // tall enough to hold the keys under the plates: a key outside its
+  // parent's box is drawn but cannot be tapped
+  Widget build(BuildContext context) => SizedBox(
+    height: 140,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _Plate(
+              label: 'Seeds',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('🌱', style: TextStyle(fontSize: 20)),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${ui.seeds}',
+                    style: Tk.text(20, weight: FontWeight.w900).copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          _Plate(
-            label: 'Town growth',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('🏡', style: TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
-                Container(
-                  width: 84,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6ECF7),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  alignment: Alignment.centerLeft,
-                  child: AnimatedFractionallySizedBox(
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    widthFactor: (ui.growth / 2).clamp(0.0, 1.0),
-                    heightFactor: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF8FD16E), Color(0xFF5DBB63)],
+            _Plate(
+              label: 'Town growth',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('🏡', style: TextStyle(fontSize: 20)),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 84,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE6ECF7),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedFractionallySizedBox(
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeOutCubic,
+                      widthFactor: (ui.growth / 2).clamp(0.0, 1.0),
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF8FD16E), Color(0xFF5DBB63)],
+                          ),
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      if (ui.homeBtn)
-        Positioned(
-          top: 64,
-          right: 0,
-          child: Pressable(
-            onTap: onHome,
-            semanticLabel: 'Back to my house',
-            builder: (context, down) => Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(26),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x2423263A), offset: Offset(0, 5)),
                 ],
               ),
-              alignment: Alignment.center,
-              child: const Text('🏠', style: TextStyle(fontSize: 34)),
+            ),
+          ],
+        ),
+        if (ui.leaveBtn)
+          Positioned(
+            top: 56,
+            left: 0,
+            child: Pressable(
+              onTap: onLeave,
+              travel: 3,
+              semanticLabel: 'Back',
+              builder: (context, down) => Container(
+                key: const ValueKey('town-leave'),
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: const Color(0xF5FFFFFF),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0x2423263A),
+                      offset: Offset(0, down ? 1 : 4),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: Tk.ink,
+                  size: 26,
+                ),
+              ),
             ),
           ),
-        ),
-    ],
+        if (ui.homeBtn)
+          Positioned(
+            top: 64,
+            right: 0,
+            child: Pressable(
+              onTap: onHome,
+              semanticLabel: 'Back to my house',
+              builder: (context, down) => Container(
+                key: const ValueKey('town-home'),
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x2423263A), offset: Offset(0, 5)),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Text('🏠', style: TextStyle(fontSize: 34)),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 

@@ -297,6 +297,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           child: TownHud(
                             ui: ui,
                             onHome: () => game.town.goHome(),
+                            onLeave: flow.leave,
                           ),
                         ),
                       ),

@@ -217,7 +217,16 @@ class _PasscodeScreenState extends State<PasscodeScreen> {
     };
     final length = _length;
     final page = AuraPage(
-      top: const AuraTopBar(fallback: Paths.kids),
+      // Back leaves the Family area. With a child chosen and the area
+      // locked, the picker is behind this passcode too (PRV-06), so going
+      // there would only come straight back here: the way out is the
+      // child's Home.
+      top: AuraTopBar(
+        fallback:
+            widget.account.childId != null && !widget.account.grownUpsUnlocked
+            ? Paths.home
+            : Paths.kids,
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

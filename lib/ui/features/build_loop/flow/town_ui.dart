@@ -168,6 +168,10 @@ class TownUi extends ChangeNotifier {
   int seeds = 0;
   double growth = 0; // 0..2; the bar is full at 2
   bool homeBtn = false;
+
+  /// The way back to the app's Home before the tab bar (with its own
+  /// Home) has come: while the mayor's house is not yet built.
+  bool leaveBtn = false;
   bool tabBar = false;
   bool zoomCtl = false;
   bool zoomUp = false;

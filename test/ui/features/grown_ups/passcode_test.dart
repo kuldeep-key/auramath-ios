@@ -52,6 +52,30 @@ void main() {
     expect(find.text('went to ${Paths.family}'), findsOneWidget);
   });
 
+  testWidgets('back from the passcode leaves the Family area', (tester) async {
+    final g = await Gu.make(tester);
+    // the phone was handed over (a child chosen) and the area is locked:
+    // the picker is behind this passcode too, so back is the child's Home
+    await tester.runAsync(() => g.deps.account.chooseChild('child-1'));
+    g.deps.account.lockGrownUps();
+    await tester.pumpWidget(shotApp(screen(g, to: Paths.kids)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('went to ${Paths.home}'), findsOneWidget);
+  });
+
+  testWidgets('with no child chosen yet, back is the picker', (tester) async {
+    final g = await Gu.make(tester);
+    await tester.runAsync(() => g.deps.account.chooseChild(null));
+    g.deps.account.lockGrownUps();
+    await tester.pumpWidget(shotApp(screen(g)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('went to ${Paths.kids}'), findsOneWidget);
+  });
+
   testWidgets('a wrong passcode clears and says so', (tester) async {
     final g = await Gu.make(tester);
     passcodeIs(g, '1234');
