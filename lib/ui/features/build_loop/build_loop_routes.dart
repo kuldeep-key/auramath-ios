@@ -4,18 +4,16 @@ import 'package:go_router/go_router.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
-import 'build_loop_content.dart';
-import 'build_loop_controller.dart';
-import 'views/job_screen.dart';
-import 'views/town_screen.dart';
+import 'ui/town_screen.dart';
 
-// DEV SLICE (flag `build_loop`) — the town and its jobs. Both routes share
-// one controller, so a job built in the job screen shows as built when the
-// town comes back. Guarded by the flag: with it off, the routes redirect
-// Home, so nothing is reachable and the app is unchanged.
+// DEV SLICE (flag `build_loop`) — the town, Sunny Meadow: the whole v5
+// build loop on one screen. Guarded by the flag: with it off, the route
+// redirects Home, so nothing is reachable and the app is unchanged.
+//
+// For trying things out, as the v5 demo's own links: `?band=A..D` picks
+// the number sets, `?start=town` opens with the mayor's house built, and
+// `?day=<seconds>` sets how long a town day lasts.
 List<RouteBase> buildLoopRoutes(Deps deps) {
-  final controller = BuildLoopController();
-
   String? guard(BuildContext context, GoRouterState state) =>
       deps.flags.on('build_loop') ? null : Paths.home;
 
@@ -23,29 +21,20 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
     GoRoute(
       path: Paths.buildLoop,
       redirect: guard,
-      pageBuilder: (context, state) => MotionPage(
-        key: state.pageKey,
-        arrive: Arrive.fade,
-        child: TownScreen(
-          controller: controller,
-          onPlay: (job) => context.push(Paths.buildLoopJob(job.id)),
-          onHome: () => context.go(Paths.home),
-        ),
-      ),
-    ),
-    GoRoute(
-      path: '/build-loop/:id',
-      redirect: guard,
       pageBuilder: (context, state) {
-        final job = jobById(state.pathParameters['id']!);
+        final q = state.uri.queryParameters;
+        final band = q['band'];
+        final day = int.tryParse(q['day'] ?? '');
         return MotionPage(
           key: state.pageKey,
           arrive: Arrive.fade,
-          child: JobScreen(
-            job: job,
-            cards: controller.cards(job),
-            onBuilt: () => controller.markBuilt(job.id),
-            onLeave: () => context.pop(),
+          child: TownScreen(
+            band: const {'A', 'B', 'C', 'D'}.contains(band) ? band! : 'B',
+            startInTown: q['start'] == 'town',
+            dayLength: day == null
+                ? const Duration(minutes: 30)
+                : Duration(seconds: day),
+            onHome: () => context.go(Paths.home),
           ),
         );
       },

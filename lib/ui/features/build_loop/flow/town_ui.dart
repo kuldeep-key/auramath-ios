@@ -1,0 +1,469 @@
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import '../data/town_content.dart';
+
+// What is on screen over the town, as plain state the widgets draw: the
+// fox's helper card, the bottom sheet, the lesson panel with its bar plate
+// and number bond, the tab bar, and the passing effects. The flow drives
+// it with the same calls the v5 demo makes on its DOM (ask the helper and
+// await the tap, open a sheet and await its close), so the story reads the
+// same here as there.
+
+enum BtnKind { yellow, white, small, grey }
+
+class HelperBtn {
+  const HelperBtn(this.label, [this.kind]);
+  final String label;
+  final BtnKind? kind;
+}
+
+class HelperState {
+  HelperState(this.text, this.buttons, this.onTap);
+  final String text;
+  final List<HelperBtn> buttons;
+  final void Function(int) onTap;
+}
+
+class SheetState {
+  SheetState(this.builder, this.tall);
+  final WidgetBuilder builder;
+  final bool tall;
+}
+
+/// The lesson panel's controls: one of these at a time.
+sealed class Ctrls {
+  const Ctrls();
+}
+
+class NoCtrls extends Ctrls {
+  const NoCtrls();
+}
+
+/// Answer cards (bands A–B) with "Help me" under them.
+class TileCtrls extends Ctrls {
+  const TileCtrls(this.values, this.last, this.unit, this.onPick, this.onHelp);
+  final List<int> values;
+  final int? last;
+  final String unit;
+  final void Function(int) onPick;
+  final VoidCallback? onHelp;
+}
+
+/// A number box and Build (bands C–D).
+class SlotCtrls extends Ctrls {
+  const SlotCtrls(
+    this.unit,
+    this.start,
+    this.onBuild,
+    this.onType,
+    this.onHelp,
+  );
+  final String unit;
+  final int? start;
+  final void Function(int) onBuild;
+  final void Function(int?) onType;
+  final VoidCallback? onHelp;
+}
+
+class WideCtrls extends Ctrls {
+  const WideCtrls(this.label, this.onTap);
+  final String label;
+  final VoidCallback onTap;
+}
+
+/// The worked steps, one lit at a time, and Next.
+class StepCtrls extends Ctrls {
+  const StepCtrls(this.steps, this.now, this.label, this.onNext);
+  final List<String> steps;
+  final int now;
+  final String label;
+  final VoidCallback onNext;
+}
+
+class TwoCtrls extends Ctrls {
+  const TwoCtrls(this.labels, this.onPick);
+  final List<String> labels;
+  final void Function(int) onPick;
+}
+
+class WhyCtrls extends Ctrls {
+  const WhyCtrls(this.onPick);
+  final void Function(String?) onPick;
+}
+
+/// Plain choice tiles for a site check.
+class AskCtrls extends Ctrls {
+  const AskCtrls(this.options, this.last, this.onPick);
+  final List<int> options;
+  final int? last;
+  final void Function(int) onPick;
+}
+
+/// The bar plate's content: the mayor's house (parts stacked beside the
+/// whole, drawn at the child's answer) or a build's bar picture.
+sealed class PlateView {
+  const PlateView();
+}
+
+class HousePlate extends PlateView {
+  const HousePlate(this.problem, this.value);
+  final Problem problem;
+  final int? value;
+}
+
+class ModelPlate extends PlateView {
+  const ModelPlate(this.plate, this.unit);
+  final Plate plate;
+  final String unit;
+}
+
+class TownUi extends ChangeNotifier {
+  bool _gone = false;
+
+  @override
+  void dispose() {
+    _gone = true;
+    super.dispose();
+  }
+
+  /// The game's clock can tick while Flutter is building a frame; a
+  /// change made then is told to the widgets once the frame is done.
+  @override
+  void notifyListeners() {
+    if (_gone) return;
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) {
+        if (!_gone) super.notifyListeners();
+      });
+      return;
+    }
+    super.notifyListeners();
+  }
+
+  // ── voice ──
+  void Function(String text)? speaker;
+  VoidCallback? silencer;
+
+  /// Reads [text] aloud (the demo's `B`).
+  void say(String text) {
+    if (text.trim().isEmpty) return;
+    speaker?.call(text);
+  }
+
+  void hush() => silencer?.call();
+
+  // ── the big modes ──
+  bool splash = true;
+  bool building = false;
+  bool buildLite = false;
+  bool sunset = false;
+  bool grown = false;
+  bool goodnight = false;
+  bool get hudHidden => building || buildLite || sunset;
+
+  // ── hud ──
+  int seeds = 0;
+  double growth = 0; // 0..2; the bar is full at 2
+  bool homeBtn = false;
+  bool tabBar = false;
+  bool zoomCtl = false;
+  bool zoomUp = false;
+  bool zoomInDim = false, zoomOutDim = false;
+  bool dragTip = false;
+
+  // ── helper (the fox) ──
+  HelperState? helper;
+
+  /// Shows the fox saying [text]; with [buttons], completes with the index
+  /// tapped (the demo's `V`). With none, completes at once.
+  Future<int> ask(String text, [List<HelperBtn> buttons = const []]) {
+    final done = Completer<int>();
+    helper = HelperState(text, buttons, (i) {
+      if (!done.isCompleted) done.complete(i);
+    });
+    notifyListeners();
+    if (buttons.isEmpty) done.complete(-1);
+    return done.future;
+  }
+
+  void hideHelper() {
+    if (helper == null) return;
+    helper = null;
+    notifyListeners();
+  }
+
+  // ── bottom sheet ──
+  SheetState? sheet;
+  bool sheetOpen = false;
+
+  /// Opens a sheet (the demo's `W`); call [closeSheet] to slide it away.
+  void openSheet(WidgetBuilder builder, {bool tall = false}) {
+    sheet = SheetState(builder, tall);
+    sheetOpen = true;
+    notifyListeners();
+  }
+
+  Future<void> closeSheet() async {
+    sheetOpen = false;
+    notifyListeners();
+    await Future<void>.delayed(const Duration(milliseconds: 260));
+    if (!sheetOpen) {
+      sheet = null;
+      notifyListeners();
+    }
+  }
+
+  // ── lesson panel (the demo's `za`) ──
+  bool panelOn = false;
+  bool topOn = false;
+  String topTitle = '';
+  int topNow = 0, topCount = 0;
+  int? topCart; // where the site-check cart sits among the dots
+  bool topCartNow = false;
+  VoidCallback? onBack;
+
+  bool plateOn = false;
+  PlateView? plate;
+  bool helped = false;
+
+  bool bondOn = false;
+  (int, int) bondParts = (0, 0);
+  int? bondWhole;
+  String bondMode = '';
+
+  bool stripHidden = true;
+  String stripText = '';
+  List<String> stripWords = const [];
+  int readSeq = 0; // bumps to start a read-aloud with word highlight
+
+  bool frameHidden = true;
+  (String, String) frame = ('', '');
+  int? frameValue;
+
+  String coach = '';
+  Ctrls ctrls = const NoCtrls();
+
+  /// The panel's laid-out height, reported by the widget.
+  double panelHeight = 0;
+
+  void step(String title, int now, int count, [int? cart]) {
+    topTitle = title;
+    topNow = now;
+    topCount = count;
+    topCart = cart;
+    topCartNow = false;
+    topOn = true;
+    notifyListeners();
+  }
+
+  void stepCheck(String title, int at, int count) {
+    topTitle = 'Site check';
+    topNow = at;
+    topCount = count;
+    topCart = at;
+    topCartNow = true;
+    topOn = true;
+    notifyListeners();
+  }
+
+  void hideChrome() {
+    topOn = false;
+    plateOn = false;
+    bondOn = false;
+    notifyListeners();
+  }
+
+  void closePanel() {
+    panelOn = false;
+    notifyListeners();
+  }
+
+  void coachSay(String text) {
+    coach = text;
+    notifyListeners();
+  }
+
+  void clearControls() {
+    ctrls = const NoCtrls();
+    notifyListeners();
+  }
+
+  void showBond((int, int) parts, int? whole, String mode) {
+    bondParts = parts;
+    bondWhole = whole;
+    bondMode = mode;
+    bondOn = true;
+    notifyListeners();
+  }
+
+  void hideBond() {
+    if (!bondOn) return;
+    bondOn = false;
+    notifyListeners();
+  }
+
+  void setPlate(PlateView? p) {
+    plate = p;
+    plateOn = p != null;
+    notifyListeners();
+  }
+
+  void setStrip(String text, List<String> words) {
+    stripText = text;
+    stripWords = words;
+    stripHidden = false;
+    readSeq++;
+  }
+
+  void setFrame((String, String) f, int? value) {
+    frame = f;
+    frameValue = value;
+    frameHidden = false;
+    notifyListeners();
+  }
+
+  /// One fox line and one wide button (the demo's `teach`).
+  Future<void> teach(String line, String label) {
+    final done = Completer<void>();
+    frameHidden = true;
+    coach = line;
+    say(line);
+    ctrls = WideCtrls(label, () {
+      if (!done.isCompleted) done.complete();
+    });
+    panelOn = true;
+    notifyListeners();
+    return done.future;
+  }
+
+  /// Walks the worked steps, one tap each (the demo's `teachSteps`).
+  Future<void> teachSteps(
+    String line,
+    List<String> steps,
+    String lastLabel,
+    void Function(int) onStep, {
+    bool small = false,
+  }) async {
+    frameHidden = true;
+    stripHidden = true;
+    coach = small ? '' : line;
+    panelOn = true;
+    say(line);
+    for (var e = 0; e < steps.length; e++) {
+      final next = Completer<void>();
+      ctrls = StepCtrls(
+        steps,
+        e,
+        e == steps.length - 1 ? lastLabel : 'Next step',
+        () {
+          if (!next.isCompleted) next.complete();
+        },
+      );
+      onStep(e);
+      say(steps[e]);
+      notifyListeners();
+      await next.future;
+    }
+  }
+
+  /// A two-way choice (the demo's `decide`): 0 or 1.
+  Future<int> decide(String line, List<String> labels) {
+    final done = Completer<int>();
+    stripHidden = true;
+    frameHidden = true;
+    coach = line;
+    say(line);
+    ctrls = TwoCtrls(labels, (i) {
+      hush();
+      if (!done.isCompleted) done.complete(i);
+    });
+    panelOn = true;
+    notifyListeners();
+    return done.future;
+  }
+
+  /// "How did you get it?" — a strategy, or null to skip.
+  Future<String?> why() {
+    final done = Completer<String?>();
+    stripHidden = true;
+    frameHidden = true;
+    const line = 'How did you get it?';
+    coach = line;
+    say(line);
+    ctrls = WhyCtrls((k) {
+      hush();
+      if (!done.isCompleted) done.complete(k);
+    });
+    panelOn = true;
+    notifyListeners();
+    return done.future;
+  }
+
+  /// A site-check question with choice tiles (the demo's `ask`).
+  Future<int> askTiles(
+    String text,
+    List<String> words,
+    List<int> options, {
+    int? last,
+    String coachLine = '',
+  }) {
+    final done = Completer<int>();
+    plateOn = false;
+    frameHidden = true;
+    setStrip(text, words);
+    coach = coachLine;
+    pickHook = (v) {
+      pickHook = null;
+      hush();
+      if (!done.isCompleted) done.complete(v);
+    };
+    ctrls = options.isEmpty
+        ? const NoCtrls()
+        : AskCtrls(options, last, (v) => pickHook?.call(v));
+    panelOn = true;
+    notifyListeners();
+    return done.future;
+  }
+
+  /// Answers the open site-check question from outside the panel (a tap
+  /// on a cart in the scene).
+  void Function(int)? pickHook;
+
+  /// Shows a site-check line with no controls (the demo's `show`).
+  void showLine(String text, List<String> words, [String coachLine = '']) {
+    plateOn = false;
+    frameHidden = true;
+    setStrip(text, words);
+    coach = coachLine;
+    ctrls = const NoCtrls();
+    panelOn = true;
+    notifyListeners();
+  }
+
+  // ── site check scene ──
+  WidgetBuilder? siteCheck;
+  bool siteCheckOn = false;
+
+  // ── placing a building ──
+  bool placeBar = false;
+  bool placeButtons = true;
+  bool placeFits = false;
+  String placeTip = '';
+  int placeNudge = 0;
+  VoidCallback? onPlaceBack, onPlaceHere;
+
+  // ── passing effects ──
+  bool finished = false;
+  int confetti = 0; // bumps to throw confetti
+  int? seedFloat; // "+10 🌱"
+  int seedFloatSeq = 0;
+  bool wipe = false;
+  ({Offset center, double radius})? wash; // the focus wash round a build
+  bool washOn = false;
+
+  void change() => notifyListeners();
+}

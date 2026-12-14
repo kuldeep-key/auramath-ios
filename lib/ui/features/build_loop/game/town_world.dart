@@ -1,0 +1,1180 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+
+import 'gfx.dart';
+import 'house_sprite.dart';
+import 'town_sprites.dart';
+import 'tweens.dart';
+
+// The town: Sunny Meadow, an isometric world you drag and pinch around.
+// Ported from the v5 demo's town renderer, tile for tile: the island of
+// grass tiles with tufts, the river and the lane with its bridge, the
+// scatter of trees, bushes and flower beds, the well, the clouds over
+// land nobody has explored, the region signs, the mayor's plot, and any
+// building the child has placed.
+
+/// The mayor's plot (the demo's `I`), in tiles.
+const mayorPlot = (i: 11, j: 9);
+
+const _plots = [mayorPlot, (i: 7, j: 4), (i: 14, j: 13)];
+
+const double _homeZoom = 1.12;
+const double minZoom = 0.6;
+const double maxZoom = 2.6;
+
+/// A region of the valley, with its sign.
+class Region {
+  const Region(this.id, this.name, this.ai, this.aj);
+  final String id, name;
+  final int ai, aj;
+}
+
+const regions = [
+  Region('meadow', 'Meadow Fields', 5, 12),
+  Region('river', 'Riverbank', 24, 13),
+  Region('fair', 'Fairground Field', 21, 20),
+  Region('hill', 'Hilltop', 3, 3),
+  Region('sea', 'Seaside', 16, 4),
+];
+
+double _hash(num e, num t) {
+  final n = math.sin(e * 127.1 + t * 311.7) * 43758.5453;
+  return n - n.floorToDouble();
+}
+
+double _wave(num e, num t) =>
+    0.5 + 0.5 * math.sin(e * 0.31 + 1.3) * math.cos(t * 0.27 - 0.4);
+
+double _island(int e, int t) {
+  final n = e - t, r = e + t;
+  return math.pow(n / 15, 2) + math.pow((r - 24) / 26, 2) - _hash(e, t) * 0.1;
+}
+
+bool _onIsland(int e, int t) => _island(e, t) <= 1;
+bool _isBeach(int e, int t) => _island(e, t) > 0.86;
+bool _inTown(int e, int t) => (e - t).abs() <= 4 && e + t >= 8 && e + t <= 33;
+bool _isLane(int e, int t) => e == mayorPlot.i + 2 && t >= 1 && t <= 29;
+bool _isRiver(int e, int t) => e + t == 30 || e + t == 31;
+bool _isFarBank(int e, int t) => e + t >= 34 && (e - t).abs() <= 6;
+bool _isLake(int e, int t) =>
+    math.pow(e - t - 9, 2) / 9 + math.pow(e + t - 39, 2) / 16 <= 1;
+bool _isPlot(int e, int t) =>
+    _plots.any((n) => e >= n.i && e < n.i + 2 && t >= n.j && t < n.j + 2);
+bool _nearPlot(int e, int t) => _plots.any(
+  (n) => e >= n.i - 1 && e <= n.i + 2 && t >= n.j - 1 && t <= n.j + 2,
+);
+
+/// A building the child has put on the map.
+class Placed {
+  Placed(this.id, this.art, this.i, this.j, this.w, this.h);
+  final String id, art;
+  final int i, j, w, h;
+  int stage = 0;
+  bool done = false;
+
+  /// The sprite showing now, and its vertical squash (the little bounce).
+  String sprite = '';
+  double scaleY = 1;
+  bool visible = true;
+
+  Offset get origin => iso(i * 4.0, j * 4.0);
+  double get z => iso((i + w) * 4.0, (j + h) * 4.0).dy;
+}
+
+class _Prop {
+  _Prop(this.wx, this.wy, this.kind, this.inTown);
+  final double wx, wy;
+  final String kind;
+  final bool inTown;
+  bool visible = true;
+  bool gone = false;
+  late final Offset at = iso(wx, wy);
+}
+
+/// The little building-site show on a plot: a stack of planks, a pile of
+/// bricks, a hammer swinging, a plank walking in, puffs of dust.
+class _Construction {
+  _Construction(this.i, this.j, this.w, this.h);
+  final int i, j, w, h;
+  double t = 0, last = 0;
+  final puffs = <List<double>>[]; // x, y, age
+  double get z => iso((i + w) * 4.0, (j + h) * 4.0).dy + 1;
+}
+
+class TownWorld {
+  TownWorld(this.sprites, this.tweens) {
+    house = HouseSprite(sprites, 'i');
+    ghost = HouseSprite(sprites, 'i');
+    _build();
+  }
+
+  final TownSprites sprites;
+  final Tweens tweens;
+
+  // ── camera: screen = world * scale + (x, y) ──
+  double x = 0, y = 0, scale = _homeZoom;
+  Size screen = const Size(393, 852);
+
+  bool visible = true;
+  double alpha = 1;
+
+  // gesture state
+  bool paused = false; // a camera move is playing
+  bool dragEnabled = true;
+  bool zoomable = true;
+  Offset _velocity = Offset.zero;
+  bool _dragging = false;
+  VoidCallback? onDragStart;
+
+  // ── scene ──
+  late final ui.Picture _ground;
+  late final ui.Picture _decor; // river fence + the well
+  final List<_Prop> _props = [];
+  bool _dressed = false;
+  final List<Placed> placed = [];
+  final List<_Construction> _sites = [];
+  late final HouseSprite house;
+  late final HouseSprite ghost;
+  HouseSpec? _houseSpec;
+  bool _houseShown = false;
+  bool _ghostSite = false;
+  double ghostDy = 0, ghostAlpha = 1;
+  bool houseVisible = true;
+
+  bool glowOn = false;
+  TextPainter? _bubbleText;
+  double _t = 0;
+
+  bool badgesVisible = true;
+  bool fogVisible = true;
+  final _clouds = <List<double>>[]; // x, y, size
+  late final List<_Badge> _badges = [for (final r in regions) _Badge(r)];
+
+  /// The top of the helper card on screen, so signs fade under it.
+  double? helperTop;
+
+  // celebrate
+  double? _celebrateT;
+  HouseSpec? _celebrateSpec;
+
+  // calm disc under a building being built
+  Placed? _calm;
+
+  // placing a building: the ghost under the finger
+  PlacingGhost? placing;
+
+  // ── build the static picture ──
+
+  void _build() {
+    final tiles = <(int, int)>[];
+    for (var e = -8; e <= 34; e++) {
+      for (var t = -8; t <= 34; t++) {
+        if (_onIsland(e, t)) tiles.add((e, t));
+      }
+    }
+    // a stable sort by depth, as the demo's: ties keep (i, then j) order,
+    // which the seeded scatter below depends on
+    tiles.sort((a, b) {
+      final d = (a.$1 + a.$2).compareTo(b.$1 + b.$2);
+      return d != 0 ? d : a.$1.compareTo(b.$1);
+    });
+
+    final rec = ui.PictureRecorder();
+    final g = Canvas(rec);
+    final rnd = Lcg(11);
+    Color zone(Color c, int e, int t) => _inTown(e, t) ? c : tint(c, 0.38);
+    for (final (e, n) in tiles) {
+      final base = _isRiver(e, n) || _isLake(e, n)
+          ? TownColors.water
+          : _isBeach(e, n)
+          ? TownColors.sand
+          : mix(
+              TownColors.grass,
+              TownColors.meadow,
+              (_isFarBank(e, n) ? 0.45 : 0.15) + 0.3 * _wave(e, n),
+            );
+      _tile(g, e, n, zone(base, e, n), 1);
+      if (_isPlot(e, n)) {
+        _tile(g, e, n, TownColors.dirtDk, 0.35);
+      } else if (!(_isLane(e, n) ||
+          _isRiver(e, n) ||
+          _isLake(e, n) ||
+          _isBeach(e, n))) {
+        _tufts(g, e, n, _inTown(e, n) ? 3 : 1, rnd, _inTown(e, n) ? 1 : 0.45);
+      }
+    }
+    // the lane, in three runs, and the bridge over the river
+    void strip(double a, double b, double r, double i, Color c) =>
+        g.drawPath(poly([iso(a, r), iso(b, r), iso(b, i), iso(a, i)]), flat(c));
+    final s = mayorPlot.i * 4 + 8.0;
+    for (final (from, to, far) in [
+      (6.0, 32.8, false),
+      (46.5, 65.5, false),
+      (78.5, 116.0, true),
+    ]) {
+      Color f(Color c) => far ? tint(c, 0.38) : c;
+      strip(s + 0.45, s + 2.95, from, to, f(TownColors.stoneDk));
+      strip(
+        s + 0.65,
+        s + 2.75,
+        from + (from > 40 ? 0 : 0.2),
+        to - 0.2,
+        f(TownColors.dirt),
+      );
+    }
+    strip(s + 0.2, s + 3.2, 65, 79, TownColors.wood);
+    for (var e = 65.6; e < 79; e += 1.6) {
+      strip(s + 0.2, s + 3.2, e, e + 0.3, TownColors.woodDk);
+    }
+    _ground = rec.endRecording();
+
+    final rec2 = ui.PictureRecorder();
+    final c = Canvas(rec2);
+    for (var e = 13; e <= 22; e++) {
+      final t = 33 - e;
+      if (!_onIsland(e, t) || (e - t).abs() > 6) continue;
+      isoBox(c, e * 4.0, t * 4 + 3.4, 0, 4, 0.3, 1.4, TownColors.wood);
+    }
+    _well(c);
+    _decor = rec2.endRecording();
+
+    // where the trees, bushes, beds and rocks go
+    final u = Lcg(3);
+    String pick(bool inTown) {
+      final t = u.next();
+      if (t < 0.34) {
+        return ['tree-a', 'tree-b', 'tree-c'][(u.next() * 3).floor()];
+      }
+      if (t < 0.62) {
+        return ['bush-a', 'bush-b', 'bush-c'][(u.next() * 3).floor()];
+      }
+      if (t < 0.8 && inTown) return ['bed-a', 'bed-b'][(u.next() * 2).floor()];
+      if (t < 0.9) return 'rocks';
+      return 'tree-c';
+    }
+
+    for (final (e, t) in tiles) {
+      if (_isLane(e, t) ||
+          _isRiver(e, t) ||
+          _isLake(e, t) ||
+          _isFarBank(e, t) ||
+          _isBeach(e, t) ||
+          _isPlot(e, t) ||
+          _nearPlot(e, t)) {
+        continue;
+      }
+      final n = e - t;
+      final r = _inTown(e, t);
+      final i = _wave(e * 1.3, t * 0.9);
+      final a = r
+          ? (n.abs() < 2
+                ? 0.0
+                : i > 0.6
+                ? 0.75
+                : 0.05)
+          : (i > 0.6 ? 0.55 : 0.03);
+      if (u.next() < a) {
+        final px = e * 4 + 0.8 + u.next() * 2.4;
+        final py = t * 4 + 0.8 + u.next() * 2.4;
+        _props.add(_Prop(px, py, pick(r), r));
+      }
+    }
+    _props.sort((a, b) => (a.wx + a.wy).compareTo(b.wx + b.wy));
+
+    for (final r in regions) {
+      for (var t = 0; t < 2; t++) {
+        final p = iso(
+          r.ai * 4 + 2 + (t == 1 ? 9 : -9),
+          r.aj * 4 + 2 + (t == 1 ? -7 : 8),
+        );
+        _clouds.add([p.dx, p.dy - 40, 0.9 + _hash(r.ai, t) * 0.4]);
+      }
+    }
+  }
+
+  void _tile(Canvas g, int ti, int tj, Color c, double alpha) {
+    final a = ti * 4.0, o = tj * 4.0;
+    const s = 0.04;
+    g.drawPath(
+      poly([
+        iso(a - s, o - s),
+        iso(a + 4 + s, o - s),
+        iso(a + 4 + s, o + 4 + s),
+        iso(a - s, o + 4 + s),
+      ]),
+      flat(c, alpha),
+    );
+  }
+
+  void _tufts(Canvas g, int ti, int tj, int count, Lcg i, double alpha) {
+    const flowers = [
+      TownColors.berry,
+      TownColors.sun,
+      Color(0xFFB48CF0),
+      Color(0xFFF7A8C8),
+    ];
+    for (var o = 0; o < count; o++) {
+      final p = iso(
+        ti * 4 + 0.4 + i.next() * 3.2,
+        tj * 4 + 0.4 + i.next() * 3.2,
+      );
+      final r = p.dx, y = p.dy;
+      final s = 2.6 + i.next() * 1.8;
+      final blade = Path()
+        ..addPolygon([
+          Offset(r - s, y),
+          Offset(r - s * 0.55, y - s * 1.6),
+          Offset(r - s * 0.2, y - s * 0.4),
+          Offset(r + s * 0.25, y - s * 2.1),
+          Offset(r + s, y),
+        ], true);
+      g.drawPath(
+        blade,
+        flat(i.next() < 0.7 ? TownColors.tuft : TownColors.tuftLt, alpha),
+      );
+      if (i.next() < 0.35) {
+        g.drawCircle(
+          Offset(r + s * 1.6, y - s * 1.2),
+          1.6,
+          flat(flowers[(i.next() * 4).floor()], alpha),
+        );
+      }
+    }
+  }
+
+  void _well(Canvas c) {
+    final p = iso(41.5, 41.5);
+    final e = p.dx, t = p.dy;
+    c.drawOval(
+      Rect.fromCenter(center: Offset(e, t + 2), width: 32, height: 16),
+      flat(TownColors.shadow, 0.14),
+    );
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTWH(e - 13, t - 12, 26, 14),
+      const Radius.circular(7),
+    );
+    c.drawRRect(body, clay(TownColors.stone, body.outerRect));
+    final rim = Rect.fromCenter(
+      center: Offset(e, t - 12),
+      width: 26,
+      height: 13,
+    );
+    c.drawOval(rim, clay(TownColors.stoneDk, rim));
+    final water = Rect.fromCenter(
+      center: Offset(e, t - 12),
+      width: 18,
+      height: 9,
+    );
+    c.drawOval(water, clay(TownColors.water, water));
+    for (final dx in [-12.0, 9.0]) {
+      final post = RRect.fromRectAndRadius(
+        Rect.fromLTWH(e + dx, t - 34, 3, 24),
+        const Radius.circular(1.5),
+      );
+      c.drawRRect(post, clay(TownColors.woodDk, post.outerRect));
+    }
+    fillClay(
+      c,
+      roundPoly([
+        Offset(e - 17, t - 32),
+        Offset(e, t - 42),
+        Offset(e + 17, t - 32),
+      ], 3),
+      TownColors.roof,
+    );
+  }
+
+  /// Puts the trees and flower beds out, once the kit art has loaded.
+  void dressKit() => _dressed = true;
+
+  // ── geometry ──
+
+  Offset get plotCenter => iso(mayorPlot.i * 4 + 4, mayorPlot.j * 4 + 4);
+
+  Offset toScreen(Offset world) =>
+      Offset(world.dx * scale + x, world.dy * scale + y);
+  Offset toWorld(Offset s) => Offset((s.dx - x) / scale, (s.dy - y) / scale);
+
+  ({int i, int j}) tileAt(Offset screenPoint) {
+    final n = toWorld(screenPoint);
+    final r = n.dx / 8, i = n.dy / 4;
+    return (i: ((r + i) / 2 / 4).floor(), j: ((i - r) / 2 / 4).floor());
+  }
+
+  /// Whether a [w]×[h] building can stand with its corner at tile (i, j).
+  bool fits(int i, int j, int w, int h) {
+    for (var a = i; a < i + w; a++) {
+      for (var b = j; b < j + h; b++) {
+        if (!_onIsland(a, b) ||
+            !_inTown(a, b) ||
+            _isBeach(a, b) ||
+            _isLane(a, b) ||
+            _isRiver(a, b) ||
+            _isLake(a, b) ||
+            _nearPlot(a, b) ||
+            placed.any(
+              (t) => a >= t.i && a < t.i + t.w && b >= t.j && b < t.j + t.h,
+            )) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  Placed? placedAt(Offset screenPoint) {
+    final t = tileAt(screenPoint);
+    for (final e in placed) {
+      if (t.i >= e.i - 1 &&
+          t.i < e.i + e.w + 1 &&
+          t.j >= e.j - 1 &&
+          t.j < e.j + e.h + 1) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  bool hitsPlot(Offset screenPoint) {
+    final t = toWorld(screenPoint), n = plotCenter;
+    if ((t.dx - n.dx).abs() / 64 + (t.dy - n.dy).abs() / 32 <= 1.1) return true;
+    final b = _bubbleBounds();
+    return b != null && b.contains(t);
+  }
+
+  Region? badgeAt(Offset screenPoint) {
+    if (!badgesVisible) return null;
+    final w = toWorld(screenPoint);
+    for (final b in _badges) {
+      if (b.alpha > 0.02 && b.bounds.contains(w)) return b.region;
+    }
+    return null;
+  }
+
+  bool get plotOnScreen {
+    final e = toScreen(plotCenter);
+    return e.dx > 20 &&
+        e.dx < screen.width - 20 &&
+        e.dy > 60 &&
+        e.dy < screen.height - 40;
+  }
+
+  /// The screen box of a placed building's art, for the focus wash.
+  Rect placedBounds(Placed p) {
+    final b = sprites.bounds(p.sprite, p.origin, 0.5, scaleY: p.scaleY);
+    return Rect.fromLTRB(
+      b.left * scale + x,
+      b.top * scale + y,
+      b.right * scale + x,
+      b.bottom * scale + y,
+    );
+  }
+
+  // ── placed buildings ──
+
+  Placed addPlaced(String id, String art, int i, int j, int w, int h) {
+    final p = Placed(id, art, i, j, w, h);
+    placed.add(p);
+    for (final prop in _props) {
+      if (prop.wx >= i * 4 - 1 &&
+          prop.wx < (i + w) * 4 + 1 &&
+          prop.wy >= j * 4 - 1 &&
+          prop.wy < (j + h) * 4 + 1) {
+        prop.gone = true;
+      }
+    }
+    return p;
+  }
+
+  /// Starts the building-site show; call the result to stop it.
+  VoidCallback construction(int i, int j, int w, int h) {
+    final c = _Construction(i, j, w, h);
+    _sites.add(c);
+    return () => _sites.remove(c);
+  }
+
+  /// Clears the ground round [p] and hides the rest of the town's props,
+  /// so the building being built stands alone.
+  void calmAround(Placed p, bool on) => _calm = on ? p : null;
+
+  // ── the mayor's house ──
+
+  void drawHouse(HouseSpec? spec, {required bool site}) {
+    if (spec == null) stopCelebrate();
+    _houseSpec = spec;
+    _houseShown = true;
+    _ghostSite = site;
+  }
+
+  void celebrate(HouseSpec spec) {
+    _celebrateT = 0;
+    _celebrateSpec = spec;
+  }
+
+  void stopCelebrate() => _celebrateT = null;
+
+  void setBubble(String? text) {
+    _bubbleText = text == null
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: text,
+              style: const TextStyle(
+                fontFamily: 'Nunito',
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                height: 1.25,
+                color: TownColors.ink,
+              ),
+            ),
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: 170));
+  }
+
+  Rect? _bubbleBounds() {
+    final t = _bubbleText;
+    if (t == null) return null;
+    final n = t.width + 28, r = t.height + 20;
+    final c = plotCenter;
+    final by = c.dy - 92 + math.sin(_t * 2.4) * 3;
+    return Rect.fromLTWH(c.dx - n / 2, by - r, n, r + 11);
+  }
+
+  // ── camera moves ──
+
+  void layout(Size size) => screen = size;
+
+  void focusPlot([double dy = 0]) {
+    final t = plotCenter;
+    _velocity = Offset.zero;
+    scale = _homeZoom;
+    x = screen.width / 2 - (t.dx - 40) * _homeZoom;
+    y = screen.height * 0.55 - t.dy * _homeZoom + dy;
+  }
+
+  Future<void> _fly(int ms, double toScale, double toX, double toY) {
+    final s0 = scale, x0 = x, y0 = y;
+    _velocity = Offset.zero;
+    return tweens.run(ms, (e) {
+      scale = lerp(s0, toScale, e);
+      x = lerp(x0, toX, e);
+      y = lerp(y0, toY, e);
+    }, Ease.inOutCubic);
+  }
+
+  Future<void> goHome() {
+    final e = plotCenter;
+    return _fly(
+      600,
+      _homeZoom,
+      screen.width / 2 - (e.dx - 40) * _homeZoom,
+      screen.height * 0.55 - e.dy * _homeZoom,
+    );
+  }
+
+  /// Flies so the middle of a [w]×[h] footprint at tile (i, j) sits at
+  /// ([fx], [fy]) of the screen, at [toScale].
+  Future<void> lookAt(
+    int i,
+    int j,
+    int w,
+    int h, {
+    double? toScale,
+    double fy = 0.42,
+    double fx = 0.5,
+  }) {
+    final s = toScale ?? _homeZoom * 1.25;
+    final c = iso(i * 4 + w * 2.0, j * 4 + h * 2.0);
+    return _fly(
+      600,
+      s,
+      screen.width * fx - c.dx * s,
+      screen.height * fy - c.dy * s,
+    );
+  }
+
+  Future<bool> zoomBy(double factor) async {
+    final r = scale;
+    final i = (r * factor).clamp(minZoom, maxZoom);
+    if ((i - r).abs() < 0.01) return false;
+    final w = screen.width, h = screen.height;
+    final a = (w / 2 - x) / r, o = (h / 2 - y) / r;
+    await tweens.run(260, (e) {
+      final s = lerp(r, i, e);
+      scale = s;
+      x = w / 2 - a * s;
+      y = h / 2 - o * s;
+      clamp();
+    }, Ease.inOutCubic);
+    return true;
+  }
+
+  ({bool zoomIn, bool zoomOut}) get zoomRange =>
+      (zoomIn: scale < maxZoom - 0.01, zoomOut: scale > minZoom + 0.01);
+
+  void clamp() {
+    final w = screen.width, h = screen.height;
+    final r = (w / 2 - x) / scale, i = (h / 2 - y) / scale;
+    final a = r.clamp(-420.0, 420.0), o = i.clamp(20.0, 760.0);
+    if (a != r) x = w / 2 - a * scale;
+    if (o != i) y = h / 2 - o * scale;
+  }
+
+  void zoomTo(double s) {
+    final t = plotCenter;
+    scale = s;
+    x = screen.width / 2 - t.dx * s;
+    y = screen.height * 0.5 - t.dy * s;
+  }
+
+  /// The big move in to (or back out from) the mayor's plot.
+  Future<void> zoom(bool zoomIn, {int ms = 900, double out = _homeZoom}) async {
+    final r = plotCenter;
+    final w = screen.width, h = screen.height;
+    final s = zoomIn ? 3.2 : out;
+    paused = true;
+    final tx = w / 2 - (zoomIn || out != _homeZoom ? r.dx : r.dx - 40) * s;
+    final ty =
+        (zoomIn
+            ? h * 0.42
+            : out == _homeZoom
+            ? h * 0.55
+            : h * 0.5) -
+        r.dy * s;
+    await _fly(ms, s, tx, ty);
+    paused = false;
+  }
+
+  // ── gestures (the Flutter side feeds these) ──
+
+  void panStart() {
+    _velocity = Offset.zero;
+    _dragging = false;
+  }
+
+  void panUpdate(Offset delta, double scaleDelta, Offset focal) {
+    if (paused) return;
+    if (dragEnabled && delta != Offset.zero) {
+      if (!_dragging) {
+        _dragging = true;
+        onDragStart?.call();
+      }
+      x += delta.dx;
+      y += delta.dy;
+    }
+    if (zoomable && scaleDelta != 1) {
+      final ns = (scale * scaleDelta).clamp(minZoom, maxZoom);
+      final k = ns / scale;
+      x = focal.dx - (focal.dx - x) * k;
+      y = focal.dy - (focal.dy - y) * k;
+      scale = ns;
+    }
+    clamp();
+  }
+
+  void panEnd(Offset velocityPxPerSec) {
+    if (paused || !dragEnabled) return;
+    _velocity = velocityPxPerSec;
+    _dragging = false;
+  }
+
+  // ── frame ──
+
+  void update(double dt) {
+    _t += dt;
+    if (_velocity != Offset.zero && !paused) {
+      x += _velocity.dx * dt;
+      y += _velocity.dy * dt;
+      _velocity *= math.pow(0.94, dt * 60).toDouble();
+      if (_velocity.distance < 4) _velocity = Offset.zero;
+      clamp();
+    }
+    final h = screen.height;
+    final top = helperTop ?? h;
+    for (final b in _badges) {
+      final n = toScreen(b.at);
+      final r = n.dy - 80 * scale, a = n.dy + 12;
+      final o = r < 96 ? math.max(0.0, (r - 40) / 56) : 1.0;
+      final s = ((math.min(top, h) - a) / 40).clamp(0.0, 1.0);
+      b.alpha = math.min(o, s);
+    }
+    if (_celebrateT != null) _celebrateT = _celebrateT! + dt;
+    for (final c in _sites) {
+      c.t += dt;
+      final t = (c.t * 1.6) % 1;
+      Offset l(double a, double b) =>
+          iso((c.i + a * c.w) * 4, (c.j + b * c.h) * 4);
+      final m = l(0.5, 0.5), v = l(0.15, 0.2);
+      if (t >= 0.25 && c.last < 0.25) c.puffs.add([m.dx, m.dy - 2, 0]);
+      c.last = t;
+      if (_rand.nextDouble() < dt * 1000 / 900) {
+        c.puffs.add([
+          v.dx + (_rand.nextDouble() - 0.5) * 30,
+          v.dy + (_rand.nextDouble() - 0.5) * 10,
+          0,
+        ]);
+      }
+      for (var k = c.puffs.length - 1; k >= 0; k--) {
+        c.puffs[k][2] += dt;
+        if (c.puffs[k][2] > 1) c.puffs.removeAt(k);
+      }
+    }
+  }
+
+  final _rand = math.Random();
+
+  void render(Canvas canvas) {
+    if (!visible || alpha <= 0) return;
+    final fade = alpha < 1;
+    if (fade) {
+      canvas.saveLayer(
+        Offset.zero & screen,
+        Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
+      );
+    }
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.scale(scale);
+
+    canvas.drawPicture(_ground);
+    canvas.drawPicture(_decor);
+    _renderProps(canvas);
+
+    final calm = _calm != null;
+    final at = iso(mayorPlot.i * 4.0, mayorPlot.j * 4.0);
+    if (glowOn) _renderGlow(canvas);
+    if (_houseShown && houseVisible && !calm) {
+      ghost.draw(
+        canvas,
+        at + Offset(0, ghostDy),
+        const HouseSpec(),
+        site: _ghostSite,
+        alpha: ghostAlpha,
+      );
+      house.draw(
+        canvas,
+        at,
+        _houseSpec ?? const HouseSpec(),
+        done: _houseSpec?.done ?? false,
+        surround: true,
+      );
+    }
+    if (_celebrateT != null && !calm) _renderCelebrate(canvas);
+    if (placing != null) _renderPlacing(canvas, placing!);
+    if (fogVisible) _renderFog(canvas);
+    if (badgesVisible) {
+      for (final b in _badges) {
+        b.render(canvas);
+      }
+    }
+    _renderBubble(canvas);
+    canvas.restore();
+    if (fade) canvas.restore();
+  }
+
+  void _renderProps(Canvas canvas) {
+    // back to front: the second plot's garden, the calm disc, then the
+    // kit, the placed buildings and any building site, by depth
+    if (_dressed) {
+      final p2 = _plots[1];
+      if (_calm == null) {
+        house.drawSurround(canvas, iso(p2.i * 4.0, p2.j * 4.0));
+      }
+    }
+    final calm = _calm;
+    if (calm != null) {
+      final c = iso(calm.i * 4 + calm.w * 2.0, calm.j * 4 + calm.h * 2.0);
+      final o = (calm.w + calm.h) * 4 * 1.25 + 170, s = o / 2;
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: (o + 14) * 2, height: (s + 7) * 2),
+        flat(TownColors.grass, 0.6),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: o * 2, height: s * 2),
+        flat(TownColors.grass),
+      );
+      _drawPlaced(canvas, calm);
+      for (final site in _sites) {
+        _renderSite(canvas, site);
+      }
+      return;
+    }
+    final items = <(double, void Function())>[];
+    if (_dressed) {
+      for (final p in _props) {
+        if (p.gone || !p.visible) continue;
+        items.add((
+          p.at.dy,
+          () => sprites.draw(
+            canvas,
+            'i-kit-${p.kind}',
+            p.at,
+            0.5,
+            alpha: p.inTown ? 1 : 0.6,
+          ),
+        ));
+      }
+    }
+    for (final p in placed) {
+      if (p.visible) items.add((p.z, () => _drawPlaced(canvas, p)));
+    }
+    for (final site in _sites) {
+      items.add((site.z, () => _renderSite(canvas, site)));
+    }
+    items.sort((a, b) => a.$1.compareTo(b.$1));
+    for (final it in items) {
+      it.$2();
+    }
+  }
+
+  void _drawPlaced(Canvas canvas, Placed p) {
+    if (p.sprite.isEmpty) return;
+    sprites.draw(canvas, p.sprite, p.origin, 0.5, scaleY: p.scaleY);
+  }
+
+  void _renderGlow(Canvas canvas) {
+    final e = mayorPlot.i * 4.0, t = mayorPlot.j * 4.0;
+    final path = roundPoly([
+      iso(e, t),
+      iso(e + 8, t),
+      iso(e + 8, t + 8),
+      iso(e, t + 8),
+    ], 8);
+    final a = 0.55 + math.sin(_t * 3) * 0.35;
+    canvas.drawPath(path, flat(TownColors.white, 0.35 * a));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = TownColors.white.withValues(alpha: a.clamp(0, 1)),
+    );
+  }
+
+  void _renderBubble(Canvas canvas) {
+    final t = _bubbleText;
+    if (t == null) return;
+    final n = t.width + 28, r = t.height + 20;
+    final c = plotCenter;
+    final by = c.dy - 92 + math.sin(_t * 2.4) * 3;
+    final box = RRect.fromRectAndRadius(
+      Rect.fromLTWH(c.dx - n / 2, by - r, n, r),
+      const Radius.circular(16),
+    );
+    canvas.drawRRect(box, flat(TownColors.white));
+    canvas.drawRRect(
+      box,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = TownColors.ink.withValues(alpha: 0.12),
+    );
+    canvas.drawPath(
+      roundPoly([
+        Offset(c.dx - 10, by - 2),
+        Offset(c.dx + 10, by - 2),
+        Offset(c.dx, by + 11),
+      ], 3),
+      flat(TownColors.white),
+    );
+    t.paint(canvas, Offset(c.dx - t.width / 2, by - 10 - t.height));
+  }
+
+  void _renderFog(Canvas canvas) {
+    final boxes = [
+      for (final e in placed)
+        () {
+          final pts = [
+            iso(e.i * 4.0, e.j * 4.0),
+            iso((e.i + e.w) * 4.0, e.j * 4.0),
+            iso(e.i * 4.0, (e.j + e.h) * 4.0),
+            iso((e.i + e.w) * 4.0, (e.j + e.h) * 4.0),
+          ];
+          final xs = pts.map((p) => p.dx), ys = pts.map((p) => p.dy);
+          return Rect.fromLTRB(
+            xs.reduce(math.min),
+            ys.reduce(math.min) - 150,
+            xs.reduce(math.max),
+            ys.reduce(math.max),
+          );
+        }(),
+    ];
+    for (final c in _clouds) {
+      final n = c[0], r = c[1], i = c[2];
+      final a = Rect.fromLTRB(n - 46 * i, r - 61 * i, n + 46 * i, r + 19 * i);
+      if (boxes.any((e) => e.overlaps(a))) continue;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(n, r + 10 * i),
+          width: 92 * i,
+          height: 18 * i,
+        ),
+        flat(const Color(0xFF3A5A8A), 0.06),
+      );
+      for (final (dx, dy, rad) in const [
+        (-26.0, 0.0, 16.0),
+        (-8.0, -10.0, 21.0),
+        (14.0, -6.0, 18.0),
+        (30.0, 2.0, 13.0),
+        (0.0, 4.0, 18.0),
+      ]) {
+        canvas.drawCircle(
+          Offset(n + dx * i, r + dy * i - 30 * i),
+          rad * i,
+          flat(TownColors.white, 0.82),
+        );
+      }
+    }
+  }
+
+  void _renderCelebrate(Canvas canvas) {
+    final e = _celebrateSpec ?? const HouseSpec();
+    final u = _celebrateT!;
+    final t = mayorPlot.i * 4 + 1.0, n = mayorPlot.j * 4 + 1.5;
+    final p = iso(t + 3, n + 5 + 0.8);
+    final q = iso(mayorPlot.i * 4 + 5.45, mayorPlot.j * 4 + 3.45);
+    final s =
+        (e.walls ?? 4) + math.max(e.chimneyTop ?? 4, (e.roof ?? 3) * 0.6) + 0.3;
+    final c = q.dx, l = q.dy - s * 8;
+    final k = math.min(1.0, u / 0.8);
+    final a = p.dx + 18 + k * 6, o = p.dy + k * 3;
+    final hop = u < 3 ? (math.sin(u * 4)).abs() * 2.5 : 0.0;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(a, o), width: 14, height: 7),
+      flat(TownColors.shadow, 0.16),
+    );
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTWH(a - 5, o - 16 - hop, 10, 15),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(body, clay(const Color(0xFF9AA3B4), body.outerRect));
+    final head = Rect.fromCircle(center: Offset(a, o - 21 - hop), radius: 5);
+    canvas.drawOval(head, clay(const Color(0xFFAAB2C2), head));
+    for (var i = 0; i < 4; i++) {
+      final m = (u * 0.6 + i / 4) % 1;
+      canvas.drawCircle(
+        Offset(c + math.sin(m * 6 + i) * 4, l - 4 - m * 30),
+        3 + m * 5,
+        flat(TownColors.white, 0.75 * (1 - m)),
+      );
+    }
+  }
+
+  void _renderSite(Canvas canvas, _Construction c) {
+    Offset l(double a, double b) =>
+        iso((c.i + a * c.w) * 4, (c.j + b * c.h) * 4);
+    final u = l(0.78, 0.22), f = l(0.22, 0.8), m = l(0.5, 0.5);
+    final g = l(0.92, 0.95);
+    final s = c.t;
+    // the plank stack
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(u.dx, u.dy + 2), width: 36, height: 12),
+      flat(TownColors.shadow, 0.14),
+    );
+    for (var e = 0; e < 4; e++) {
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(u.dx - 16 + (e % 2) * 2, u.dy - 5 - e * 4, 30, 4.5),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(
+        r,
+        clay(e.isOdd ? TownColors.wood : const Color(0xFFD9A066), r.outerRect),
+      );
+    }
+    // the brick pile
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(f.dx, f.dy + 2), width: 30, height: 10),
+      flat(TownColors.shadow, 0.14),
+    );
+    for (final (dx, dy) in const [
+      (-9.0, 0.0),
+      (0.0, 0.0),
+      (9.0, 0.0),
+      (-4.5, -5.0),
+      (4.5, -5.0),
+      (0.0, -10.0),
+    ]) {
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(f.dx + dx - 4.5, f.dy + dy - 5, 9, 5),
+        const Radius.circular(1.6),
+      );
+      canvas.drawRRect(r, clay(const Color(0xFFD9785A), r.outerRect));
+    }
+    // the post being hammered in
+    final t = (s * 1.6) % 1;
+    final sink = math.min(4.0, s * 0.4) % 4;
+    final post = RRect.fromRectAndRadius(
+      Rect.fromLTWH(m.dx - 2, m.dy - 12 + sink, 4, 12 - sink),
+      const Radius.circular(1.6),
+    );
+    canvas.drawRRect(post, clay(TownColors.woodDk, post.outerRect));
+    // a plank walking in
+    final r = (s * 0.35) % 1;
+    final px = lerp(g.dx, u.dx + 4, r);
+    final py = lerp(g.dy, u.dy - 22, r) - (math.sin(r * math.pi * 6)).abs() * 2;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(px, lerp(g.dy, u.dy, r) + 2),
+        width: 20,
+        height: 6,
+      ),
+      flat(TownColors.shadow, 0.1 * (1 - r)),
+    );
+    final plank = RRect.fromRectAndRadius(
+      Rect.fromLTWH(px - 13, py - 3, 26, 4.5),
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(
+      plank,
+      clay(
+        const Color(0xFFD9A066),
+        plank.outerRect,
+        alpha: r > 0.9 ? (1 - r) * 10 : 1,
+      ),
+    );
+    // dust
+    for (final n in c.puffs) {
+      for (final e in const [-5.0, 0.0, 5.0]) {
+        canvas.drawCircle(
+          Offset(n[0] + e * (1 + n[2]), n[1] - n[2] * 12 - e.abs() * 0.4),
+          3 + n[2] * 5,
+          flat(const Color(0xFFF6EEDF), 0.8 * (1 - n[2])),
+        );
+      }
+    }
+    // the hammer
+    canvas.save();
+    canvas.translate(m.dx + 9, m.dy - 6);
+    canvas.rotate(
+      t < 0.25
+          ? lerp(-1.1, 0.35, t / 0.25)
+          : lerp(0.35, -1.1, (t - 0.25) / 0.75),
+    );
+    final handle = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(-1.6, -15, 3.2, 16),
+      const Radius.circular(1.6),
+    );
+    canvas.drawRRect(handle, clay(TownColors.woodDk, handle.outerRect));
+    final headR = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(-6, -19, 12, 6),
+      const Radius.circular(2.5),
+    );
+    canvas.drawRRect(headR, clay(const Color(0xFF8F97A8), headR.outerRect));
+    canvas.restore();
+  }
+
+  void _renderPlacing(Canvas canvas, PlacingGhost p) {
+    final ok = fits(p.i, p.j, p.w, p.h);
+    p.fits = ok;
+    for (var o = p.i; o < p.i + p.w; o++) {
+      for (var t = p.j; t < p.j + p.h; t++) {
+        final path = roundPoly([
+          iso(o * 4 + 0.2, t * 4 + 0.2),
+          iso(o * 4 + 3.8, t * 4 + 0.2),
+          iso(o * 4 + 3.8, t * 4 + 3.8),
+          iso(o * 4 + 0.2, t * 4 + 3.8),
+        ], 5);
+        canvas.drawPath(
+          path,
+          flat(ok ? const Color(0xFF9BE27A) : const Color(0xFFC9CCD6), 0.6),
+        );
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = TownColors.white.withValues(alpha: 0.9),
+        );
+      }
+    }
+    sprites.draw(
+      canvas,
+      'cat-${p.art}',
+      iso(p.i * 4.0, p.j * 4.0),
+      0.5,
+      alpha: 0.82,
+    );
+  }
+}
+
+/// A building being dragged round the map before it is placed.
+class PlacingGhost {
+  PlacingGhost(this.art, this.i, this.j, this.w, this.h);
+  final String art;
+  int i, j;
+  final int w, h;
+  bool fits = false;
+}
+
+class _Badge {
+  _Badge(this.region) {
+    _name = TextPainter(
+      text: TextSpan(
+        text: region.name,
+        style: const TextStyle(
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w900,
+          fontSize: 14,
+          height: 1.2,
+          color: TownColors.ink,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _sub = TextPainter(
+      text: const TextSpan(
+        text: 'Not explored yet',
+        style: TextStyle(
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w800,
+          fontSize: 11,
+          height: 1.2,
+          color: Color(0xFF6B5A45),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _w = [96.0, _name.width + 26, _sub.width + 26].reduce(math.max);
+  }
+
+  final Region region;
+  late final TextPainter _name, _sub;
+  late final double _w;
+  double alpha = 1;
+
+  Offset get at => iso(region.ai * 4 + 2, region.aj * 4 + 2);
+  Rect get bounds =>
+      Rect.fromLTRB(at.dx - _w / 2, at.dy - 76, at.dx + _w / 2, at.dy + 10);
+
+  void render(Canvas canvas) {
+    if (alpha <= 0.02) return;
+    final p = at;
+    final layer = alpha < 1;
+    if (layer) {
+      canvas.saveLayer(
+        bounds.inflate(8),
+        Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(p.dx, p.dy + 4), width: 32, height: 12),
+      flat(TownColors.shadow, 0.14),
+    );
+    final post = RRect.fromRectAndRadius(
+      Rect.fromLTWH(p.dx - 4, p.dy - 68, 8, 72),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(post, clay(TownColors.woodDk, post.outerRect));
+    final plate = RRect.fromRectAndRadius(
+      Rect.fromLTWH(p.dx - _w / 2, p.dy - 76, _w, 46),
+      const Radius.circular(16),
+    );
+    canvas.drawRRect(plate, clay(const Color(0xFFF3D9A8), plate.outerRect));
+    _name.paint(canvas, Offset(p.dx - _name.width / 2, p.dy - 71));
+    _sub.paint(canvas, Offset(p.dx - _sub.width / 2, p.dy - 71 + _name.height));
+    if (layer) canvas.restore();
+  }
+}

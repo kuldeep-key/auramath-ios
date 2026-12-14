@@ -1,0 +1,1586 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../data/town_content.dart';
+import '../game/build_site.dart';
+import '../game/house_sprite.dart';
+import '../game/town_game.dart';
+import '../game/town_world.dart';
+import '../ui/sheets.dart';
+import '../ui/site_check.dart';
+import 'town_ui.dart';
+
+// The town's story, start to sunset — a straight port of the v5 demo's
+// flow. The new mayor arrives, builds their house piece by piece (each
+// piece a bar-model problem; the answer is the size it's built at, right
+// or wrong), then chooses what to build next from the catalogue and
+// places it on the map, until the day ends.
+
+/// Thrown through an awaited step when the child taps Back and leaves.
+class LeftBuild implements Exception {}
+
+class TownState {
+  final built = <String>{};
+  final onMap = <String>{};
+  final explored = <String>{'R0'};
+  int buildsDone = 0;
+  int problemsTried = 0;
+}
+
+class TownFlow {
+  TownFlow({
+    required this.game,
+    required this.ui,
+    required this.content,
+    required this.band,
+    required this.onLeaveTown,
+    this.dayLength = const Duration(minutes: 30),
+    this.offPiece = true,
+    math.Random? random,
+  }) : _random = random ?? math.Random();
+
+  final TownGame game;
+  final TownUi ui;
+  final TownContent content;
+
+  /// The child's band, A–D: which number sets are served, and whether
+  /// answers are cards (A–B) or typed (C–D).
+  final String band;
+  final VoidCallback onLeaveTown;
+  final Duration dayLength;
+
+  /// A wrong answer still builds the piece, at the wrong size.
+  final bool offPiece;
+  final math.Random _random;
+
+  TownWorld get town => game.town;
+  BuildSite get site => game.site;
+
+  final session = TownSession();
+  final state = TownState();
+  double safeTop = 0, safeBottom = 0;
+
+  bool get tiles => band == 'A' || band == 'B';
+
+  final _clock = Stopwatch();
+  bool _started = false;
+  bool _signsTalk = false; // Q
+  bool _busy = false; // em
+  bool _freePlay = false; // tm
+  String _menuTab = 'homes';
+  final _builtToday = <String>[];
+  final visits = <DateTime>[];
+  double _zp = 0;
+  bool _houseDrawn = false; // Gp
+  bool _disposed = false;
+
+  VoidCallback? _onPlotTap;
+
+  Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+
+  void dispose() => _disposed = true;
+
+  // ── wiring from the screen ──
+
+  /// Called once the kit art has decoded.
+  void kitReady() {
+    if (!_houseDrawn) town.drawHouse(null, site: false);
+  }
+
+  /// A tap on the map that wasn't a drag.
+  void tapMap(Offset p) {
+    final hit = town.placedAt(p);
+    if (hit != null) {
+      _tapPlaced(hit);
+    } else if (town.hitsPlot(p)) {
+      final f = _onPlotTap;
+      _onPlotTap = null;
+      f?.call();
+    } else {
+      final r = town.badgeAt(p);
+      if (r != null) _tapSign(r);
+    }
+  }
+
+  Future<void> _tapSign(Region r) async {
+    if (!_signsTalk) return;
+    _signsTalk = false;
+    await ui.ask(
+      'That’s ${r.name}! Nobody has explored it yet. Let’s build the mayor’s house first.',
+      const [HelperBtn('OK', BtnKind.yellow)],
+    );
+    ui.hideHelper();
+    _signsTalk = true;
+  }
+
+  /// Every frame: what chrome shows depends on where the story is.
+  void tick() {
+    final onTown = town.visible;
+    final home = onTown && !_freePlay && !ui.building && !town.plotOnScreen;
+    final tab = _freePlay && onTown && !_busy && !ui.building;
+    final zoom =
+        onTown &&
+        !ui.building &&
+        !ui.grown &&
+        !ui.sheetOpen &&
+        !ui.placeBar &&
+        !ui.goodnight &&
+        !ui.splash &&
+        ui.helper == null;
+    final r = town.zoomRange;
+    final up = _freePlay && !_busy;
+    if (home != ui.homeBtn ||
+        tab != ui.tabBar ||
+        zoom != ui.zoomCtl ||
+        up != ui.zoomUp ||
+        ui.zoomInDim != !r.zoomIn ||
+        ui.zoomOutDim != !r.zoomOut) {
+      ui
+        ..homeBtn = home
+        ..tabBar = tab
+        ..zoomCtl = zoom
+        ..zoomUp = up
+        ..zoomInDim = !r.zoomIn
+        ..zoomOutDim = !r.zoomOut
+        ..change();
+    }
+    town.zoomable = zoom;
+    final w = _washOn;
+    if (w != null) _wash(w.$1, w.$2());
+  }
+
+  /// Where the house stands on the building site, under the top bar and
+  /// above the question panel (the demo's `Xp`).
+  void layoutSite() {
+    if (site.done) return;
+    final w = site.screen.width, h = site.screen.height;
+    final top = safeTop + 10 + 52 + 34;
+    final panel = ui.panelOn ? ui.panelHeight : 0.0;
+    _zp = [_zp, panel, h * (h < 700 ? 0.6 : 0.58)].reduce(math.max);
+    site.layout(
+      cx: (178 + w) / 2,
+      gy: h - _zp - 30,
+      top: top,
+      half: (w - 178) / 2 - 8,
+    );
+  }
+
+  // ── splash and the tab bar ──
+
+  void letsGo({bool startInTown = false}) {
+    ui
+      ..splash = false
+      ..change();
+    if (_started) {
+      town.goHome();
+      return;
+    }
+    _started = true;
+    _clock.start();
+    _recordVisit();
+    if (startInTown) {
+      _houseDrawn = true;
+      game.kitReady.then(
+        (_) => town.drawHouse(
+          const HouseSpec(walls: 3, roof: 3, chimneyTop: 2, done: true),
+          site: false,
+        ),
+      );
+      ui
+        ..growth = 1
+        ..change();
+      _afterHouse();
+    } else {
+      _arrive();
+    }
+  }
+
+  void _recordVisit() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (!visits.contains(today)) visits.add(today);
+  }
+
+  Future<void> _only(Future<void> Function() f) async {
+    if (_busy) return;
+    _busy = true;
+    ui.hideHelper();
+    try {
+      await f();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void tabBuild() => _only(_buildMenu);
+  void tabDays() => _only(townDays);
+  void tabBoard() => _only(neighbours);
+  void tabHome() {
+    if (_busy || ui.building) return;
+    ui
+      ..hideHelper()
+      ..splash = true
+      ..change();
+  }
+
+  Future<void> townDays([int lanterns = 4]) async {
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final lit = visits.where((v) => !v.isBefore(monday)).length;
+    final n = visits.isEmpty ? 1 : visits.length;
+    final done = Completer<void>();
+    ui.openSheet(
+      (_) => TownDaysSheet(
+        days: n,
+        lit: lit,
+        total: lanterns,
+        onOk: () => done.complete(),
+      ),
+    );
+    ui.say(
+      '$n ${n == 1 ? 'day' : 'days'} in Sunny Meadow. $lit of $lanterns lanterns are lit this week.',
+    );
+    await done.future;
+    await ui.closeSheet();
+  }
+
+  Future<void> neighbours() async {
+    state.problemsTried = session.log.length;
+    final int stars = state.buildsDone + math.max(0, state.explored.length - 1);
+    const towns = [
+      ('Pebble Creek', 4),
+      ('Clover Bay', 7),
+      ('Honey Hollow', 11),
+      ('Willow End', 15),
+      ('Maple Ridge', 19),
+      ('Bramble Hill', 24),
+      ('Foxglove Green', 30),
+    ];
+    final all = [
+      for (final (n, v) in towns) (name: n, stars: v, me: false),
+      (name: 'Sunny Meadow', stars: stars, me: true),
+    ];
+    // stable, highest first; our town wins a tie
+    for (var i = 1; i < all.length; i++) {
+      var j = i;
+      while (j > 0 &&
+          (all[j].stars > all[j - 1].stars ||
+              (all[j].stars == all[j - 1].stars && all[j].me))) {
+        final t = all[j];
+        all[j] = all[j - 1];
+        all[j - 1] = t;
+        j--;
+      }
+    }
+    final me = all.indexWhere((e) => e.me);
+    final rows = all.sublist(math.max(0, me - 2), math.min(all.length, me + 3));
+    final done = Completer<void>();
+    ui.openSheet(
+      (_) => NeighboursSheet(
+        rows: rows,
+        stars: stars,
+        onOk: () => done.complete(),
+      ),
+    );
+    ui.say(
+      'Sunny Meadow has $stars ${stars == 1 ? 'star' : 'stars'} this week.',
+    );
+    await done.future;
+    await ui.closeSheet();
+  }
+
+  Future<void> grownUpsNote() async {
+    final done = Completer<void>();
+    ui.openSheet(
+      (_) => NoteSheet(
+        title: 'For grown-ups',
+        body: 'The grown-up area comes next.',
+        button: 'Close',
+        onTap: () => done.complete(),
+      ),
+    );
+    await done.future;
+    await ui.closeSheet();
+  }
+
+  // ── day one: the mayor arrives ──
+
+  Future<void> _waitPlotTap() {
+    final c = Completer<void>();
+    _onPlotTap = () => c.complete();
+    return c.future;
+  }
+
+  Future<void> _arrive() async {
+    await wait(400);
+    await ui.ask('You’re here! The new mayor! Welcome to Sunny Meadow.', const [
+      HelperBtn('Hello!', BtnKind.yellow),
+    ]);
+    await ui.ask(
+      'Every mayor needs a home. Look, there’s a plot for your house!',
+      const [HelperBtn('Show me', BtnKind.yellow)],
+    );
+    ui.hideHelper();
+    town.glowOn = true;
+    town.setBubble('The mayor needs a house!');
+    _signsTalk = true;
+    ui
+      ..dragTip = true
+      ..change();
+    void hideTip() {
+      if (!ui.dragTip) return;
+      ui
+        ..dragTip = false
+        ..change();
+    }
+
+    town.onDragStart = () {
+      town.onDragStart = null;
+      hideTip();
+    };
+    unawaited(wait(6000).then((_) => hideTip()));
+    await _waitPlotTap();
+    town.setBubble(null);
+    _signsTalk = false;
+    await _chooseHouse();
+  }
+
+  Future<void> _chooseHouse() async {
+    for (;;) {
+      final pick = Completer<bool>();
+      ui.openSheet(
+        (_) => ChooseSheet(
+          name: content.buildName('B01'),
+          pieces: content.buildPieces('B01'),
+          onPick: () => pick.complete(true),
+          onClose: () => pick.complete(false),
+        ),
+      );
+      final yes = await pick.future;
+      await ui.closeSheet();
+      if (yes) break;
+      town.setBubble('The mayor needs a house!');
+      _signsTalk = true;
+      await _waitPlotTap();
+      town.setBubble(null);
+      _signsTalk = false;
+    }
+    town.glowOn = false;
+    _houseDrawn = true;
+    await game.kitReady;
+    // the building site drops onto the plot
+    await game.tweens.run(450, (e) {
+      town
+        ..ghostDy = -40 * (1 - e)
+        ..ghostAlpha = e
+        ..drawHouse(null, site: true);
+    });
+    for (;;) {
+      final stop = town.construction(mayorPlot.i, mayorPlot.j, 2, 2);
+      final t = await ui.ask('Ready, Mayor? Let’s build it together!', const [
+        HelperBtn('Not yet', BtnKind.white),
+        HelperBtn('Let’s build', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      stop();
+      if (t == 1) break;
+      town.setBubble('The house is waiting!');
+      _signsTalk = true;
+      await _waitPlotTap();
+      town.setBubble(null);
+      _signsTalk = false;
+    }
+    await _houseLoop();
+  }
+
+  // ── leaving a build part-way ("Take a break?") ──
+
+  Completer<void>? _leave;
+  bool _asking = false;
+
+  void _armLeave() => _leave = Completer<void>();
+  void _disarmLeave() => _leave = null;
+
+  /// Awaits [f], unless the child leaves first (the demo's `G`).
+  Future<T> _g<T>(Future<T> f) {
+    final l = _leave;
+    if (l == null) return f;
+    return Future.any([f, l.future.then<T>((_) => throw LeftBuild())]);
+  }
+
+  Future<void> _takeBreak(String name) async {
+    if (_asking || _leave == null) return;
+    _asking = true;
+    final pick = Completer<bool>();
+    ui.openSheet(
+      (_) => BreakSheet(
+        name: name,
+        onKeep: () => pick.complete(false),
+        onLeave: () => pick.complete(true),
+      ),
+    );
+    ui.say('Take a break?');
+    final go = await pick.future;
+    await ui.closeSheet();
+    _asking = false;
+    final l = _leave;
+    if (go && l != null && !l.isCompleted) l.complete();
+  }
+
+  // ── the mayor's house ──
+
+  int _plays = 0; // vm
+  bool _askedWhy = false; // ym
+  List<Problem>? _house; // bm
+  int _houseAt = 0; // xm
+  int? _checkAt; // Sm
+  final _wholeOrPart = <bool>[]; // Em
+  final _strategies = <String>[]; // Om
+  int _nudge = 0; // Am
+
+  Future<void> _houseLoop() async {
+    for (;;) {
+      _armLeave();
+      ui.onBack = () => _takeBreak(content.buildName('B01'));
+      try {
+        await _buildHouse();
+        _disarmLeave();
+        ui.onBack = null;
+        return;
+      } on LeftBuild {
+        _disarmLeave();
+        ui
+          ..onBack = null
+          ..closePanel()
+          ..hideChrome()
+          ..hideHelper();
+        site
+          ..markGap(null, false)
+          ..dimmed = false;
+        await game.tweens.run(350, (e) => site.alpha = 1 - e);
+        town.drawHouse(site.built.asDone(false), site: true);
+        site.visible = false;
+        town
+          ..visible = true
+          ..alpha = 1;
+        ui
+          ..building = false
+          ..change();
+        await town.zoom(false);
+        town.setBubble('The house is waiting!');
+        _signsTalk = true;
+        await _waitPlotTap();
+        town.setBubble(null);
+        _signsTalk = false;
+        final stop = town.construction(mayorPlot.i, mayorPlot.j, 2, 2);
+        await ui.ask('Ready to keep building your house?', const [
+          HelperBtn('Let’s build', BtnKind.yellow),
+        ]);
+        ui.hideHelper();
+        stop();
+      }
+    }
+  }
+
+  Future<void> _buildHouse() async {
+    var askedNow = false;
+    final name = content.buildName('B01');
+    final count = content.buildPieces('B01');
+    final defs = content.piecesOf('B01');
+    const keys = ['walls', 'roof', 'chimneyTop'];
+    final first = session.log.isEmpty;
+    if (_house == null) {
+      _plays++;
+      final e = <Problem>[];
+      for (final t in defs) {
+        final prev = e.isEmpty ? null : e.last;
+        e.add(
+          makeProblem(
+            t,
+            band,
+            firstPlay: first,
+            prefer: t.id == 'B01-P3' && prev != null
+                ? {'a': prev.answer}
+                : null,
+            rnd: _random,
+          ),
+        );
+      }
+      _house = e;
+      _houseAt = 0;
+      _checkAt = null;
+      site.reset((
+        walls: e[0].answer.toDouble(),
+        roof: e[1].answer.toDouble(),
+        chimneyTop: e[2].answer.toDouble(),
+      ));
+    }
+    final a = _house!;
+    await game.kitReady;
+    layoutSite();
+    await town.zoom(true);
+    site
+      ..visible = true
+      ..alpha = 0;
+    ui
+      ..building = true
+      ..change();
+    await game.tweens.run(350, (e) {
+      site.alpha = e;
+      town.alpha = 1 - e;
+    });
+    town.visible = false;
+
+    var rung = 0;
+    for (var n = _houseAt; n < a.length; n++) {
+      var c = a[n];
+      final key = keys[n];
+      final check = n > 0 && _checkAt == null
+          ? content.checkBefore(c.def.id, band)
+          : null;
+      if (check != null) {
+        ui.stepCheck(name, n, count);
+        site.dimmed = true;
+        session.checks.add(await _g(_siteCheck(check, first)));
+        site.dimmed = false;
+        _checkAt = n;
+      }
+      ui.step(name, n, count, _checkAt);
+      if (n == 0 && c.family == 'PW') await _wholeOrPartStep(c);
+      final d = await _solveHousePiece(c, key, rung);
+      if (d.clean && !askedNow && !_askedWhy && _plays % 3 == 1) {
+        askedNow = true;
+        await _howDidYou();
+      }
+      rung = d.rung >= 3 ? 1 : 0;
+      if (d.taught && n == a.length - 1) {
+        // taught on the last piece: one more, alone, with new numbers
+        final e = makeProblem(
+          c.def,
+          band,
+          avoid: c.slots,
+          prefer: n == 2 ? {'a': a[1].answer} : null,
+          rnd: _random,
+        );
+        c = e;
+        site.truth = (
+          walls: key == 'walls' ? e.answer.toDouble() : site.truth.walls,
+          roof: key == 'roof' ? e.answer.toDouble() : site.truth.roof,
+          chimneyTop: key == 'chimneyTop'
+              ? e.answer.toDouble()
+              : site.truth.chimneyTop,
+        );
+        ui.closePanel();
+        await ui.ask('Let’s try one more, with new numbers.', const [
+          HelperBtn('OK', BtnKind.yellow),
+        ]);
+        ui.hideHelper();
+        await _solveHousePiece(e, key, 1);
+      }
+      _houseAt = n + 1;
+    }
+    _house = null;
+    _askedWhy = askedNow;
+    ui.closePanel();
+    await _houseDone();
+  }
+
+  Future<void> _wholeOrPartStep(Problem e) async {
+    final parts = (e.parts[0].value, e.parts[1].value);
+    ui
+      ..step(content.buildName('B01'), 0, content.buildPieces('B01'))
+      ..setPlate(HousePlate(e, null))
+      ..showBond(parts, null, 'decide');
+    layoutSite();
+    final t = await _g(
+      ui.decide(wholeOrPart(e), const ['The whole', 'A part']),
+    );
+    final right = t == 1;
+    _wholeOrPart.add(right);
+    final line = right
+        ? 'Yes! The ${e.parts[1].label} is a part. The ${e.wholeLabel} sits on top.'
+        : 'The whole sits on top. The ${e.parts[1].label} is a part of the ${e.wholeLabel}.';
+    ui
+      ..showBond(parts, null, 'hint')
+      ..coachSay(line)
+      ..clearControls()
+      ..say(line);
+    await wait(2600);
+    ui
+      ..hideBond()
+      ..closePanel();
+  }
+
+  Future<void> _howDidYou() async {
+    final e = await _g(ui.why());
+    if (e != null) {
+      _strategies.add(e);
+      final t = const {
+        'hopped': 'Hopping on from the bigger part is quick!',
+        'bond': 'The bond shows the parts and the whole. Smart!',
+        'knew': 'You just knew it! That makes building fast.',
+        'counted': 'Counting got you there. Well done!',
+      }[e]!;
+      ui
+        ..coachSay(t)
+        ..clearControls()
+        ..say(t);
+      await wait(1800);
+    }
+    ui.closePanel();
+  }
+
+  /// Opens the question panel for [e] and waits for an answer (the demo's
+  /// `solve`).
+  Future<int> _solve(
+    Problem e, {
+    ProblemModel? model,
+    int? start,
+    String coach = '',
+    bool gap = false,
+    VoidCallback? onHelp,
+  }) {
+    final done = Completer<int>();
+    final shown = start != null && gap ? start : null;
+    ui.plate = model == null
+        ? HousePlate(e, shown)
+        : ModelPlate(model.plate(shown), e.unit);
+    ui.plateOn = true;
+    ui.setStrip(
+      e.text,
+      model != null
+          ? e.bars.values.toList()
+          : [...e.parts.map((p) => p.label), e.wholeLabel],
+    );
+    ui.helped = start != null && coach.isNotEmpty;
+    ui.coach = start == null ? '' : coach;
+    final frame = model?.frame ?? houseFrame(e);
+    ui
+      ..frame = frame
+      ..frameValue = null
+      ..frameHidden = false;
+    void pick(int v) {
+      if (done.isCompleted) return;
+      ui.hush();
+      done.complete(v);
+    }
+
+    final values = model != null
+        ? model.choices(start)
+        : houseChoices(e, start);
+    ui.ctrls = tiles
+        ? TileCtrls(values, start, e.unit, (v) {
+            ui.setFrame(frame, v);
+            unawaited(wait(420).then((_) => pick(v)));
+          }, onHelp)
+        : SlotCtrls(e.unit, start, pick, (v) => ui.setFrame(frame, v), onHelp);
+    ui
+      ..panelOn = true
+      ..change();
+    return done.future;
+  }
+
+  Future<({bool taught, int rung, bool clean})> _solveHousePiece(
+    Problem e,
+    String key,
+    int startRung,
+  ) async {
+    final r = session.start(e);
+    final hints = houseHints(e);
+    final parts = (e.parts[0].value, e.parts[1].value);
+    var a = startRung;
+    var misses = 0;
+    int? last;
+    var lastHelp = DateTime.fromMillisecondsSinceEpoch(0);
+    var gapLine = '';
+    final gapLines = [
+      'Look at the bars. The ${e.parts[0].label} and the ${e.parts[1].label} are stacked up. Does your ${e.wholeLabel} bar reach the top?',
+      'The ${e.wholeLabel} is the ${e.parts[0].label} and the ${e.parts[1].label} together. Which is taller?',
+    ];
+    String coach() => misses > 0
+        ? gapLine
+        : a == 0
+        ? e.def.decidePrompt
+        : hints[a - 1];
+    void help() {
+      final now = DateTime.now();
+      if (now.difference(lastHelp).inMilliseconds < 2000 && a > 0) {
+        ui.say(hints[a - 1]);
+        return;
+      }
+      r.hintsAsked++;
+      lastHelp = now;
+      if (misses > 0) {
+        gapLine = gapLines[gapLine == gapLines[0] ? 1 : 0];
+        ui
+          ..coachSay(gapLine)
+          ..say(gapLine);
+      } else {
+        a = math.min(3, a + 1);
+        ui
+          ..coachSay(hints[a - 1])
+          ..say(hints[a - 1]);
+        if (a == 2) {
+          ui.showBond(parts, null, 'hint');
+        } else {
+          ui.hideBond();
+        }
+        layoutSite();
+      }
+    }
+
+    for (;;) {
+      if (a == 2 && misses == 0) {
+        ui.showBond(parts, null, 'hint');
+      } else {
+        ui.hideBond();
+      }
+      final pending = _solve(
+        e,
+        start: last,
+        coach: coach(),
+        gap: misses > 0 && last != null,
+        onHelp: help,
+      );
+      layoutSite();
+      final i = await _g(pending);
+      last = i;
+      ui
+        ..closePanel()
+        ..setPlate(HousePlate(e, i));
+      final right = session.attempt(r, i);
+      if (right || offPiece) await site.place(key, i.toDouble());
+      if (right) {
+        session.finishPiece(r, false);
+        await ui.ask(
+          misses > 0
+              ? 'You spotted it and fixed it! The ${e.wholeLabel} is $i ${e.unit}.'
+              : 'The ${e.wholeLabel} is $i ${e.unit}. It fits!',
+        );
+        await wait(1400);
+        ui
+          ..hideHelper()
+          ..hideBond();
+        return (taught: false, rung: a, clean: misses == 0 && a == 0);
+      }
+      misses++;
+      if (misses >= 2 || !offPiece) {
+        // twice off: work it through together, then build it right
+        final steps = houseSteps(e);
+        ui
+          ..setPlate(HousePlate(e, null))
+          ..showBond(parts, null, 'fill');
+        layoutSite();
+        await _g(
+          ui.teachSteps('Let’s do it together.', steps, 'Build it', (t) {
+            if (t == steps.length - 1) {
+              ui
+                ..setPlate(HousePlate(e, e.answer))
+                ..showBond(parts, e.answer, 'done');
+            }
+          }, small: site.screen.height < 700),
+        );
+        ui
+          ..closePanel()
+          ..hideBond();
+        layoutSite();
+        await site.place(key, e.answer.toDouble());
+        session.finishPiece(r, true);
+        return (taught: true, rung: 3, clean: false);
+      }
+      final short = i < e.answer;
+      final lines = [
+        'Hmm, the ${e.wholeLabel} is $i ${e.unit} now. Should it be taller or shorter?',
+        'Do the ${e.parts[0].label} and the ${e.parts[1].label} make a ${e.wholeLabel} that tall? Look at the bars.',
+      ];
+      final line = lines[_nudge++ % lines.length];
+      site.markGap(key, short);
+      final p = await _g(
+        ui.ask(line, const [
+          HelperBtn('🔧 Fix it', BtnKind.yellow),
+          HelperBtn('✋ Show me', BtnKind.small),
+        ]),
+      );
+      ui.hideHelper();
+      site.markGap(null, false);
+      if (p == 1) {
+        r.hintsAsked++;
+        a = math.max(a, 1);
+        gapLine = gapLines[0];
+      } else {
+        gapLine = '';
+      }
+    }
+  }
+
+  Future<void> _houseDone() async {
+    ui.hideChrome();
+    final w = site.screen.width, h = site.screen.height;
+    final t = safeTop + 10 + 40;
+    await site.showOff(w / 2, h * 0.76, math.max(t, h * 0.3));
+    ui
+      ..confetti += 1
+      ..finished = true
+      ..change();
+    ui.say('Finished!');
+    await wait(2800);
+    ui
+      ..finished = false
+      ..wipe = true
+      ..change();
+    await wait(190);
+    final spec = site.built.asDone(true);
+    town
+      ..drawHouse(spec, site: false)
+      ..ghostAlpha = 1
+      ..ghostDy = 0
+      ..visible = true
+      ..alpha = 1;
+    site.visible = false;
+    ui.building = false;
+    town
+      ..focusPlot()
+      ..zoomTo(2.2);
+    ui
+      ..wipe = false
+      ..change();
+    await town.zoom(false, ms: 1100, out: 1.7);
+    town.celebrate(spec);
+    session.seeds += 10;
+    await _countSeeds(10);
+    ui
+      ..growth = math.min(2, ui.growth + 1)
+      ..change();
+    final log = session.log;
+    final own = log.where((e) => e.outcome == 'clean' || e.outcome == 'fixed');
+    await ui.ask(
+      'Welcome home, Mayor! ${own.length == log.length
+          ? 'You worked out the walls, the roof and the chimney yourself!'
+          : log.any((e) => e.outcome == 'fixed')
+          ? 'You spotted a mistake and fixed it yourself!'
+          : 'You built the whole house, step by step!'}',
+      const [HelperBtn('Yay!', BtnKind.yellow)],
+    );
+    await _afterHouse();
+  }
+
+  Future<void> _countSeeds(int n) async {
+    ui
+      ..seedFloat = n
+      ..seedFloatSeq += 1
+      ..change();
+    final from = session.seeds - n;
+    await game.tweens.run(900, (t) {
+      ui
+        ..seeds = (from + n * t).round()
+        ..change();
+    });
+  }
+
+  // ── the rest of the day: free building, then sunset ──
+
+  Future<void> _afterHouse() async {
+    state.built.add('B01');
+    state.buildsDone++;
+    _builtToday.add('The mayor’s house');
+    if (_clock.elapsed < dayLength) {
+      await ui.ask(
+        'The sun is still high! Tap Build to choose what to make next.',
+        const [HelperBtn('OK!', BtnKind.yellow)],
+      );
+      ui.hideHelper();
+      _freePlay = true;
+      _signsTalk = true;
+      while (!_disposed && (_clock.elapsed < dayLength || _busy || ui.splash)) {
+        await wait(1000);
+      }
+      if (_disposed) return;
+      _freePlay = false;
+      _busy = true;
+      await ui.ask(
+        'It’s getting dark in Sunny Meadow. Time to rest, Mayor!',
+        const [HelperBtn('OK', BtnKind.yellow)],
+      );
+      _busy = false;
+    }
+    ui
+      ..hideHelper()
+      ..sunset = true
+      ..change();
+    final next = content.catalog.firstWhere(
+      (e) =>
+          !state.built.contains(e.id) &&
+          e.id != 'B01' &&
+          (e.region == 'any' || state.explored.contains(e.region)),
+      orElse: () => content.catalog[1],
+    );
+    final done = Completer<void>();
+    ui.openSheet(
+      (_) => SunsetSheet(
+        built: _builtToday,
+        tomorrow: next.why,
+        onGoodnight: () => done.complete(),
+      ),
+    );
+    ui.say('The sun is setting. Tomorrow: ${next.why}');
+    await done.future;
+    await ui.closeSheet();
+    ui
+      ..goodnight = true
+      ..change();
+    ui.say('Goodnight, Mayor!');
+  }
+
+  /// The grown-ups' report (after holding the button for three seconds).
+  Future<void> report() async {
+    final done = Completer<void>();
+    ui
+      ..grown = true
+      ..openSheet(
+        (_) => ReportSheet(
+          session: session,
+          content: content,
+          strategies: _strategies,
+          wholeOrPart: _wholeOrPart,
+          onDone: () => done.complete(),
+          onLeave: onLeaveTown,
+        ),
+        tall: true,
+      );
+    await done.future;
+    await ui.closeSheet();
+    ui
+      ..grown = false
+      ..change();
+  }
+
+  // ── choosing and placing the next build ──
+
+  bool canPlace(CatalogItem e) =>
+      !state.built.contains(e.id) &&
+      !state.onMap.contains(e.id) &&
+      (e.region == 'any' || state.explored.contains(e.region));
+
+  Future<void> _buildMenu() async {
+    for (;;) {
+      final pick = Completer<MenuPick?>();
+      ui.openSheet(
+        (_) => BuildMenuSheet(
+          flow: this,
+          tab: _menuTab,
+          onPick: (p) {
+            if (!pick.isCompleted) pick.complete(p);
+          },
+        ),
+        tall: true,
+      );
+      final e = await pick.future;
+      await ui.closeSheet();
+      if (e == null) return;
+      _menuTab = e.tab;
+      if (e.learn && !(await _learn(e.item))) continue;
+      final t = await _place(e.item, e.from, e.drag);
+      if (t == null) continue;
+      final n = e.item;
+      final r = town.addPlaced(n.id, n.art, t.i, t.j, n.tilesW, n.tilesH);
+      r.sprite = 'cat-${n.art}-site';
+      state.onMap.add(n.id);
+      final stop = town.construction(r.i, r.j, r.w, r.h);
+      final a = await ui.ask(
+        'Great spot for the ${n.name.toLowerCase()}! Shall we build it now?',
+        const [
+          HelperBtn('Later', BtnKind.white),
+          HelperBtn('Let’s build', BtnKind.yellow),
+        ],
+      );
+      ui.hideHelper();
+      stop();
+      if (a == 1) await _buildPlaced(r);
+      return;
+    }
+  }
+
+  Future<bool> _learn(CatalogItem e) async {
+    final pick = Completer<bool>();
+    ui.openSheet(
+      (_) => LearnSheet(
+        item: e,
+        flow: this,
+        onBack: () => pick.complete(false),
+        onPlace: () => pick.complete(true),
+      ),
+      tall: true,
+    );
+    ui.say('${e.name}. ${e.about} ${e.why}');
+    final r = await pick.future;
+    await ui.closeSheet();
+    return r;
+  }
+
+  void _tapPlaced(Placed e) => _only(() async {
+    final t = content.item(e.id);
+    if (e.done) {
+      await _learn(t);
+      return;
+    }
+    final stop = town.construction(e.i, e.j, e.w, e.h);
+    final r = await ui.ask(
+      'The ${t.name.toLowerCase()} is waiting. Shall we build it?',
+      const [
+        HelperBtn('Later', BtnKind.white),
+        HelperBtn('Let’s build', BtnKind.yellow),
+      ],
+    );
+    ui.hideHelper();
+    stop();
+    if (r == 1) await _buildPlaced(e);
+  });
+
+  // placing: the ghost follows the finger, tile by tile
+  ({int di, int dj})? _grab;
+  Completer<({int i, int j})?>? _placeDone;
+
+  Future<({int i, int j})?> _place(
+    CatalogItem t,
+    Offset? from,
+    bool dragging,
+  ) async {
+    await game.sprites.loadBuilding(t.art);
+    final w = t.tilesW, h = t.tilesH;
+    final p = from ?? Offset(town.screen.width / 2, town.screen.height * 0.45);
+    final at = town.tileAt(p);
+    var m = (i: at.i - w ~/ 2, j: at.j - h ~/ 2);
+    if (!dragging) {
+      found:
+      for (var k = 0; k < 10; k++) {
+        for (var n = -k; n <= k; n++) {
+          for (var r = -k; r <= k; r++) {
+            if (math.max(n.abs(), r.abs()) == k &&
+                town.fits(m.i + n, m.j + r, w, h)) {
+              m = (i: m.i + n, j: m.j + r);
+              break found;
+            }
+          }
+        }
+      }
+    }
+    final ghost = PlacingGhost(t.art, m.i, m.j, w, h)
+      ..fits = town.fits(m.i, m.j, w, h);
+    town.placing = ghost;
+    void bar(bool buttons) {
+      ui
+        ..placeBar = true
+        ..placeButtons = buttons
+        ..placeFits = ghost.fits
+        ..placeTip = !buttons
+            ? '👆 Drag it to a green spot'
+            : ghost.fits
+            ? 'Here? Or drag it somewhere else.'
+            : 'It doesn’t fit there. Drag it to a green spot.'
+        ..change();
+    }
+
+    final done = Completer<({int i, int j})?>();
+    _placeDone = done;
+    _grab = dragging ? (di: w ~/ 2, dj: h ~/ 2) : null;
+    if (_grab != null) town.dragEnabled = false;
+    bar(!dragging);
+    ui
+      ..onPlaceBack = () {
+        if (!done.isCompleted) done.complete(null);
+      }
+      ..onPlaceHere = () {
+        if (ghost.fits) {
+          if (!done.isCompleted) done.complete((i: ghost.i, j: ghost.j));
+        } else {
+          ui
+            ..placeTip = 'It doesn’t fit there. Drag it to a green spot.'
+            ..placeNudge += 1
+            ..change();
+        }
+      };
+    _placeBar = bar;
+    final result = await done.future;
+    _placeDone = null;
+    _placeBar = null;
+    _grab = null;
+    town
+      ..dragEnabled = true
+      ..placing = null;
+    ui
+      ..placeBar = false
+      ..change();
+    return result;
+  }
+
+  void Function(bool)? _placeBar;
+
+  /// A finger went down on the map while a building is being placed.
+  void placePointerDown(Offset p) {
+    final g = town.placing;
+    if (g == null || _placeDone == null) return;
+    final n = town.tileAt(p);
+    if (n.i >= g.i - 1 &&
+        n.i < g.i + g.w + 1 &&
+        n.j >= g.j - 1 &&
+        n.j < g.j + g.h + 1) {
+      _grab = (di: n.i - g.i, dj: n.j - g.j);
+      town.dragEnabled = false;
+      _placeBar?.call(false);
+    }
+  }
+
+  void placePointerMove(Offset p) {
+    final g = town.placing, grab = _grab;
+    if (g == null || grab == null) return;
+    final n = town.tileAt(p);
+    final i = n.i - grab.di, j = n.j - grab.dj;
+    if (i != g.i || j != g.j) {
+      g
+        ..i = i
+        ..j = j
+        ..fits = town.fits(i, j, g.w, g.h);
+    }
+  }
+
+  void placePointerUp() {
+    if (_grab == null || town.placing == null) return;
+    _grab = null;
+    town.dragEnabled = true;
+    _placeBar?.call(true);
+  }
+
+  // ── building something from the catalogue (the demo's `Fp`) ──
+
+  (Placed, double Function())? _washOn;
+
+  void _wash(Placed p, double radius) {
+    final b = town.placedBounds(p);
+    ui.wash = (center: b.center, radius: radius);
+    ui.change();
+  }
+
+  Future<void> _setArt(Placed p, String sprite, {bool bounce = true}) async {
+    await game.sprites.load(sprite);
+    p.sprite = sprite;
+    if (bounce) {
+      await game.tweens.run(
+        320,
+        (e) => p.scaleY = 0.9 + 0.1 * math.sin(e * math.pi / 2),
+      );
+    }
+    p.scaleY = 1;
+  }
+
+  /// Frames [p] so it fills [size] px at ([fx], [fy]) of the screen.
+  Future<void> _frame(Placed p, double fx, double fy, double size) async {
+    var o = town.scale;
+    for (var e = 0; e < 2; e++) {
+      await town.lookAt(p.i, p.j, p.w, p.h, toScale: o, fy: fy, fx: fx);
+      final b = town.placedBounds(p);
+      final s = math.max(b.width, b.height * 1.1);
+      if (s < 4) break;
+      o = (o * size / s).clamp(0.6, 3.2);
+    }
+    await town.lookAt(p.i, p.j, p.w, p.h, toScale: o, fy: fy, fx: fx);
+  }
+
+  Future<void> _buildPlaced(Placed e) async {
+    final t = content.item(e.id);
+    await game.sprites.loadBuilding(t.art);
+    final after = await _buildSteps(e, t);
+    if (after != null) {
+      state.onMap.remove(t.id);
+      state.built.add(t.id);
+      state.buildsDone++;
+      _builtToday.add(t.name);
+      await ui.ask('The ${t.name.toLowerCase()} is finished! ${t.why}', const [
+        HelperBtn('Yay!', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      await after();
+      town.fogVisible = true;
+    } else {
+      final line =
+          'The ${t.name.toLowerCase()} will wait for you. Tap it to keep building.';
+      unawaited(ui.ask(line));
+      unawaited(
+        wait(2600).then((_) {
+          if (ui.helper?.text == line) ui.hideHelper();
+        }),
+      );
+    }
+  }
+
+  String _art(String art, String pieceId, [String v = '']) =>
+      'cat-$art-$pieceId${v.isEmpty ? '' : '-$v'}';
+
+  Future<Future<void> Function()?> _buildSteps(Placed t, CatalogItem n) async {
+    final defs = content.piecesOf(n.id);
+    final c = defs.length;
+    final l = n.art;
+    ui
+      ..building = true
+      ..buildLite = true
+      ..change();
+    town
+      ..badgesVisible = false
+      ..fogVisible = false
+      ..calmAround(t, true);
+    final f = town.screen.width, p = town.screen.height;
+    final m = p - math.min(380.0, p * 0.62);
+    final h = [122.0, (f - 32) / 2.4, (m - 82) / 2].reduce(math.min);
+    final g = f - 16 - h;
+    final top = safeTop + 24 + h;
+    await _frame(t, g / f, top / p, h * 1.62);
+    var radius = h;
+    _washOn = (t, () => radius);
+    ui
+      ..washOn = true
+      ..change();
+    var rungs = 0;
+    var firstCheck = !session.checks.any((k) => k.id.startsWith(n.id));
+    _armLeave();
+    ui.onBack = () => _takeBreak(n.name);
+    try {
+      for (var r = t.stage; r < c; r++) {
+        final check = content.checkBefore(defs[r].id, band);
+        if (check != null && !session.checks.any((k) => k.id == check.id)) {
+          ui.stepCheck(n.name, r, c);
+          session.checks.add(await _g(_siteCheck(check, firstCheck)));
+          firstCheck = false;
+        }
+        final u = makeProblem(defs[r], band, rnd: _random);
+        final d = modelFor(u);
+        ui.step(n.name, r, c);
+        final log = session.start(u);
+        int? last;
+        var coach = '';
+        var misses = 0;
+        var taught = false;
+        for (;;) {
+          final v = await _g(
+            _solve(u, model: d, start: last, coach: coach, gap: last != null),
+          );
+          if (session.attempt(log, v)) break;
+          misses++;
+          final o = v < u.answer ? 'short' : 'long';
+          final off = _art(l, defs[r].id, o);
+          if (game.sprites.has(off)) await _setArt(t, off);
+          ui.closePanel();
+          if (misses >= 2) {
+            await _g(
+              ui.teachSteps(
+                'Let’s work it out together.',
+                d.steps,
+                'Build it',
+                (_) {},
+                small: p < 700,
+              ),
+            );
+            taught = true;
+            break;
+          }
+          final pick = await _g(
+            ui.ask(
+              o == 'short'
+                  ? 'Hmm, that ${d.unknown} looks short. Look at the bars again.'
+                  : 'Hmm, that ${d.unknown} looks long. Look at the bars again.',
+              const [
+                HelperBtn('🔧 Fix it', BtnKind.yellow),
+                HelperBtn('✋ Show me', BtnKind.small),
+              ],
+            ),
+          );
+          ui.hideHelper();
+          if (pick == 1) {
+            log.hintsAsked++;
+            rungs = math.min(2, rungs + 1);
+            coach = d.hints[rungs];
+          } else {
+            coach = d.hints[0];
+          }
+          last = v;
+        }
+        ui.setPlate(ModelPlate(d.plate(u.answer), u.unit));
+        session.finishPiece(log, taught);
+        final stageArt = _art(l, defs[r].id);
+        await _setArt(
+          t,
+          r + 1 < c && game.sprites.has(stageArt)
+              ? stageArt
+              : r + 1 < c
+              ? 'cat-$l-site'
+              : 'cat-$l',
+        );
+        t.stage = r + 1;
+        ui.closePanel();
+        await wait(500);
+      }
+    } on LeftBuild {
+      _disarmLeave();
+      ui
+        ..onBack = null
+        ..closePanel()
+        ..hideChrome()
+        ..hideHelper()
+        ..siteCheckOn = false
+        ..washOn = false
+        ..building = false
+        ..buildLite = false
+        ..change();
+      _washOn = null;
+      town
+        ..calmAround(t, false)
+        ..badgesVisible = true
+        ..fogVisible = true;
+      final a = t.stage > 0 ? _art(l, defs[t.stage - 1].id) : 'cat-$l-site';
+      await _setArt(t, game.sprites.has(a) ? a : 'cat-$l-site', bounce: false);
+      await town.lookAt(t.i, t.j, t.w, t.h, toScale: 1.4, fy: 0.5);
+      return null;
+    }
+    _disarmLeave();
+    ui
+      ..onBack = null
+      ..hideChrome();
+    t.done = true;
+    // the finished building steps forward
+    final y = math.min(f / 2 - 16, f * 0.42);
+    final grow = Stopwatch()..start();
+    _washOn = (
+      t,
+      () => h + (y - h) * math.min(1.0, grow.elapsedMilliseconds / 900),
+    );
+    await _frame(t, 0.5, 0.6, f * 0.6);
+    radius = y;
+    _washOn = (t, () => radius);
+    ui
+      ..confetti += 1
+      ..finished = true
+      ..change();
+    ui.say('Finished!');
+    await wait(2800);
+    ui
+      ..finished = false
+      ..change();
+    session.seeds += n.seeds;
+    await _countSeeds(n.seeds);
+    ui
+      ..growth = math.min(2, ui.growth + 0.25)
+      ..change();
+    return () async {
+      _washOn = null;
+      ui
+        ..washOn = false
+        ..building = false
+        ..buildLite = false
+        ..change();
+      town
+        ..calmAround(t, false)
+        ..badgesVisible = true;
+      await town.lookAt(t.i, t.j, t.w, t.h, toScale: 1.4, fy: 0.5);
+    };
+  }
+
+  // ── site checks: readying the materials (tens and ones) ──
+
+  Future<SiteCheckLog> _siteCheck(SiteCheck e, bool first) async {
+    final set = first ? e.firstPlay : e.sets[_random.nextInt(e.sets.length)];
+    final log = SiteCheckLog(e.id, e.format);
+    try {
+      switch (e.format) {
+        case 'F13':
+          await _compareCarts(set, log);
+        case 'F15':
+          await _nextPeg(set, log);
+        default:
+          await _bundlePlanks(set, log);
+      }
+    } finally {
+      ui
+        ..closePanel()
+        ..siteCheckOn = false
+        ..change();
+      await wait(300);
+      ui
+        ..siteCheck = null
+        ..change();
+    }
+    return log;
+  }
+
+  void _showCheck(WidgetBuilder b) {
+    ui
+      ..siteCheck = b
+      ..siteCheckOn = true
+      ..change();
+  }
+
+  /// After a miss: a nudge and "Fix it" (true), or, on the second miss,
+  /// the answer shown (false).
+  Future<bool> _reflect(String nudge, String shown, SiteCheckLog log) async {
+    if (log.tries.length >= 2) {
+      log.outcome = 'shown';
+      await ui.ask(shown, const [HelperBtn('OK', BtnKind.yellow)]);
+      ui.hideHelper();
+      return false;
+    }
+    await ui.ask(nudge, const [HelperBtn('🔧 Fix it', BtnKind.yellow)]);
+    ui.hideHelper();
+    return true;
+  }
+
+  Future<void> _compareCarts(SiteCheckSet e, SiteCheckLog log) async {
+    final pair = e.options ?? e.givens;
+    final i = pair[0], a = pair[1];
+    final model = CartsModel(i, a);
+    _showCheck(
+      (_) => CartsScene(
+        model: model,
+        sprites: game.sprites,
+        onPick: (v) => ui.pickHook?.call(v),
+      ),
+    );
+    int tens(int v) => v ~/ 10;
+    int ones(int v) => v % 10;
+    final p = math.max(i, a), m = math.min(i, a);
+    final why = tens(p) == tens(m)
+        ? 'Compare tens: both have ${tens(p)} tens. Then ones: ${ones(p)} is more than ${ones(m)}, so $p is more than $m.'
+        : 'Compare tens: ${tens(p)} tens is more than ${tens(m)} tens, so $p is more than $m.';
+    for (;;) {
+      final t = await ui.askTiles(
+        e.text,
+        const ['cart'],
+        [i, a],
+        last: log.tries.isEmpty ? null : log.tries.last,
+      );
+      log.tries.add(t);
+      ui.closePanel();
+      model.choose(t);
+      if (t == e.answer) {
+        model.roll(t);
+        if (log.tries.length > 1) log.outcome = 'fixed';
+        await ui.ask('Yes! $why', const [HelperBtn('Next', BtnKind.yellow)]);
+        ui.hideHelper();
+        return;
+      }
+      await wait(350);
+      model.choose(null);
+      final again = await _reflect(
+        e.reflect[e.errorFor(t) ?? 'picked_smaller'] ??
+            'Look at the tens. Which cart holds more?',
+        'Let’s look together. $why',
+        log,
+      );
+      if (!again) {
+        model.roll(t == i ? a : i);
+        return;
+      }
+    }
+  }
+
+  Future<void> _nextPeg(SiteCheckSet e, SiteCheckLog log) async {
+    final i = e.givens;
+    final a = e.answer;
+    final model = PegsModel(i);
+    _showCheck((_) => PegsScene(model: model, sprites: game.sprites));
+    final l = e.step ?? i[1] - i[0];
+    final u = {a, ...e.errorMap.values};
+    for (final v in [a + 1, a - 1, a + l]) {
+      if (u.length >= 4) break;
+      if (v > 0) u.add(v);
+    }
+    final d = (u.take(4).toList()..sort());
+    for (;;) {
+      final t = await ui.askTiles(
+        e.text,
+        const ['empty peg'],
+        d,
+        last: log.tries.isEmpty ? null : log.tries.last,
+      );
+      log.tries.add(t);
+      ui.closePanel();
+      if (t == a) {
+        model.drop(t, good: true);
+        if (log.tries.length > 1) log.outcome = 'fixed';
+        await ui.ask(
+          '${i.join(', ')}, $a. Each peg goes up by $l. The peg is in!',
+          const [HelperBtn('Next', BtnKind.yellow)],
+        );
+        ui.hideHelper();
+        return;
+      }
+      model.drop(t, good: false);
+      final again = await _reflect(
+        e.reflect[e.errorFor(t) ?? ''] ?? 'How much does each peg go up by?',
+        'Each peg goes up by $l. After ${i.last} comes $a.',
+        log,
+      );
+      model.clear();
+      if (!again) {
+        model.drop(a, good: true);
+        await wait(600);
+        return;
+      }
+    }
+  }
+
+  Future<void> _bundlePlanks(SiteCheckSet e, SiteCheckLog log) async {
+    final i = e.givens[0];
+    final a = i ~/ 10, o = i % 10;
+    final sorted = Completer<void>();
+    final model = PlanksModel(a, o, () {
+      if (!sorted.isCompleted) sorted.complete();
+    }, ui.say);
+    _showCheck((_) => PlanksScene(model: model, sprites: game.sprites));
+    ui.showLine(e.text, const ['bundles']);
+    await sorted.future;
+    ui.closePanel();
+    await wait(250);
+    final seen = {i};
+    for (final v in [o * 10 + a, a + o, a * 100 + o, i + 10, i - 1]) {
+      if (seen.length >= 4) break;
+      if (v > 0 && v != i) seen.add(v);
+    }
+    final options = seen.toList()..sort();
+    model.askTotal();
+    for (;;) {
+      final v = await ui.askTiles(
+        '$a tens and $o ones. How many planks is that?',
+        const ['tens', 'ones'],
+        options,
+        last: log.tries.isEmpty ? null : log.tries.last,
+      );
+      log.tries.add(v);
+      ui.closePanel();
+      if (v == i) {
+        model.total(v, done: true);
+        if (log.tries.length > 1) log.outcome = 'fixed';
+        await ui.ask(
+          '$a tens and $o ones make $i. The planks are ready!',
+          const [HelperBtn('Next', BtnKind.yellow)],
+        );
+        ui.hideHelper();
+        return;
+      }
+      model.total(v, done: false);
+      final again = await _reflect(
+        v == a + o
+            ? 'Is each bundle one, or ten?'
+            : v == o * 10 + a
+            ? 'Which number tells the tens? It goes first.'
+            : '$a tens is ${a * 10}. Then add the $o ones.',
+        '$a tens is ${a * 10}, and $o more ones make $i.',
+        log,
+      );
+      model.total(null, done: false);
+      if (!again) {
+        model.total(i, done: true);
+        await wait(500);
+        return;
+      }
+    }
+  }
+}

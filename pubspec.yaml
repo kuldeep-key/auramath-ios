@@ -55,6 +55,10 @@ flutter:
     - assets/proto/
     - assets/proto/sfx/
     - assets/proto/pictures/
+    - assets/town/data/
+    - assets/town/clay/
+    - assets/town/cat/
+    - assets/town/props/
 
   fonts:
     - family: Nunito
