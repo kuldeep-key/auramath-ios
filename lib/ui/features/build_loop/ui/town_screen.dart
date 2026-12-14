@@ -197,22 +197,31 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
             // away between two questions, so the bar plate keeps its size
             // instead of growing and shrinking each time
             final panelH = ui.panelOn || ui.building ? ui.panelHeight : 0.0;
-            final plateTop = sat + 74;
-            final avail = size.height - panelH - 10 - plateTop;
+            // a build from the catalogue: the plate beside the picture, in
+            // the space the stage gives; the mayor's house: under the top bar
+            final stage = ui.buildLite ? ui.stage : null;
+            final avail = stage != null
+                ? stage.bottom - stage.top
+                : size.height - panelH - 10 - (sat + 74);
             final view = ui.plate;
             var compact = true;
             var fit = 1.0;
+            var plateTop = sat + 74.0;
             if (view != null) {
               final full = BarPlate.naturalHeight(view, false);
               compact = !ui.helped || avail / full < (small ? 0.75 : 0.92);
-              fit = (avail / BarPlate.naturalHeight(view, compact)).clamp(
-                0.55,
-                1.0,
-              );
+              final natural = BarPlate.naturalHeight(view, compact);
+              fit = (avail / natural).clamp(0.55, 1.0);
+              if (stage != null) {
+                // level with the picture's middle
+                plateTop = math.max(
+                  stage.top,
+                  stage.centre.dy - natural * fit / 2,
+                );
+              }
             }
             final bfit = (avail / 254).clamp(0.55, 0.78);
             final wash = ui.wash;
-            final stage = ui.buildLite ? ui.stage : null;
             return Listener(
               onPointerMove: (e) => flow.placePointerMove(e.localPosition),
               onPointerUp: (_) => flow.placePointerUp(),
@@ -266,9 +275,8 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         child: AnimatedOpacity(
                           opacity: ui.washOn ? 1 : 0,
                           duration: const Duration(milliseconds: 450),
-                          child: BuildWash(
-                            center: wash.center,
-                            radius: wash.radius,
+                          child: CustomPaint(
+                            painter: WashPainter(wash.center, wash.radius),
                           ),
                         ),
                       ),
@@ -360,33 +368,10 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                       ),
                     ),
                     // bar plate and number bond
-                    if (view != null && stage != null && stage.wide)
-                      // a build with room: the plate lies under the
-                      // picture, across the screen, with its key
+                    if (view != null)
                       AnimatedPositioned(
                         duration: const Duration(milliseconds: 380),
                         curve: Curves.easeOutCubic,
-                        left: 12,
-                        right: 12,
-                        top: stage.plateTop,
-                        child: IgnorePointer(
-                          child: AnimatedOpacity(
-                            opacity: ui.plateOn && !ui.bondOn ? 1 : 0,
-                            duration: const Duration(milliseconds: 300),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 240),
-                              child: BarPlate(
-                                key: ValueKey(BarPlate.stateOf(view)),
-                                view: view,
-                                compact: false,
-                                wide: true,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (view != null)
-                      Positioned(
                         left: 12,
                         top: plateTop,
                         child: IgnorePointer(
@@ -444,35 +429,6 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    // which piece this question builds, by the picture
-                    if (stage != null)
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 380),
-                        curve: Curves.easeOutCubic,
-                        left: stage.centre.dx - 110,
-                        width: 220,
-                        top: stage.centre.dy + stage.radius - 24,
-                        child: IgnorePointer(
-                          child: AnimatedOpacity(
-                            opacity:
-                                ui.pieceLabel.isNotEmpty &&
-                                    ui.topOn &&
-                                    !ui.siteCheckOn
-                                ? 1
-                                : 0,
-                            duration: const Duration(milliseconds: 250),
-                            child: Center(
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 240),
-                                child: PieceTag(
-                                  key: ValueKey(ui.pieceLabel),
-                                  label: ui.pieceLabel,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     // top bar
                     Positioned(
                       left: 16,
@@ -611,98 +567,26 @@ ColorFilter _sunsetAt(double t) {
   return ColorFilter.matrix([...m, 0.0, 0.0, 0.0, 1.0, 0.0]);
 }
 
-/// Round a build: everything else gives way to a calm sky over a pale
-/// meadow, with clouds drifting by, and the build shows through a circle.
-class BuildWash extends StatefulWidget {
-  const BuildWash({super.key, required this.center, required this.radius});
-  final Offset center;
-  final double radius;
-
-  @override
-  State<BuildWash> createState() => _BuildWashState();
-}
-
-class _BuildWashState extends State<BuildWash>
-    with SingleTickerProviderStateMixin {
-  late final _drift = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 90),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _drift.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _drift,
-    builder: (context, _) => CustomPaint(
-      size: Size.infinite,
-      painter: WashPainter(widget.center, widget.radius, _drift.value),
-    ),
-  );
-}
-
+/// Everything faded but a circle round the build.
 class WashPainter extends CustomPainter {
-  WashPainter(this.center, this.radius, this.drift);
+  WashPainter(this.center, this.radius);
   final Offset center;
   final double radius;
-
-  /// 0..1, round and round: where the clouds are.
-  final double drift;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final all = Offset.zero & size;
     final r = math.max(1.0, radius);
-    canvas.saveLayer(all, Paint());
-    // sky above, meadow below
     canvas.drawRect(
-      all,
+      Offset.zero & size,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xF7D6EEFF), Color(0xF7EAF6FF), Color(0xF7EEF7E2)],
-          stops: [0, 0.45, 1],
-        ).createShader(all),
-    );
-    // clouds, each at its own height and pace
-    final cloud = Paint()..color = const Color(0xD9FFFFFF);
-    for (final (y, k, pace, phase) in const [
-      (0.16, 1.0, 1.0, 0.05),
-      (0.30, 0.7, 1.6, 0.55),
-      (0.44, 0.85, 1.25, 0.8),
-    ]) {
-      final span = size.width + 220;
-      final x = ((drift * pace + phase) % 1) * span - 110;
-      final cy = size.height * y;
-      for (final (dx, dy, rad) in const [
-        (-30.0, 4.0, 17.0),
-        (-10.0, -8.0, 23.0),
-        (14.0, -4.0, 20.0),
-        (34.0, 5.0, 14.0),
-        (2.0, 8.0, 19.0),
-      ]) {
-        canvas.drawCircle(Offset(x + dx * k, cy + dy * k), rad * k, cloud);
-      }
-    }
-    // the build shows through, its edge soft
-    canvas.drawRect(
-      all,
-      Paint()
-        ..blendMode = BlendMode.dstOut
         ..shader = const RadialGradient(
-          colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+          colors: [Color(0x00F3F8EE), Color(0x00F3F8EE), Color(0xF2F3F8EE)],
           stops: [0, 0.78, 1],
         ).createShader(Rect.fromCircle(center: center, radius: r)),
     );
-    canvas.restore();
   }
 
   @override
   bool shouldRepaint(WashPainter old) =>
-      old.center != center || old.radius != radius || old.drift != drift;
+      old.center != center || old.radius != radius;
 }

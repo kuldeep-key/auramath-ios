@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../data/town_content.dart';
 import '../flow/town_ui.dart';
-import 'build_stage.dart';
 import 'site_check.dart' show DashedBorder;
 import 'town_kit.dart';
 
@@ -201,21 +200,12 @@ class _Stripes extends CustomPainter {
 }
 
 class BarPlate extends StatelessWidget {
-  const BarPlate({
-    super.key,
-    required this.view,
-    required this.compact,
-    this.wide = false,
-  });
+  const BarPlate({super.key, required this.view, required this.compact});
   final PlateView view;
   final bool compact;
 
-  /// Lying across the screen under the picture: the bars at the left,
-  /// their key and the number sentence beside them.
-  final bool wide;
-
   /// The height the tallest bar may reach.
-  double get _barH => wide ? 100 : 132;
+  static const double _barH = 132;
 
   /// What the plate is showing, as a word: it changes when the picture
   /// does (a new problem, an answer going in), so the change can fade.
@@ -283,11 +273,7 @@ class BarPlate extends StatelessWidget {
     final line = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: done
-            ? const Color(0xFFEAF7E3)
-            : wide
-            ? const Color(0xFFF4F6FB)
-            : Colors.white,
+        color: done ? const Color(0xFFEAF7E3) : Colors.white,
         borderRadius: BorderRadius.circular(14),
       ),
       alignment: Alignment.center,
@@ -311,34 +297,6 @@ class BarPlate extends StatelessWidget {
         ),
       ],
     );
-    if (wide) {
-      return Container(
-        height: BuildStage.plateHeight,
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        decoration: decoration,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: bars,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final k in keys) key(k, 17),
-                  const SizedBox(height: 4),
-                  line,
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
     return Container(
       // with the key showing, room for its labels in full
       constraints: BoxConstraints(minWidth: 128, maxWidth: compact ? 160 : 214),

@@ -266,10 +266,11 @@ class TownFlow {
         item.tilesW,
         item.tilesH,
       );
+      final pieces = content.piecesOf(id);
       placed
         ..stage = at<num>(p['stage'])?.toInt() ?? 0
-        ..done = p['done'] == true;
-      final pieces = content.piecesOf(id);
+        ..done = p['done'] == true
+        ..pieces = pieces.length;
       final stageArt = placed.stage > 0 && placed.stage <= pieces.length
           ? _art(item.art, pieces[placed.stage - 1].id)
           : '';
@@ -1320,6 +1321,7 @@ class TownFlow {
       final n = e.item;
       final r = town.addPlaced(n.id, n.art, t.i, t.j, n.tilesW, n.tilesH);
       r.sprite = 'cat-${n.art}-site';
+      r.pieces = n.pieces.length;
       state.onMap.add(n.id);
       save();
       final stop = town.construction(r.i, r.j, r.w, r.h);
@@ -1662,9 +1664,7 @@ class TownFlow {
         }
         final u = makeProblem(defs[r], band, rnd: _random);
         final d = modelFor(u);
-        ui
-          ..pieceLabel = defs[r].piece
-          ..step(n.name, r, c);
+        ui.step(n.name, r, c);
         final log = session.start(u);
         int? last;
         var coach = '';
@@ -1734,7 +1734,6 @@ class TownFlow {
       _disarmLeave();
       _restage = null;
       ui
-        ..pieceLabel = ''
         ..onBack = null
         ..closePanel()
         ..hideChrome()
@@ -1761,7 +1760,6 @@ class TownFlow {
       ..hideChrome();
     t.done = true;
     _restage = null;
-    ui.pieceLabel = '';
     // the finished building steps forward
     final y = math.min(f / 2 - 16, f * 0.42);
     final h = radius;

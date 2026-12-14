@@ -71,7 +71,6 @@ class TownGame extends FlameGame {
     super.update(dt);
     tweens.update(dt);
     town.update(dt);
-    site.update(dt);
     onTick?.call();
   }
 

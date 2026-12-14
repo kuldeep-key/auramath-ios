@@ -74,6 +74,10 @@ class Placed {
   int stage = 0;
   bool done = false;
 
+  /// How many pieces it takes in all (for the "2 of 4" on a build left
+  /// part-way).
+  int pieces = 0;
+
   /// The sprite showing now, and its vertical squash (the little bounce).
   String sprite = '';
   double scaleY = 1;
@@ -780,6 +784,12 @@ class TownWorld {
       _renderProps(canvas, except: _calm);
       if (_glowA > 0.01) _renderGlow(canvas);
       if (_houseShown && houseVisible) {
+        final spec = _houseSpec ?? const HouseSpec();
+        final waiting = _ghostSite && !spec.done;
+        house.drawSurround(canvas, at);
+        if (waiting) {
+          _renderMat(canvas, mayorPlot.i, mayorPlot.j, 2, 2, ghostAlpha);
+        }
         ghost.draw(
           canvas,
           at + Offset(0, ghostDy),
@@ -787,13 +797,24 @@ class TownWorld {
           site: _ghostSite,
           alpha: ghostAlpha,
         );
-        house.draw(
-          canvas,
-          at,
-          _houseSpec ?? const HouseSpec(),
-          done: _houseSpec?.done ?? false,
-          surround: true,
-        );
+        house.draw(canvas, at, spec, done: spec.done);
+        // its own bubble says so while that is up
+        if (waiting && !_bubbleOn && ghostAlpha >= 1) {
+          final built = [
+            spec.walls,
+            spec.roof,
+            spec.chimneyTop,
+          ].where((v) => v != null).length;
+          final tall = (spec.walls ?? 0) + (spec.roof ?? 0);
+          _renderTag(canvas, plotCenter + Offset(0, -34 - tall * 8), built, 3);
+        }
+      }
+      // a build left part-way says so, above it
+      for (final p in placed) {
+        if (p.visible && !p.done && p.sprite.isNotEmpty) {
+          final b = sprites.bounds(p.sprite, p.origin, 0.5);
+          _renderTag(canvas, Offset(b.center.dx, b.top), p.stage, p.pieces);
+        }
       }
       if (_celebrateT != null) _renderCelebrate(canvas);
       if (c > 0) canvas.restore();
@@ -843,6 +864,12 @@ class TownWorld {
       final p2 = _plots[1];
       house.drawSurround(canvas, iso(p2.i * 4.0, p2.j * 4.0));
     }
+    // a build still to finish lies on a red carpet
+    for (final p in placed) {
+      if (p.visible && !p.done && !identical(p, except)) {
+        _renderMat(canvas, p.i, p.j, p.w, p.h, 1);
+      }
+    }
     final items = <(double, void Function())>[];
     if (_dressed) {
       for (final p in _props) {
@@ -873,6 +900,106 @@ class TownWorld {
     for (final it in items) {
       it.$2();
     }
+  }
+
+  /// Work waiting: a red carpet with a gold edge under the footprint,
+  /// glowing gently, so a build left part-way is plain to see on the map.
+  void _renderMat(Canvas canvas, int i, int j, int w, int h, double alpha) {
+    if (alpha <= 0) return;
+    List<Offset> ring(double m) => [
+      iso(i * 4 - m, j * 4 - m),
+      iso((i + w) * 4 + m, j * 4 - m),
+      iso((i + w) * 4 + m, (j + h) * 4 + m),
+      iso(i * 4 - m, (j + h) * 4 + m),
+    ];
+    final pulse = 0.8 + 0.12 * math.sin(_t * 2.2);
+    final carpet = roundPoly(ring(0.9), 8);
+    canvas.drawPath(carpet, flat(const Color(0xFFD9443F), pulse * alpha));
+    canvas.drawPath(
+      carpet,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..color = const Color(0xFFFFD257).withValues(alpha: alpha),
+    );
+    // a stitched line inside the edge
+    final stitch = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFFFFF1C7).withValues(alpha: 0.85 * alpha);
+    for (final m in roundPoly(ring(0.45), 6).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, d + 5), stitch);
+      }
+    }
+  }
+
+  final _tagText = <String, TextPainter>{};
+
+  /// "Still to build": a little red sign with a hammer and how far along
+  /// ("1/4"), bobbing over a build left part-way.
+  void _renderTag(Canvas canvas, Offset over, int done, int of) {
+    final label = of > 0 ? '$done/$of' : '…';
+    final t = _tagText[label] ??= TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w900,
+          fontSize: 12,
+          height: 1.1,
+          color: TownColors.white,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = t.width + 34, h = 24.0;
+    final c = over + Offset(0, -20 + math.sin(_t * 2.6) * 3);
+    final box = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: c, width: w, height: h),
+      const Radius.circular(12),
+    );
+    canvas.drawRRect(
+      box.shift(const Offset(0, 2.5)),
+      flat(const Color(0xFF9E2B2B)),
+    );
+    canvas.drawPath(
+      roundPoly([
+        c + const Offset(-6, 11),
+        c + const Offset(6, 11),
+        c + const Offset(0, 19),
+      ], 2),
+      flat(const Color(0xFFE5484D)),
+    );
+    canvas.drawRRect(box, flat(const Color(0xFFE5484D)));
+    canvas.drawRRect(
+      box,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = TownColors.white.withValues(alpha: 0.9),
+    );
+    // the hammer
+    canvas.save();
+    canvas.translate(c.dx - w / 2 + 13, c.dy + 1);
+    canvas.rotate(-0.6);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-1.3, -6, 2.6, 12),
+        const Radius.circular(1.3),
+      ),
+      flat(const Color(0xFFFFE3B0)),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-5, -9, 10, 5),
+        const Radius.circular(2),
+      ),
+      flat(TownColors.white),
+    );
+    canvas.restore();
+    t.paint(canvas, Offset(c.dx - w / 2 + 24, c.dy - t.height / 2));
   }
 
   void _drawPlaced(Canvas canvas, Placed p) {

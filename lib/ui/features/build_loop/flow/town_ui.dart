@@ -468,9 +468,6 @@ class TownUi extends ChangeNotifier {
   // ── a build from the catalogue: where its picture and plate stand ──
   BuildStage? stage;
 
-  /// The piece being worked out now ("Garden fence"), shown by the picture.
-  String pieceLabel = '';
-
   // ── passing effects ──
   bool finished = false;
   int confetti = 0; // bumps to throw confetti
