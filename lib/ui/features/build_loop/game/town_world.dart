@@ -107,6 +107,12 @@ class _Construction {
   /// 0..1: it fades in when the work starts and out when it stops.
   double fade = 0;
   bool leaving = false;
+
+  /// Asked for by the story (a "shall we build it?" moment), on top of
+  /// what a build left part-way shows by itself.
+  bool asked = false;
+
+  String get key => '$i,$j,$w,$h';
   final puffs = <List<double>>[]; // x, y, age
   double get z => iso((i + w) * 4.0, (j + h) * 4.0).dy + 1;
 }
@@ -530,10 +536,25 @@ class TownWorld {
 
   /// Starts the building-site show; call the result to stop it.
   VoidCallback construction(int i, int j, int w, int h) {
+    final c = _siteAt(i, j, w, h)..asked = true;
+    // a build left part-way keeps its site going after this (update)
+    return () => c.asked = false;
+  }
+
+  /// The building site on this footprint, started if there is none.
+  _Construction _siteAt(int i, int j, int w, int h) {
+    for (final c in _sites) {
+      if (c.i == i && c.j == j && c.w == w && c.h == h) return c;
+    }
     final c = _Construction(i, j, w, h);
     _sites.add(c);
-    return () => c.leaving = true;
+    return c;
   }
+
+  /// Work is waiting on the mayor's plot: the site is down, the house is
+  /// not finished.
+  bool get _plotWaiting =>
+      _houseShown && _ghostSite && !(_houseSpec?.done ?? false);
 
   /// Clears the ground round [p] and hides the rest of the town's props,
   /// so the building being built stands alone.
@@ -761,6 +782,21 @@ class TownWorld {
       b.alpha = math.min(o, s);
     }
     if (_celebrateT != null) _celebrateT = _celebrateT! + dt;
+    // A build in progress is being worked on: the hammer keeps going on
+    // every build left part-way (and on the mayor's plot while it waits),
+    // not only while the fox is asking about it.
+    final going = <String>{
+      for (final p in placed)
+        if (p.visible && !p.done) '${p.i},${p.j},${p.w},${p.h}',
+      if (_plotWaiting) '${mayorPlot.i},${mayorPlot.j},2,2',
+    };
+    for (final p in placed) {
+      if (p.visible && !p.done) _siteAt(p.i, p.j, p.w, p.h);
+    }
+    if (_plotWaiting) _siteAt(mayorPlot.i, mayorPlot.j, 2, 2);
+    for (final c in _sites) {
+      c.leaving = !(c.asked || going.contains(c.key));
+    }
     _sites.removeWhere((c) => c.leaving && c.fade <= 0);
     // the glow and the speech bubble ease in and out
     _glowA += ((glowOn ? 1 : 0) - _glowA) * math.min(1.0, dt * 9);
@@ -889,10 +925,8 @@ class TownWorld {
       Rect.fromCenter(center: centre, width: o * 2, height: s * 2),
       flat(TownColors.grass, c),
     );
+    // its picture stays clear: the questions build it, piece by piece
     _drawPlaced(canvas, calm);
-    for (final site in _sites) {
-      _renderSite(canvas, site);
-    }
   }
 
   void _renderProps(Canvas canvas, {Placed? except}) {
@@ -929,10 +963,9 @@ class TownWorld {
         items.add((p.z, () => _drawPlaced(canvas, p)));
       }
     }
-    if (except == null) {
-      for (final site in _sites) {
-        items.add((site.z, () => _renderSite(canvas, site)));
-      }
+    // with the rest of the town, so they fade with it when a build starts
+    for (final site in _sites) {
+      items.add((site.z, () => _renderSite(canvas, site)));
     }
     items.sort((a, b) => a.$1.compareTo(b.$1));
     for (final it in items) {
