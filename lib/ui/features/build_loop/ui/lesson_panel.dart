@@ -207,7 +207,8 @@ class BarPlate extends StatelessWidget {
       ModelPlate() => _model(v),
     };
     return Container(
-      constraints: const BoxConstraints(minWidth: 128, maxWidth: 160),
+      // with the key showing, room for its labels in full
+      constraints: BoxConstraints(minWidth: 128, maxWidth: compact ? 160 : 214),
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -350,6 +351,7 @@ class BarPlate extends StatelessWidget {
         child: DashedBorder(
           color: const Color(0xFF9AA3B8),
           radius: 10,
+          openTop: true,
           child: Align(alignment: Alignment.topCenter, child: _qm(top: -14)),
         ),
       );

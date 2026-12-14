@@ -386,7 +386,8 @@ class _PlanksSceneState extends State<PlanksScene> {
     return Flexible(
       child: Container(
         key: key,
-        constraints: const BoxConstraints(maxWidth: 164, minHeight: 70),
+        width: 164,
+        constraints: const BoxConstraints(minHeight: 70),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: const Color(0xE0FFFFFF),
@@ -496,7 +497,9 @@ class _PlanksSceneState extends State<PlanksScene> {
                         for (final it in m.items)
                           if (!it.placed)
                             _Draggable(
-                              key: ObjectKey(it),
+                              key: ValueKey(
+                                'plank-${it.ten ? 'ten' : 'one'}-${m.items.indexOf(it)}',
+                              ),
                               nope: it.nope,
                               onDrop: (g) => _dropped(it, g),
                               child: _prop(
@@ -601,19 +604,23 @@ class _DraggableState extends State<_Draggable>
 
 /// A dashed rounded outline.
 class _Dashed extends Decoration {
-  const _Dashed(this.color, this.radius);
+  const _Dashed(this.color, this.radius, {this.openTop = false});
   final Color color;
   final double radius;
+
+  /// No top edge: an open box, waiting to be filled.
+  final bool openTop;
 
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
-      _DashedPainter(color, radius);
+      _DashedPainter(color, radius, openTop);
 }
 
 class _DashedPainter extends BoxPainter {
-  _DashedPainter(this.color, this.radius);
+  _DashedPainter(this.color, this.radius, this.openTop);
   final Color color;
   final double radius;
+  final bool openTop;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration cfg) {
@@ -625,7 +632,17 @@ class _DashedPainter extends BoxPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..color = color;
-    for (final m in (Path()..addRRect(r)).computeMetrics()) {
+    final b = r.outerRect;
+    final path = openTop
+        ? (Path()
+            ..moveTo(b.left, b.top)
+            ..lineTo(b.left, b.bottom - radius)
+            ..quadraticBezierTo(b.left, b.bottom, b.left + radius, b.bottom)
+            ..lineTo(b.right - radius, b.bottom)
+            ..quadraticBezierTo(b.right, b.bottom, b.right, b.bottom - radius)
+            ..lineTo(b.right, b.top))
+        : (Path()..addRRect(r));
+    for (final m in path.computeMetrics()) {
       for (var d = 0.0; d < m.length; d += 14) {
         canvas.drawPath(m.extractPath(d, d + 8), paint);
       }
@@ -640,15 +657,17 @@ class DashedBorder extends StatelessWidget {
     required this.color,
     required this.radius,
     required this.child,
+    this.openTop = false,
   });
   final Color color;
   final double radius;
+  final bool openTop;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     position: DecorationPosition.foreground,
-    decoration: _Dashed(color, radius),
+    decoration: _Dashed(color, radius, openTop: openTop),
     child: child,
   );
 }

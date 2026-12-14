@@ -336,6 +336,20 @@ class TownContent {
     return pieceId;
   }
 
+  /// A site check of one kind (carts, pegs, planks) to try out.
+  SiteCheck? checkToTry(String? kind, String band) {
+    final format = const {'carts': 'F13', 'pegs': 'F15', 'planks': 'F11'}[kind];
+    if (format == null) return null;
+    final build = const {'F13': 'B07', 'F15': 'B05', 'F11': 'B04'}[format];
+    SiteCheck? any;
+    for (final c in siteChecks) {
+      if (c.format != format || c.band != band) continue;
+      if (c.build == build) return c;
+      any ??= c;
+    }
+    return any;
+  }
+
   /// The site check that comes before [pieceId] for this band, if any.
   SiteCheck? checkBefore(String pieceId, String band) {
     for (final c in siteChecks) {

@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'town_harness.dart';
+
+// The rest of the town beyond day one's happy path: the sheets, a build
+// with a site check, two wrong answers (worked steps), leaving part-way
+// and coming back, sunset and the grown-ups' report, typed answers
+// (bands C–D), and the other two site checks.
+void main() {
+  testWidgets('a vegetable patch: site check, worked steps, a break', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'veg');
+    await h.open(startInTown: true);
+    await h.tap('Let’s go');
+    await h.settle(500, 3);
+    await h.tap('OK!');
+
+    await h.tap('Town days', exact: true);
+    expect(find.textContaining('in Sunny Meadow'), findsWidgets);
+    await h.shot('town-days');
+    await h.tap('OK', exact: true);
+    await h.tap('Neighbours', exact: true);
+    expect(find.text('Neighbour towns'), findsOneWidget);
+    await h.shot('neighbours');
+    await h.tap('OK', exact: true);
+
+    await h.tap('Build', exact: true);
+    await h.tap('Farm');
+    await h.tap('Vegetable patch');
+    await h.tap('Place it');
+    await h.settle();
+    await h.tap('Place here');
+    await h.tap('Let’s build');
+    await h.settle(700, 6);
+
+    // piece 1, right
+    await h.tile(h.flow.session.log.last.answer);
+    await h.settle(500, 3);
+
+    // the site check before piece 2: which holds more
+    expect(find.text('Site check'), findsOneWidget);
+    expect(find.text('Each stack is 10 bricks.'), findsOneWidget);
+    await h.shot('carts');
+    final pair = h.flow.content.checkBefore('B03-P2', 'B')!.firstPlay.options!;
+    final big = pair.reduce((a, b) => a > b ? a : b);
+    final small = pair.reduce((a, b) => a < b ? a : b);
+    await h.tile(small);
+    await h.shot('carts-wrong');
+    await h.tap('Fix it');
+    await h.tile(big);
+    expect(find.textContaining('Yes! Compare tens'), findsOneWidget);
+    await h.tap('Next');
+    await h.settle(500, 4);
+
+    // piece 2: wrong twice, so the fox works it through
+    final p2 = h.flow.session.log.last;
+    final wrong = tester
+        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
+        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
+        .where((v) => v != p2.answer)
+        .toList();
+    await h.tile(wrong.first);
+    expect(find.textContaining('Look at the bars again'), findsOneWidget);
+    await h.shot('off-piece');
+    await h.tap('Show me');
+    await h.tile(wrong.last);
+    expect(find.text('Next step'), findsOneWidget);
+    await h.shot('worked-steps');
+    await h.tap('Next step');
+    await h.tap('Next step');
+    await h.tap('Next step');
+    await h.tap('Build it');
+    await h.settle(500, 4);
+    expect(p2.outcome, 'taught');
+
+    // piece 3: take a break, then come back to it
+    await tester.tap(find.text('‹'));
+    await h.settle();
+    expect(find.text('Take a break?'), findsOneWidget);
+    await h.shot('take-a-break');
+    await h.tap('Back to town');
+    await h.settle(600, 6);
+    expect(find.textContaining('will wait for you'), findsOneWidget);
+    await h.shot('waiting');
+    await h.settle(800, 5);
+    final p = h.game.town.placed.single;
+    expect(p.stage, 2);
+    await tester.tapAt(h.game.town.placedBounds(p).center);
+    await h.settle();
+    expect(
+      find.textContaining('is waiting. Shall we build it?'),
+      findsOneWidget,
+    );
+    await h.tap('Let’s build');
+    await h.settle(700, 6);
+    for (var i = 0; i < 2; i++) {
+      await h.settle(400, 3);
+      await h.tile(h.flow.session.log.last.answer);
+    }
+    await h.settle(900, 8);
+    expect(
+      find.textContaining('The vegetable patch is finished!'),
+      findsOneWidget,
+    );
+    await h.shot('veg-finished');
+    await h.tap('Yay!');
+    expect(h.flow.state.built, contains('B03'));
+    expect(h.flow.session.checks.single.outcome, 'fixed');
+    await h.close();
+  });
+
+  testWidgets('sunset, goodnight and the grown-ups’ report', (tester) async {
+    final h = TownHarness(tester, 'night');
+    await h.open(startInTown: true, dayLength: Duration.zero);
+    await h.tap('Let’s go');
+    await h.settle(500, 3);
+    expect(find.text('Sunset in Sunny Meadow'), findsOneWidget);
+    await h.shot('sunset');
+    await h.tap('Goodnight');
+    await h.settle();
+    expect(find.text('Goodnight, Mayor!'), findsOneWidget);
+    await h.shot('goodnight');
+    final g = await tester.startGesture(
+      tester.getCenter(find.text('Grown-ups: hold 3 s')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 3));
+    await h.settle();
+    await g.up();
+    await h.settle();
+    expect(find.text('Today in Sunny Meadow'), findsOneWidget);
+    await h.shot('report');
+    await h.tap('Done');
+    await h.close();
+  });
+
+  testWidgets('band C types its answers; planks into tens and ones', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'bandc');
+    await h.open(band: 'C', tryCheck: 'planks');
+    await h.tap('Let’s go');
+    await h.settle(500, 3);
+    await h.tap('Hello!');
+    await h.tap('Show me');
+    await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
+    await h.settle();
+    await h.tap('Mayor\'s house');
+    await h.settle(500, 3);
+    await h.tap('Let’s build');
+    await h.settle(600, 5);
+    await h.tap('A part');
+    await h.settle(800, 5);
+
+    // walls: type the answer and Build
+    expect(find.byType(TextField), findsOneWidget);
+    await h.shot('typed-answer');
+    await tester.enterText(
+      find.byType(TextField),
+      '${h.game.site.truth.walls.round()}',
+    );
+    await h.settle(200, 1);
+    await h.tap('Build', exact: true);
+    await h.settle(600, 8);
+    if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
+    await h.settle(500, 3);
+
+    // before the roof: sort the planks
+    expect(find.text('Tens'), findsOneWidget);
+    await h.shot('planks');
+    for (var guard = 0; guard < 40; guard++) {
+      final items = find.byWidgetPredicate(
+        (w) => '${w.key}'.contains('plank-'),
+      );
+      if (items.evaluate().isEmpty) break;
+      final w = tester.widget(items.first);
+      final from = tester.getCenter(items.first);
+      // the zones move as they fill, so find the target afresh
+      final to =
+          tester.getCenter(
+            find.text('${w.key}'.contains('plank-ten') ? 'Tens' : 'Ones'),
+          ) +
+          const Offset(0, 30);
+      final gesture = await tester.startGesture(from);
+      await gesture.moveTo(from + (to - from) / 2);
+      await gesture.moveTo(to);
+      await gesture.up();
+      await h.settle(100, 1);
+    }
+    await h.settle(400, 3);
+    expect(find.textContaining('How many planks is that?'), findsOneWidget);
+    await h.shot('planks-total');
+    final total = h.flow.content
+        .checkToTry('planks', 'C')!
+        .firstPlay
+        .givens
+        .first;
+    await h.tile(total);
+    expect(find.textContaining('The planks are ready!'), findsOneWidget);
+    await h.tap('Next');
+    await h.settle(500, 4);
+    expect(find.textContaining('How tall is the roof?'), findsOneWidget);
+    await h.close();
+  });
+
+  testWidgets('the next planting peg', (tester) async {
+    final h = TownHarness(tester, 'pegs');
+    await h.open(tryCheck: 'pegs');
+    await h.tap('Let’s go');
+    await h.settle(500, 3);
+    await h.tap('Hello!');
+    await h.tap('Show me');
+    await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
+    await h.settle();
+    await h.tap('Mayor\'s house');
+    await h.settle(500, 3);
+    await h.tap('Let’s build');
+    await h.settle(600, 5);
+    await h.tap('A part');
+    await h.settle(800, 5);
+    await h.tile(h.game.site.truth.walls.round());
+    await h.settle(600, 4);
+    if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
+    await h.settle(500, 3);
+    final set = h.flow.content.checkToTry('pegs', 'B')!.firstPlay;
+    expect(find.textContaining('empty peg'), findsOneWidget);
+    await h.shot('pegs');
+    await h.tile(set.answer);
+    expect(find.textContaining('The peg is in!'), findsOneWidget);
+    await h.shot('peg-in');
+    await h.tap('Next');
+    await h.close();
+  });
+}

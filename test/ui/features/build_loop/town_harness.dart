@@ -1,0 +1,105 @@
+import 'dart:io';
+
+import 'package:auramath/ui/features/build_loop/flow/town_flow.dart';
+import 'package:auramath/ui/features/build_loop/game/town_game.dart';
+import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'shot_helper.dart';
+
+/// Test-only: the town screen on a phone-sized view, with helpers to tap
+/// what a child would tap, let the game's clock run, and (with TOWN_SHOTS
+/// set) save a picture of a step.
+class TownHarness {
+  TownHarness(this.tester, this.prefix);
+  final WidgetTester tester;
+  final String prefix;
+  final _boundary = GlobalKey();
+  final _screen = GlobalKey<TownScreenState>();
+  final _out = Platform.environment['TOWN_SHOTS'];
+  int _n = 0;
+
+  TownGame get game => _screen.currentState!.game!;
+  TownFlow get flow => _screen.currentState!.flow!;
+
+  Future<void> open({
+    String band = 'B',
+    bool startInTown = false,
+    Duration dayLength = const Duration(minutes: 30),
+    String? tryCheck,
+  }) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // an asset cached by an earlier test in this file belongs to that
+    // test's clock, and would never arrive on this one's
+    rootBundle.clear();
+    await tester.runAsync(loadNunito);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(393, 852),
+            padding: EdgeInsets.only(top: 50, bottom: 26),
+          ),
+          child: RepaintBoundary(
+            key: _boundary,
+            child: TownScreen(
+              key: _screen,
+              band: band,
+              startInTown: startInTown,
+              dayLength: dayLength,
+              tryCheck: tryCheck,
+              onHome: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(300, 8);
+  }
+
+  /// Real time for asset decoding, then frames on the game's clock.
+  Future<void> settle([int ms = 400, int rounds = 4]) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(Duration(milliseconds: ms));
+    }
+  }
+
+  Future<void> shot(String name) async {
+    _n++;
+    final out = _out;
+    if (out == null) return;
+    await saveShot(
+      tester,
+      _boundary,
+      '$out/$prefix-${_n.toString().padLeft(2, '0')}-$name.png',
+    );
+  }
+
+  Future<void> tap(String text, {bool exact = false}) async {
+    final f = exact ? find.text(text) : find.textContaining(text);
+    expect(f, findsWidgets, reason: 'looking for "$text"');
+    await tester.tap(f.last, warnIfMissed: false);
+    await settle();
+  }
+
+  Future<void> tile(int v) async {
+    final f = find.byKey(ValueKey('tile-$v'));
+    expect(f, findsOneWidget, reason: 'the answer card $v');
+    await tester.tap(f);
+    await settle(500, 6);
+  }
+
+  /// Unmounts the screen and lets every pending timer run out.
+  Future<void> close() async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 8));
+  }
+}

@@ -38,6 +38,7 @@ class TownFlow {
     required this.onLeaveTown,
     this.dayLength = const Duration(minutes: 30),
     this.offPiece = true,
+    this.tryCheck,
     math.Random? random,
   }) : _random = random ?? math.Random();
 
@@ -50,6 +51,10 @@ class TownFlow {
   final String band;
   final VoidCallback onLeaveTown;
   final Duration dayLength;
+
+  /// For trying a site check out: carts, pegs or planks. It then comes
+  /// before the roof of the mayor's house (which otherwise has none).
+  final String? tryCheck;
 
   /// A wrong answer still builds the piece, at the wrong size.
   final bool offPiece;
@@ -538,7 +543,8 @@ class TownFlow {
       var c = a[n];
       final key = keys[n];
       final check = n > 0 && _checkAt == null
-          ? content.checkBefore(c.def.id, band)
+          ? content.checkBefore(c.def.id, band) ??
+                (n == 1 ? content.checkToTry(tryCheck, band) : null)
           : null;
       if (check != null) {
         ui.stepCheck(name, n, count);

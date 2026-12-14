@@ -24,6 +24,7 @@ class TownScreen extends StatefulWidget {
     this.band = 'B',
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
+    this.tryCheck,
     this.mayorName = 'Mayor',
     this.avatarAsset = 'assets/images/detective_girl.jpg',
   });
@@ -38,6 +39,9 @@ class TownScreen extends StatefulWidget {
 
   /// How long a town day lasts before sunset.
   final Duration dayLength;
+
+  /// For trying a site check out: carts, pegs or planks.
+  final String? tryCheck;
   final String mayorName, avatarAsset;
 
   @override
@@ -72,6 +76,7 @@ class TownScreenState extends State<TownScreen> {
       content: content,
       band: widget.band,
       dayLength: widget.dayLength,
+      tryCheck: widget.tryCheck,
       onLeaveTown: widget.onHome,
     );
     game.onTick = flow.tick;
