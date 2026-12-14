@@ -537,6 +537,8 @@
   "@guMonthChartLater": {"placeholders": {"name": {"type": "String"}}},
   "kidMyTrail": "My trail",
   "kidMyBadges": "My badges",
+  "kidVisitTown": "Visit the town",
+  "@kidVisitTown": {"description": "DRAFT, dev build_loop slice: the entry from Home to the build-loop town."},
   "kidForGrownUps": "Family area",
   "kidHome": "Home",
   "kidWelcomeBack": "Welcome back, {name}!",

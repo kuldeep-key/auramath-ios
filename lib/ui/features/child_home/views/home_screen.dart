@@ -25,6 +25,7 @@ class HomeScreen extends StatefulWidget {
     this.badges = true,
     this.casebook = false,
     this.play = Paths.lessonNext,
+    this.townPath,
     this.moment,
     this.avatar,
     this.lookId,
@@ -71,6 +72,10 @@ class HomeScreen extends StatefulWidget {
 
   /// Where Keep going leads: the next case, or Choose today (LES-14).
   final String play;
+
+  /// The build-loop town (QST build_loop, dev slice): a flagged entry. Null
+  /// (flag off) renders nothing, so Home is unchanged.
+  final String? townPath;
 
   /// What to celebrate on arriving (REW-01's session badge), in place of
   /// some of the big portrait.
@@ -194,6 +199,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             onPressed: () => context.go(play),
           ),
+          if (widget.townPath case final town?)
+            AuraButton(
+              key: const Key('visitTown'),
+              label: l.kidVisitTown,
+              color: AuraButtonColor.white,
+              leading: const Icon(Icons.location_city_rounded, size: 24),
+              onPressed: () => context.push(town),
+            ),
           // Every child button has its picture (JRN-02, audit 1 Dec): beside
           // the words in a full-width button or where there is room (iPad),
           // above them in a half-width button on a phone.

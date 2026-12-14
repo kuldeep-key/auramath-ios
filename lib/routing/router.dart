@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../data/services/voice.dart';
 import '../deps.dart';
+import '../ui/features/build_loop/build_loop_routes.dart';
 import '../ui/features/child_home/child_routes.dart';
 import '../ui/features/grown_ups/grown_up_routes.dart';
 import '../ui/features/pairing/pairing_routes.dart';
@@ -46,6 +47,7 @@ GoRouter buildRouter(Deps deps, {String? initialLocation}) => GoRouter(
     ...grownUpRoutes(deps),
     ...lessonRoutes(deps),
     ...quickSumsRoutes(deps),
+    ...buildLoopRoutes(deps),
   ],
 );
 

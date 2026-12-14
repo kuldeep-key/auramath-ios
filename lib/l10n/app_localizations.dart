@@ -2680,6 +2680,12 @@ abstract class AppLocalizations {
   /// **'My badges'**
   String get kidMyBadges;
 
+  /// DRAFT, dev build_loop slice: the entry from Home to the build-loop town.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit the town'**
+  String get kidVisitTown;
+
   /// No description provided for @kidForGrownUps.
   ///
   /// In en, this message translates to:

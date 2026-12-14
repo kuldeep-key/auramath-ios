@@ -400,6 +400,8 @@ List<RouteBase> childRoutes(Deps deps) {
                 play: deps.flags.on('quick_sums')
                     ? Paths.chooseToday
                     : Paths.lessonNext,
+                // build_loop dev slice: a flagged entry to the town
+                townPath: deps.flags.on('build_loop') ? Paths.buildLoop : null,
               ),
             ),
           ),

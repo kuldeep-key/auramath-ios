@@ -1520,6 +1520,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kidMyBadges => 'My badges';
 
   @override
+  String get kidVisitTown => 'Visit the town';
+
+  @override
   String get kidForGrownUps => 'Family area';
 
   @override
