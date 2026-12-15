@@ -466,6 +466,8 @@ class TownFlow {
       }
     }
     if (visiting) {
+      // no counts for a grown-up: the signs keep their hammers only
+      town.tagCounts = false;
       _look();
       return;
     }

@@ -144,6 +144,8 @@ void main() {
     await tester.tapAt(h.game.town.placedBounds(patch).center);
     await h.settle(200, 2);
     expect(find.text('Vegetable patch, still being built'), findsOneWidget);
+    // and its sign on the map is the hammer alone: no "2/4" for a grown-up
+    expect(h.game.town.tagCounts, isFalse);
     expect(find.textContaining('Let’s build'), findsNothing);
     expect(h.flow.ui.building, false);
     await h.shot('named');
