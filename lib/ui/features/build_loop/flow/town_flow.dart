@@ -1395,10 +1395,21 @@ class TownFlow {
     final t = content.item(e.id);
     if (e.done) {
       final crop = content.cropOf(e.id);
-      if (crop != null && e.ready) {
+      if (crop == null) {
+        await _learn(t);
+      } else if (e.ready) {
         await _pick(e, t, crop);
       } else {
-        await _learn(t);
+        // still growing: say so, and how far along
+        final line = (e.crop ?? 0) < 1
+            ? 'The ${crop.name} have just come up. They need a little longer.'
+            : 'The ${crop.name} are nearly ready to pick!';
+        unawaited(ui.ask(line));
+        unawaited(
+          wait(2600).then((_) {
+            if (ui.helper?.text == line) ui.hideHelper();
+          }),
+        );
       }
       return;
     }

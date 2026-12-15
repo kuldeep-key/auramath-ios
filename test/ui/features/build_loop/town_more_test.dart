@@ -112,18 +112,26 @@ void main() {
     expect(p.crop, isNotNull);
     expect(p.ready, isFalse);
     await h.shot('sprouts');
-    // tapped while it grows, it is the patch's own page, not a picking
+    // tapped while it grows, the fox says how far along it is
     await tester.tapAt(h.game.town.placedBounds(p).center);
     await h.settle();
     expect(find.textContaining('are ready!'), findsNothing);
-    await h.tap('Back');
-    await h.settle();
+    expect(find.textContaining('have just come up'), findsOneWidget);
+    await h.settle(800, 5);
 
     // it grows on the town's own clock: leaves, then carrots to pick
     h.game.town.cropStageSeconds = 2;
     await h.settle(500, 3);
     expect(p.crop, inInclusiveRange(0.5, 1.5));
     await h.shot('leaves');
+    h.game.town.cropStageSeconds = 600;
+    final leafy = p.crop!;
+    if (leafy < 1) p.crop = 1.2;
+    await tester.tapAt(h.game.town.placedBounds(p).center);
+    await h.settle();
+    expect(find.textContaining('nearly ready to pick'), findsOneWidget);
+    await h.settle(800, 5);
+    h.game.town.cropStageSeconds = 2;
     await h.settle(500, 6);
     expect(p.ready, isTrue);
     await h.shot('ready');
