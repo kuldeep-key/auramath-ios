@@ -2482,6 +2482,18 @@ abstract class AppLocalizations {
   /// **'Name, age and grade'**
   String get guLearningEditBody;
 
+  /// DRAFT, dev build_loop slice: on the child's page in the Family area, opens their town to look at.
+  ///
+  /// In en, this message translates to:
+  /// **'See {name}\'s town'**
+  String guTownLink(String name);
+
+  /// No description provided for @guTownLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What {name} has built in Sunny Meadow'**
+  String guTownLinkBody(String name);
+
   /// No description provided for @guChildDoing.
   ///
   /// In en, this message translates to:

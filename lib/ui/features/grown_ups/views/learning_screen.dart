@@ -38,11 +38,16 @@ class LearningScreen extends StatelessWidget {
     required this.childId,
     required this.family,
     required this.repo,
+    this.town = false,
   });
 
   final String childId;
   final FamilyRepository family;
   final GrownUpRepository repo;
+
+  /// Flag `build_loop` (off by default): a row opens the child's town, to
+  /// look at.
+  final bool town;
 
   @override
   Widget build(BuildContext context) => Loaded<(Child, List<LearningType>)>(
@@ -92,6 +97,15 @@ class LearningScreen extends StatelessWidget {
                       ],
                     ),
             ),
+            if (town) ...[
+              const SizedBox(height: 12),
+              NavRow(
+                icon: Icons.holiday_village_rounded,
+                label: l.guTownLink(child.name),
+                detail: l.guTownLinkBody(child.name),
+                onTap: () => context.push(Paths.childTown(child.id)),
+              ),
+            ],
             if (types.isNotEmpty) ...[
               PartLabel(l.guChildJourney(child.name)),
               for (final t in types) ...[

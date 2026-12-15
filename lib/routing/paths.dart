@@ -157,6 +157,10 @@ abstract final class Paths {
       '/grown-ups/children/$childId/edit';
   static String book(String childId) => '/grown-ups/children/$childId/book';
 
+  /// The child's town, to look at (dev slice, flag `build_loop`).
+  static String childTown(String childId) =>
+      '/grown-ups/children/$childId/town';
+
   /// The last five session notes (PAR-12, flag `recent_notes_in_app`).
   static String notes(String childId) => '/grown-ups/children/$childId/notes';
   static String plan(String childId) => '/grown-ups/children/$childId/plan';

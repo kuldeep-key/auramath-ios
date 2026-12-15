@@ -33,10 +33,17 @@ class TownScreen extends StatefulWidget {
     this.dayFor,
     this.tryCheck,
     this.now,
+    this.visitOf,
   });
 
-  /// Back to the app's Home (the tab bar's Home, and from Goodnight).
+  /// Back to the app's Home (the tab bar's Home, and from Goodnight); for
+  /// a grown-up looking in, back to where they came from.
   final VoidCallback onHome;
+
+  /// A grown-up looking at a child's town from the Family area: the
+  /// child's name. The town is shown as it stands, to look round: no
+  /// story, no builds, and nothing is saved. Null: the child's own town.
+  final String? visitOf;
 
   /// Where the town is kept (the phone and the server); null keeps
   /// nothing.
@@ -70,6 +77,13 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   final _helperKey = GlobalKey();
   double _lastScale = 1;
 
+  // a grown-up looking in
+  bool _reached = true;
+  double _cardHeight = 0;
+  String? _caption;
+  bool _captionOn = false;
+  Timer? _captionTimer;
+
   TownFlow? get flow => _flow;
   TownGame? get game => _game;
 
@@ -84,9 +98,20 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     final sprites = await TownSprites.open();
     final content = await TownContent.load();
     final repo = widget.repository;
-    final kept = repo == null ? null : await repo.load(widget.childId);
+    final visiting = widget.visitOf != null;
+    final child = widget.childId;
+    Map<String, Object?>? kept;
+    var reached = true;
+    if (repo != null && visiting && child != null) {
+      // read only: looking writes nothing and sends nothing
+      final got = await repo.look(child);
+      kept = got.state;
+      reached = got.reached;
+    } else if (repo != null) {
+      kept = (await repo.load(child)).state;
+    }
     var band = widget.band;
-    if (band == null && widget.childAge != null) {
+    if (!visiting && band == null && widget.childAge != null) {
       try {
         band = content.bandForAge(
           await widget.childAge!().timeout(const Duration(seconds: 3)),
@@ -96,7 +121,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       }
     }
     var day = widget.dayLength;
-    if (widget.dayFor != null) {
+    if (!visiting && widget.dayFor != null) {
       try {
         day = await widget.dayFor!().timeout(const Duration(seconds: 5));
       } on Object {
@@ -114,11 +139,17 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
-      saved: kept?.state,
-      onSave: repo == null ? null : (s) => repo.save(widget.childId, s),
-      valley: repo == null ? null : () => repo.valley(widget.childId),
+      saved: kept,
+      onSave: repo == null || visiting
+          ? null
+          : (s) => repo.save(widget.childId, s),
+      valley: repo == null || visiting
+          ? null
+          : () => repo.valley(widget.childId),
+      visiting: visiting,
       now: widget.now,
     );
+    _reached = reached;
     game.onTick = flow.tick;
     unawaited(game.kitReady.then((_) => flow.kitReady()));
     setState(() {
@@ -144,10 +175,27 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _captionTimer?.cancel();
     _flow?.dispose();
     unawaited(widget.repository?.flush());
     ui.dispose();
     super.dispose();
+  }
+
+  /// Someone looking in tapped the map: what is there, in words, for a
+  /// moment.
+  void _nameAt(Offset p) {
+    final name = _flow?.nameAt(p);
+    _captionTimer?.cancel();
+    setState(() {
+      if (name != null) _caption = name;
+      _captionOn = name != null;
+    });
+    if (name != null) {
+      _captionTimer = Timer(const Duration(milliseconds: 2600), () {
+        if (mounted) setState(() => _captionOn = false);
+      });
+    }
   }
 
   /// The lesson panel has a new height (told at every step of a resize).
@@ -179,11 +227,26 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     final game = _game, flow = _flow;
     final voice = ReadAloud.maybeOf(context);
     ui.speaker = voice?.say;
-    if (game == null || flow == null) {
-      return const ColoredBox(color: TownColors.water);
-    }
+    // the town fades in over the sky it waited on, never pops
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 320),
+      child: game == null || flow == null
+          ? const ColoredBox(
+              key: ValueKey('town-sky'),
+              color: TownColors.water,
+              child: SizedBox.expand(),
+            )
+          : KeyedSubtree(
+              key: const ValueKey('town-open'),
+              child: _town(context, game, flow),
+            ),
+    );
+  }
+
+  Widget _town(BuildContext context, TownGame game, TownFlow flow) {
     final pad = MediaQuery.paddingOf(context);
     final sat = pad.top, sab = pad.bottom;
+    final visitOf = widget.visitOf;
     return ListenableBuilder(
       listenable: ui,
       builder: (context, _) {
@@ -264,7 +327,12 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                             game.town.panEnd(d.velocity.pixelsPerSecond);
                           },
                           onTapUp: (d) {
-                            if (game.town.visible) flow.tapMap(d.localPosition);
+                            if (!game.town.visible) return;
+                            if (visitOf != null) {
+                              _nameAt(d.localPosition);
+                            } else {
+                              flow.tapMap(d.localPosition);
+                            }
                           },
                           child: GameWidget(game: game),
                         ),
@@ -321,6 +389,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                             ui: ui,
                             onHome: () => game.town.goHome(),
                             onLeave: flow.leave,
+                            visiting: visitOf != null,
                           ),
                         ),
                       ),
@@ -342,7 +411,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeOutBack,
                       right: 12,
-                      bottom: sab + (ui.zoomUp ? 112 : 24),
+                      // clear of the tab bar, or of the card of someone
+                      // looking in
+                      bottom: visitOf != null
+                          ? sab + 22 + _cardHeight
+                          : sab + (ui.zoomUp ? 112 : 24),
                       child: IgnorePointer(
                         ignoring: !ui.zoomCtl,
                         child: AnimatedOpacity(
@@ -356,18 +429,58 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    // tab bar
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom: sab + 10,
-                      child: AnimatedSlide(
-                        offset: Offset(0, ui.tabBar ? 0 : 1.6),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutBack,
-                        child: TownTabBar(flow: flow),
+                    // tab bar (the child's; not there for someone looking in)
+                    if (visitOf == null)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: sab + 10,
+                        child: AnimatedSlide(
+                          offset: Offset(0, ui.tabBar ? 0 : 1.6),
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          child: TownTabBar(flow: flow),
+                        ),
                       ),
-                    ),
+                    // a grown-up looking in: whose town, and what is in it
+                    if (visitOf != null) ...[
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: sab + 10,
+                        child: SizeReporter(
+                          onChange: (s) {
+                            if (mounted && s.height != _cardHeight) {
+                              setState(() => _cardHeight = s.height);
+                            }
+                          },
+                          child: VisitCard(
+                            name: visitOf,
+                            made: flow.made,
+                            reached: _reached,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 76,
+                        right: 76,
+                        bottom: sab + 22 + _cardHeight,
+                        child: IgnorePointer(
+                          child: AnimatedSlide(
+                            offset: Offset(0, _captionOn ? 0 : 0.3),
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedOpacity(
+                              opacity: _captionOn ? 1 : 0,
+                              duration: const Duration(milliseconds: 220),
+                              child: Center(
+                                child: VisitCaption(text: _caption ?? ''),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     // bar plate and number bond
                     if (view != null)
                       AnimatedPositioned(

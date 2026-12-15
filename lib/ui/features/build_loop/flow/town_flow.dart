@@ -46,6 +46,7 @@ class TownFlow {
     this.saved,
     this.onSave,
     this.valley,
+    this.visiting = false,
     DateTime Function()? now,
     math.Random? random,
   }) : _random = random ?? math.Random(),
@@ -81,6 +82,11 @@ class TownFlow {
 
   /// The valley this week, from the server (the neighbour towns' stars).
   final Future<Valley?> Function()? valley;
+
+  /// A grown-up looking in from the Family area: the town as it stands,
+  /// to look round. No story, no builds, no clock, and nothing is kept,
+  /// so looking can never change the child's town.
+  final bool visiting;
   final math.Random _random;
   final DateTime Function() _now;
 
@@ -218,6 +224,7 @@ class TownFlow {
   );
 
   void save() {
+    if (visiting) return;
     _lastSave = _clock.elapsedMilliseconds;
     onSave?.call(snapshot());
   }
@@ -353,6 +360,7 @@ class TownFlow {
 
   /// A tap on the map that wasn't a drag.
   void tapMap(Offset p) {
+    if (visiting) return;
     final hit = town.placedAt(p);
     if (hit != null) {
       _tapPlaced(hit);
@@ -383,7 +391,7 @@ class TownFlow {
     // in free play too: the demo sent the child back to the house by way
     // of its own home screen, which the app's Home has replaced
     final home = onTown && !ui.building && !ui.goodnight && !town.plotOnScreen;
-    final tab = _freePlay && onTown && !_busy && !ui.building;
+    final tab = !visiting && _freePlay && onTown && !_busy && !ui.building;
     final zoom =
         onTown &&
         !ui.building &&
@@ -394,7 +402,9 @@ class TownFlow {
         ui.helper == null;
     final r = town.zoomRange;
     final up = _freePlay && !_busy;
+    // someone looking in always has the way back
     final leave =
+        visiting ||
         onTown && !_freePlay && !ui.building && !ui.goodnight && !ui.sheetOpen;
     if (home != ui.homeBtn ||
         leave != ui.leaveBtn ||
@@ -414,7 +424,8 @@ class TownFlow {
         ..change();
     }
     town.zoomable = zoom;
-    town.cropsGrow = _started && !_night;
+    // (a grown-up looking in sees the crops as they were left)
+    town.cropsGrow = _started && !_night && !visiting;
     // time played is kept as it passes, so closing the app loses none
     if (_started && !_night && _clock.elapsedMilliseconds - _lastSave > 20000) {
       save();
@@ -454,6 +465,10 @@ class TownFlow {
         debugPrint('town not restored: $e');
       }
     }
+    if (visiting) {
+      _look();
+      return;
+    }
     _clock.start();
     _recordVisit();
     if (state.built.contains('B01') || (j == null && startInTown)) {
@@ -477,6 +492,63 @@ class TownFlow {
       _arrive();
     }
     save();
+  }
+
+  // ── a grown-up looking in ──
+
+  void _look() {
+    _houseDrawn = true;
+    final done = state.built.contains('B01');
+    final spec = done
+        ? _doneHouse
+        : _savedPieces > 0
+        ? _savedHouse
+        : null;
+    game.kitReady.then(
+      (_) => town.drawHouse(spec, site: !done && spec != null),
+    );
+    ui.change();
+  }
+
+  /// A build's name; null for one this app no longer has.
+  String? _nameOf(String id) {
+    try {
+      return _buildLabel(id);
+    } on StateError {
+      return null;
+    }
+  }
+
+  /// What stands in the town, by name: finished, and still being built.
+  /// Names only: nothing here counts or scores the child (PAR-03).
+  ({List<String> built, List<String> building}) get made {
+    final done = <String>{for (final b in _builds) b.id, ...state.built};
+    return (
+      built: [for (final id in done) ?_nameOf(id)],
+      building: [
+        if (!state.built.contains('B01') && _savedPieces > 0) ?_nameOf('B01'),
+        for (final p in town.placed)
+          if (!p.done) ?_nameOf(p.id),
+      ],
+    );
+  }
+
+  /// What a tap on the map lands on, in words, for someone looking in.
+  String? nameAt(Offset p) {
+    final hit = town.placedAt(p);
+    if (hit != null) {
+      final name = _nameOf(hit.id);
+      if (name == null) return null;
+      return hit.done ? name : '$name, still being built';
+    }
+    if (town.hitsPlot(p)) {
+      final name = _buildLabel('B01');
+      if (state.built.contains('B01')) return name;
+      return _savedPieces > 0
+          ? '$name, still being built'
+          : 'The plot for the mayor’s house';
+    }
+    return town.badgeAt(p)?.name;
   }
 
   void _recordVisit() {

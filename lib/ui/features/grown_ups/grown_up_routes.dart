@@ -6,10 +6,13 @@ import '../../../data/repositories/problem_report_repository.dart';
 import '../../../data/repositories/recent_notes_repository.dart';
 import '../../../data/repositories/report_email_repository.dart';
 import '../../../data/repositories/setup_repository.dart';
+import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
+import '../../core/motion/screen_motion.dart';
 import 'views/add_child_screen.dart';
 import 'views/book_screen.dart';
+import 'views/child_town_screen.dart';
 import 'views/consent_screens.dart';
 import 'views/edit_child_screen.dart';
 import 'views/email_frequency_screen.dart';
@@ -40,6 +43,8 @@ List<RouteBase> grownUpRoutes(Deps deps) {
   final repo = GrownUpRepository(deps.client, deps.store);
   final family = deps.family;
   final email = ReportEmailRepository(deps.client);
+  // read only from here: a grown-up looks at a town, never changes it
+  final town = TownRepository(deps.client, deps.store);
   String child(GoRouterState s) => s.pathParameters['childId']!;
   return [
     GoRoute(
@@ -178,8 +183,21 @@ List<RouteBase> grownUpRoutes(Deps deps) {
     ),
     GoRoute(
       path: '/grown-ups/children/:childId/learning',
-      builder: (_, s) =>
-          LearningScreen(childId: child(s), family: family, repo: repo),
+      builder: (_, s) => LearningScreen(
+        childId: child(s),
+        family: family,
+        repo: repo,
+        town: deps.flags.on('build_loop'),
+      ),
+    ),
+    GoRoute(
+      path: '/grown-ups/children/:childId/town',
+      redirect: (_, _) => deps.flags.on('build_loop') ? null : Paths.grownUps,
+      pageBuilder: (_, s) => MotionPage(
+        key: s.pageKey,
+        arrive: Arrive.fade,
+        child: ChildTownScreen(childId: child(s), family: family, town: town),
+      ),
     ),
     GoRoute(
       path: '/grown-ups/children/:childId/edit',
