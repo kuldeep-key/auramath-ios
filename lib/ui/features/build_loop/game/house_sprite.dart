@@ -4,9 +4,9 @@ import 'dart:ui';
 import 'town_sprites.dart';
 
 // The mayor's house, drawn from its three sizes: walls, roof and chimney,
-// each as tall as the child's answer made it (the demo's `Rr`). Two views
-// share the art: 'i' is the isometric house on the map, 'g' is the
-// front-on house on the building site.
+// each as tall as the child's answer made it (the demo's `Rr`): the
+// front-on house on the building site ('g'). On the map the house is
+// [MapHouse]: Apoorv's clay house, one picture a stage.
 
 class HouseSpec {
   const HouseSpec({this.walls, this.roof, this.chimneyTop, this.done = false});
@@ -103,4 +103,31 @@ class HouseSprite {
       yield '$view-chim-$n';
     }
   }
+}
+
+/// The mayor's house on the map, in Apoorv's clay art: the roped-off
+/// site, then the walls, the roof and the chimney as each is built, and
+/// the finished house. (Stand-ins cut from his preview sheet of 15 Dec;
+/// the stages are drawn from a little further round than the finished
+/// house, so the last change is a cross-fade.)
+abstract final class MapHouse {
+  static const site = 'n-house-site';
+  static const keys = [
+    site,
+    'n-house-walls',
+    'n-house-roof',
+    'n-house-chim',
+    'n-house',
+  ];
+
+  /// The picture for a house built this far, or null before the walls.
+  static String? art(HouseSpec e) => e.walls == null
+      ? null
+      : e.roof == null
+      ? 'n-house-walls'
+      : e.chimneyTop == null
+      ? 'n-house-roof'
+      : e.done
+      ? 'n-house'
+      : 'n-house-chim';
 }

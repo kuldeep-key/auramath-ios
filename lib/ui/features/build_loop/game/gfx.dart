@@ -3,14 +3,14 @@ import 'dart:ui';
 
 import 'package:flutter/painting.dart' show Alignment, LinearGradient;
 
-// Drawing helpers for the town, ported from the v5 demo's renderer so the
-// Flame town matches it shape for shape: the isometric projection, the
-// palette, the soft top-left-lit gradient every solid is filled with, and
-// rounded polygons.
+// Drawing helpers for the town, ported from the v5 demo's renderer: the
+// isometric projection, the soft top-left-lit gradient every solid is
+// filled with, and rounded polygons.
 
-/// The town palette (the demo's `k`).
+/// The town palette. The ground colours (grass, path, water, sand, haze)
+/// are read off Apoorv's town mock of 15 Dec; the rest are the demo's.
 abstract final class TownColors {
-  static const grass = Color(0xFF74C64A);
+  static const grass = Color(0xFF72BF41);
   static const grassDk = Color(0xFF62B53D);
   static const meadow = Color(0xFF8ED35A);
   static const tuft = Color(0xFF3A8A2A);
@@ -19,8 +19,11 @@ abstract final class TownColors {
   static const dirtDk = Color(0xFFC2914F);
   static const soil = Color(0xFFB88A5C);
   static const soilDk = Color(0xFF93683F);
-  static const water = Color(0xFF6CC8F0);
-  static const path = Color(0xFFEADFC8);
+  static const water = Color(0xFFAED4DC);
+  static const shore = Color(0xFFC9E3E8);
+  static const haze = Color(0xFFA9C984);
+  static const lawn = Color(0xFFA9DD7E);
+  static const path = Color(0xFFF2DCB8);
   static const wood = Color(0xFFD79F63);
   static const woodDk = Color(0xFFA8743F);
   static const stone = Color(0xFFE4DED2);
@@ -38,7 +41,7 @@ abstract final class TownColors {
   static const white = Color(0xFFFFFFFF);
   static const blueprint = Color(0xFF5B8DEF);
   static const blueprintStroke = Color(0xFF3D73DB);
-  static const sand = Color(0xFFF3E2B8);
+  static const sand = Color(0xFFE3CCA2);
   static const shadow = Color(0xFF3A2A1A);
 }
 
@@ -87,6 +90,15 @@ Paint clay(Color c, Rect bounds, {double alpha = 1}) {
 
 Paint flat(Color c, [double alpha = 1]) =>
     Paint()..color = c.withValues(alpha: alpha);
+
+/// A clay ball: a round thing lit from the top-left.
+Paint ball(Color c, Offset centre, double r) => Paint()
+  ..shader = Gradient.radial(
+    centre + Offset(-r * 0.35, -r * 0.42),
+    r * 1.55,
+    [tint(c, 0.2), c, shade(c, 0.78)],
+    const [0, 0.5, 1],
+  );
 
 /// A polygon with every corner rounded by [r] (the demo's `roundShape`).
 Path roundPoly(List<Offset> pts, double r) {

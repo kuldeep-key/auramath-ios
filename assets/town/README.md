@@ -25,3 +25,27 @@ filters render): 2× for map and catalogue sprites, 1.5× for the
 front-on house, 1× for the carts. To refresh: take the SVGs from the
 design source, render each at its `w × h` from `sprites.json` times
 that scale, and keep the file names.
+
+## Stand-in clay art (15 Dec 2026)
+
+The map now wears the look of Apoorv's town mock. He has shared it only
+as preview pictures (one town mock and two sheets), not as files, so
+what is here is a stand-in until the real files come:
+
+- `clay/n-house*.webp` (the mayor's house on the map: site, walls, roof,
+  chimney, finished), `clay/n-folk-*.webp`, `clay/n-hen-*.webp`, and
+  `cat/cat-cottage.webp`, `cat/cat-carousel.webp` are cut out of the
+  preview sheets (backdrop cleared, anchors set by eye in
+  `data/sprites.json`). They are sheet resolution, so they soften when
+  the map is zoomed right in.
+- The ground, the lanes, the river, the haze and the scenery (trees,
+  bushes, beds, flowers, stones, lamps) are drawn in code
+  (`game/town_world.dart`, `game/kit_art.dart`) after the mock.
+- Everything else is still the demo's art: the front-on house on the
+  building site, every other catalogue build, and the stages of the
+  cottage and the carousel (only their finished pictures are new).
+  The old map house parts (`clay/i-*`) and kit (`clay/i-kit-*`) are no
+  longer drawn; they stay until the real files replace this.
+
+When the real files come: keep the keys, replace the files, and set each
+anchor in `sprites.json`.

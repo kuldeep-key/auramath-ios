@@ -5,15 +5,17 @@ import 'package:flutter/painting.dart';
 
 import 'gfx.dart';
 import 'house_sprite.dart';
+import 'kit_art.dart';
 import 'town_sprites.dart';
 import 'tweens.dart';
 
 // The town: Sunny Meadow, an isometric world you drag and pinch around.
-// Ported from the v5 demo's town renderer, tile for tile: the island of
-// grass tiles with tufts, the river and the lane with its bridge, the
-// scatter of trees, bushes and flower beds, the well, the clouds over
-// land nobody has explored, the region signs, the mayor's plot, and any
-// building the child has placed.
+// The land is the v5 demo's, tile for tile (the island, the river, the
+// lane with its bridge, the plots, the regions and their signs); the look
+// is Apoorv's town mock of 15 Dec: flat bright grass in the town and a
+// soft haze over the land nobody has explored, two cream lanes meeting in
+// a little square, bushes along them, clay trees, and his clay house on
+// the mayor's plot.
 
 /// The mayor's plot (the demo's `I`), in tiles.
 const mayorPlot = (i: 11, j: 9);
@@ -55,7 +57,53 @@ double _island(int e, int t) {
 bool _onIsland(int e, int t) => _island(e, t) <= 1;
 bool _isBeach(int e, int t) => _island(e, t) > 0.86;
 bool _inTown(int e, int t) => (e - t).abs() <= 4 && e + t >= 8 && e + t <= 33;
-bool _isLane(int e, int t) => e == mayorPlot.i + 2 && t >= 1 && t <= 29;
+bool _isLane(int e, int t) =>
+    (e == mayorPlot.i + 2 && t >= 1 && t <= 29) ||
+    (t == _crossLane && e >= 1 && e <= 17);
+
+/// The townsfolk and the hens: Apoorv's clay figures (cut from his preview
+/// sheet, so they stand still for now), and where each stands, in world
+/// units.
+const folk = [
+  ('n-folk-b', 52.6, 51.4),
+  ('n-folk-c', 54.4, 39.0),
+  ('n-hen-a', 37.4, 54.6),
+  ('n-hen-b', 40.6, 56.8),
+  ('n-hen-c', 36.6, 58.4),
+];
+
+/// The mayor, who comes to the door when the house is finished.
+const mayorArt = 'n-folk-a';
+
+/// The row the second lane runs along: one clear of the mayor's plot, so
+/// the house has a front garden and the square is not on its doorstep.
+const _crossLane = 12;
+
+/// Where the river runs, in world px down the screen (it is a soft band,
+/// a little wider than its tiles).
+bool _inRiver(double wx, double wy) {
+  final y = (wx + wy) * 4;
+  return y > 468 && y < 540;
+}
+
+/// The garden round a plot: what stands where, in units from the plot's
+/// back corner (the plot itself is 8 by 8, and the row in front of it is
+/// kept clear for this).
+const _garden = [
+  ('bush-a', 1.4, -1.4),
+  ('bush-c', 4.4, -1.8),
+  ('bed-b', 7.2, -1.6),
+  ('bush-a', -1.2, 1.6),
+  ('bush-b', -1.8, 4.6),
+  ('bed-a', -1.6, 7.4),
+  ('flowers-b', 7.9, 3.0),
+  ('stones', 0.3, 8.0),
+  ('stones', 0.2, 10.2),
+  ('flowers-a', 2.6, 9.2),
+  ('bed-a', 5.0, 10.4),
+  ('bush-a', 7.9, 6.6),
+  ('flowers-b', 7.4, 9.2),
+];
 bool _isRiver(int e, int t) => e + t == 30 || e + t == 31;
 bool _isFarBank(int e, int t) => e + t >= 34 && (e - t).abs() <= 6;
 bool _isLake(int e, int t) =>
@@ -119,13 +167,12 @@ class _Construction {
 
 class TownWorld {
   TownWorld(this.sprites, this.tweens) {
-    house = HouseSprite(sprites, 'i');
-    ghost = HouseSprite(sprites, 'i');
     _build();
   }
 
   final TownSprites sprites;
   final Tweens tweens;
+  final kit = KitArt();
 
   // ── camera: screen = world * scale + (x, y) ──
   double x = 0, y = 0, scale = _homeZoom;
@@ -144,14 +191,17 @@ class TownWorld {
 
   // ── scene ──
   late final ui.Picture _ground;
-  late final ui.Picture _decor; // river fence + the well
   final List<_Prop> _props = [];
   bool _dressed = false;
   final List<Placed> placed = [];
   final List<_Construction> _sites = [];
-  late final HouseSprite house;
-  late final HouseSprite ghost;
   HouseSpec? _houseSpec;
+
+  // the house's picture now, the one it is changing from, and how far the
+  // change has got (0..1): a stage is never swapped in at a stroke
+  String? _art, _artWas;
+  double _artMix = 1;
+  bool _artSet = false;
   bool _houseShown = false;
   bool _ghostSite = false;
   double ghostDy = 0, ghostAlpha = 1;
@@ -173,7 +223,6 @@ class TownWorld {
 
   // celebrate
   double? _celebrateT;
-  HouseSpec? _celebrateSpec;
 
   // calm disc under a building being built
   Placed? _calm;
@@ -200,105 +249,22 @@ class TownWorld {
 
     final rec = ui.PictureRecorder();
     final g = Canvas(rec);
-    final rnd = Lcg(11);
-    Color zone(Color c, int e, int t) => _inTown(e, t) ? c : tint(c, 0.38);
     for (final (e, n) in tiles) {
-      final base = _isRiver(e, n) || _isLake(e, n)
-          ? TownColors.water
-          : _isBeach(e, n)
-          ? TownColors.sand
-          : mix(
-              TownColors.grass,
-              TownColors.meadow,
-              (_isFarBank(e, n) ? 0.45 : 0.15) + 0.3 * _wave(e, n),
-            );
-      _tile(g, e, n, zone(base, e, n), 1);
-      if (_isPlot(e, n)) {
-        _tile(g, e, n, TownColors.dirtDk, 0.35);
-      } else if (!(_isLane(e, n) ||
-          _isRiver(e, n) ||
-          _isLake(e, n) ||
-          _isBeach(e, n))) {
-        _tufts(g, e, n, _inTown(e, n) ? 3 : 1, rnd, _inTown(e, n) ? 1 : 0.45);
-      }
+      _tile(g, e, n, _isBeach(e, n) ? TownColors.sand : TownColors.grass, 1);
     }
-    // the lane, in three runs, and the bridge over the river
-    void strip(double a, double b, double r, double i, Color c) =>
-        g.drawPath(poly([iso(a, r), iso(b, r), iso(b, i), iso(a, i)]), flat(c));
-    final s = mayorPlot.i * 4 + 8.0;
-    for (final (from, to, far) in [
-      (6.0, 32.8, false),
-      (46.5, 65.5, false),
-      (78.5, 116.0, true),
-    ]) {
-      Color f(Color c) => far ? tint(c, 0.38) : c;
-      strip(s + 0.45, s + 2.95, from, to, f(TownColors.stoneDk));
-      strip(
-        s + 0.65,
-        s + 2.75,
-        from + (from > 40 ? 0 : 0.2),
-        to - 0.2,
-        f(TownColors.dirt),
-      );
+    // everything else on the ground stays on the land
+    g.save();
+    g.clipPath(_outline(tiles));
+    _water(g);
+    _lanes(g);
+    for (final p in _plots.skip(1)) {
+      _plotMark(g, p.i, p.j, 1);
     }
-    strip(s + 0.2, s + 3.2, 65, 79, TownColors.wood);
-    for (var e = 65.6; e < 79; e += 1.6) {
-      strip(s + 0.2, s + 3.2, e, e + 0.3, TownColors.woodDk);
-    }
+    _haze(g);
+    g.restore();
     _ground = rec.endRecording();
 
-    final rec2 = ui.PictureRecorder();
-    final c = Canvas(rec2);
-    for (var e = 13; e <= 22; e++) {
-      final t = 33 - e;
-      if (!_onIsland(e, t) || (e - t).abs() > 6) continue;
-      isoBox(c, e * 4.0, t * 4 + 3.4, 0, 4, 0.3, 1.4, TownColors.wood);
-    }
-    _well(c);
-    _decor = rec2.endRecording();
-
-    // where the trees, bushes, beds and rocks go
-    final u = Lcg(3);
-    String pick(bool inTown) {
-      final t = u.next();
-      if (t < 0.34) {
-        return ['tree-a', 'tree-b', 'tree-c'][(u.next() * 3).floor()];
-      }
-      if (t < 0.62) {
-        return ['bush-a', 'bush-b', 'bush-c'][(u.next() * 3).floor()];
-      }
-      if (t < 0.8 && inTown) return ['bed-a', 'bed-b'][(u.next() * 2).floor()];
-      if (t < 0.9) return 'rocks';
-      return 'tree-c';
-    }
-
-    for (final (e, t) in tiles) {
-      if (_isLane(e, t) ||
-          _isRiver(e, t) ||
-          _isLake(e, t) ||
-          _isFarBank(e, t) ||
-          _isBeach(e, t) ||
-          _isPlot(e, t) ||
-          _nearPlot(e, t)) {
-        continue;
-      }
-      final n = e - t;
-      final r = _inTown(e, t);
-      final i = _wave(e * 1.3, t * 0.9);
-      final a = r
-          ? (n.abs() < 2
-                ? 0.0
-                : i > 0.6
-                ? 0.75
-                : 0.05)
-          : (i > 0.6 ? 0.55 : 0.03);
-      if (u.next() < a) {
-        final px = e * 4 + 0.8 + u.next() * 2.4;
-        final py = t * 4 + 0.8 + u.next() * 2.4;
-        _props.add(_Prop(px, py, pick(r), r));
-      }
-    }
-    _props.sort((a, b) => (a.wx + a.wy).compareTo(b.wx + b.wy));
+    _scatter(tiles);
 
     for (final r in regions) {
       for (var t = 0; t < 2; t++) {
@@ -325,85 +291,258 @@ class TownWorld {
     );
   }
 
-  void _tufts(Canvas g, int ti, int tj, int count, Lcg i, double alpha) {
-    const flowers = [
-      TownColors.berry,
-      TownColors.sun,
-      Color(0xFFB48CF0),
-      Color(0xFFF7A8C8),
-    ];
-    for (var o = 0; o < count; o++) {
-      final p = iso(
-        ti * 4 + 0.4 + i.next() * 3.2,
-        tj * 4 + 0.4 + i.next() * 3.2,
-      );
-      final r = p.dx, y = p.dy;
-      final s = 2.6 + i.next() * 1.8;
-      final blade = Path()
-        ..addPolygon([
-          Offset(r - s, y),
-          Offset(r - s * 0.55, y - s * 1.6),
-          Offset(r - s * 0.2, y - s * 0.4),
-          Offset(r + s * 0.25, y - s * 2.1),
-          Offset(r + s, y),
-        ], true);
+  /// The edge of the land: the outline of all its tiles, as one path.
+  Path _outline(List<(int, int)> tiles) {
+    final land = {for (final (e, t) in tiles) (e, t)};
+    final next = <(int, int), List<(int, int)>>{};
+    void edge((int, int) a, (int, int) b) => (next[a] ??= []).add(b);
+    for (final (e, t) in tiles) {
+      if (!land.contains((e, t - 1))) edge((e, t), (e + 1, t));
+      if (!land.contains((e + 1, t))) edge((e + 1, t), (e + 1, t + 1));
+      if (!land.contains((e, t + 1))) edge((e + 1, t + 1), (e, t + 1));
+      if (!land.contains((e - 1, t))) edge((e, t + 1), (e, t));
+    }
+    final path = Path();
+    while (next.isNotEmpty) {
+      final start = next.keys.first;
+      var at = start;
+      final pts = <Offset>[];
+      while (true) {
+        final out = next[at];
+        if (out == null) break;
+        final to = out.removeLast();
+        if (out.isEmpty) next.remove(at);
+        pts.add(iso(at.$1 * 4.0, at.$2 * 4.0));
+        at = to;
+        if (at == start) break;
+      }
+      path.addPolygon(pts, true);
+    }
+    return path;
+  }
+
+  /// The river, a soft band across the valley with a sandy bank, and the
+  /// lake on its far side.
+  void _water(Canvas g) {
+    Path band(double top, double bottom) {
+      const from = -640.0, to = 640.0;
+      final p = Path()..moveTo(from, top + 5 * math.sin(from / 46));
+      for (var x = from; x <= to; x += 12) {
+        p.lineTo(x, top + 5 * math.sin(x / 46));
+      }
+      for (var x = to; x >= from; x -= 12) {
+        p.lineTo(x, bottom + 5 * math.sin(x / 58 + 1.3));
+      }
+      return p..close();
+    }
+
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = TownColors.shore;
+    g.drawPath(band(477, 531), flat(TownColors.sand));
+    final river = band(484, 524);
+    g.drawPath(river, flat(TownColors.water));
+    g.drawPath(river, edge);
+    final lake = Rect.fromCenter(
+      center: const Offset(288, 656),
+      width: 232,
+      height: 150,
+    );
+    g.drawOval(lake.inflate(7), flat(TownColors.sand));
+    g.drawOval(lake, flat(TownColors.water));
+    g.drawOval(lake.deflate(1), edge);
+  }
+
+  /// The two lanes, the little square where they cross, and the bridge
+  /// that takes one of them over the river.
+  void _lanes(Canvas g) {
+    final a = (mayorPlot.i + 2) * 4.0, b = _crossLane * 4.0;
+    final lane = flat(TownColors.path);
+    Path run(double a0, double b0, double a1, double b1, [double r = 7]) =>
+        roundPoly([iso(a0, b0), iso(a1, b0), iso(a1, b1), iso(a0, b1)], r);
+    g.drawPath(run(a + 0.4, 5, a + 3.6, 66), lane);
+    g.drawPath(run(a + 0.4, 78, a + 3.6, 116), lane);
+    g.drawPath(run(5, b + 0.4, 71, b + 3.6), lane);
+    g.drawPath(run(a - 1.8, b - 1.8, a + 5.8, b + 5.8, 14), lane);
+    g.drawPath(run(a + 0.1, 64.6, a + 3.9, 79.4, 3), flat(TownColors.woodDk));
+    g.drawPath(run(a + 0.3, 64.9, a + 3.7, 79.1, 3), flat(TownColors.wood));
+    for (var e = 65.8; e < 79; e += 1.6) {
       g.drawPath(
-        blade,
-        flat(i.next() < 0.7 ? TownColors.tuft : TownColors.tuftLt, alpha),
+        run(a + 0.3, e, a + 3.7, e + 0.26, 0),
+        flat(TownColors.woodDk, 0.55),
       );
-      if (i.next() < 0.35) {
-        g.drawCircle(
-          Offset(r + s * 1.6, y - s * 1.2),
-          1.6,
-          flat(flowers[(i.next() * 4).floor()], alpha),
-        );
+    }
+  }
+
+  /// A plot waiting for a house: a paler lawn with a peg at each corner.
+  void _plotMark(Canvas g, int i, int j, double alpha) {
+    if (alpha <= 0) return;
+    final a = i * 4.0, b = j * 4.0;
+    final corners = [
+      iso(a + 0.5, b + 0.5),
+      iso(a + 7.5, b + 0.5),
+      iso(a + 7.5, b + 7.5),
+      iso(a + 0.5, b + 7.5),
+    ];
+    g.drawPath(roundPoly(corners, 4), flat(TownColors.lawn, alpha));
+    for (final p in corners) {
+      g.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(p.dx - 1.1, p.dy - 6.5, 2.2, 7),
+          const Radius.circular(1.1),
+        ),
+        flat(TownColors.woodDk, alpha),
+      );
+    }
+  }
+
+  /// The haze over the land nobody has explored: clear over the town,
+  /// soft at its edge, even beyond.
+  void _haze(Canvas g) {
+    const town = Rect.fromLTRB(-200, 96, 200, 598);
+    const soft = 64.0, far = 1600.0;
+    final full = TownColors.haze.withValues(alpha: 0.66);
+    final none = TownColors.haze.withValues(alpha: 0);
+    final inner = town.deflate(soft);
+    // it eases out to nothing, so no line shows where it ends
+    final ease = [
+      full,
+      TownColors.haze.withValues(alpha: 0.34),
+      TownColors.haze.withValues(alpha: 0.1),
+      none,
+    ];
+    const stops = [0.0, 0.42, 0.74, 1.0];
+    void side(Rect r, Offset from, Offset to) => g.drawRect(
+      r,
+      Paint()..shader = ui.Gradient.linear(from, to, ease, stops),
+    );
+    void corner(Rect r, Offset at) => g.drawRect(
+      r,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          at,
+          soft,
+          ease.reversed.toList(),
+          [for (final s in stops.reversed) 1 - s],
+        ),
+    );
+    side(
+      Rect.fromLTRB(inner.left, -far, inner.right, inner.top),
+      Offset(0, town.top),
+      Offset(0, inner.top),
+    );
+    side(
+      Rect.fromLTRB(inner.left, inner.bottom, inner.right, far),
+      Offset(0, town.bottom),
+      Offset(0, inner.bottom),
+    );
+    side(
+      Rect.fromLTRB(-far, inner.top, inner.left, inner.bottom),
+      Offset(town.left, 0),
+      Offset(inner.left, 0),
+    );
+    side(
+      Rect.fromLTRB(inner.right, inner.top, far, inner.bottom),
+      Offset(town.right, 0),
+      Offset(inner.right, 0),
+    );
+    corner(Rect.fromLTRB(-far, -far, inner.left, inner.top), inner.topLeft);
+    corner(Rect.fromLTRB(inner.right, -far, far, inner.top), inner.topRight);
+    corner(Rect.fromLTRB(-far, inner.bottom, inner.left, far), inner.bottomLeft);
+    corner(
+      Rect.fromLTRB(inner.right, inner.bottom, far, far),
+      inner.bottomRight,
+    );
+  }
+
+  /// Where the scenery goes: a few flowers, stepping stones, beds and
+  /// bushes about the town and woods out in the haze; a row of bushes
+  /// along each lane; the square's tree and lamps; the plots' gardens.
+  void _scatter(List<(int, int)> tiles) {
+    final u = Lcg(3);
+    String one(List<String> of) => of[(u.next() * of.length).floor()];
+    const trees = ['tree-a', 'tree-b', 'tree-c'];
+    const bushes = ['bush-a', 'bush-b', 'bush-c'];
+    for (final (e, t) in tiles) {
+      if (_isLane(e, t) ||
+          _isLake(e, t) ||
+          _isFarBank(e, t) ||
+          _isBeach(e, t) ||
+          _isPlot(e, t) ||
+          _nearPlot(e, t)) {
+        continue;
+      }
+      final town = _inTown(e, t);
+      final wood = _wave(e * 1.3, t * 0.9) > 0.6;
+      final px = e * 4 + 0.8 + u.next() * 2.4;
+      final py = t * 4 + 0.8 + u.next() * 2.4;
+      final roll = u.next();
+      String? kind;
+      if (town) {
+        kind = roll < 0.10
+            ? one(const ['flowers-a', 'flowers-b'])
+            : roll < 0.16
+            ? 'stones'
+            : roll < 0.21
+            ? one(bushes)
+            : roll < 0.24
+            ? one(const ['bed-a', 'bed-b'])
+            : roll < 0.265
+            ? one(const ['tree-a', 'tree-c'])
+            : null;
+      } else if (roll < (wood ? 0.5 : 0.04)) {
+        kind = u.next() < 0.75 ? one(trees) : one(bushes);
+      }
+      if (kind != null && !_inRiver(px, py)) {
+        _props.add(_Prop(px, py, kind, town));
       }
     }
-  }
 
-  void _well(Canvas c) {
-    final p = iso(41.5, 41.5);
-    final e = p.dx, t = p.dy;
-    c.drawOval(
-      Rect.fromCenter(center: Offset(e, t + 2), width: 32, height: 16),
-      flat(TownColors.shadow, 0.14),
-    );
-    final body = RRect.fromRectAndRadius(
-      Rect.fromLTWH(e - 13, t - 12, 26, 14),
-      const Radius.circular(7),
-    );
-    c.drawRRect(body, clay(TownColors.stone, body.outerRect));
-    final rim = Rect.fromCenter(
-      center: Offset(e, t - 12),
-      width: 26,
-      height: 13,
-    );
-    c.drawOval(rim, clay(TownColors.stoneDk, rim));
-    final water = Rect.fromCenter(
-      center: Offset(e, t - 12),
-      width: 18,
-      height: 9,
-    );
-    c.drawOval(water, clay(TownColors.water, water));
-    for (final dx in [-12.0, 9.0]) {
-      final post = RRect.fromRectAndRadius(
-        Rect.fromLTWH(e + dx, t - 34, 3, 24),
-        const Radius.circular(1.5),
-      );
-      c.drawRRect(post, clay(TownColors.woodDk, post.outerRect));
+    final a = (mayorPlot.i + 2) * 4.0, b = _crossLane * 4.0;
+    void hedge(double x, double y) {
+      final e = (x / 4).floor(), t = (y / 4).floor();
+      if (!_onIsland(e, t) ||
+          !_inTown(e, t) ||
+          _isBeach(e, t) ||
+          _nearPlot(e, t) ||
+          _inRiver(x, y) ||
+          ((x - a - 2).abs() < 7 && (y - b - 2).abs() < 7)) {
+        return;
+      }
+      _props.add(_Prop(x, y, one(const ['bush-a', 'bush-a', 'bush-b']), true));
     }
-    fillClay(
-      c,
-      roundPoly([
-        Offset(e - 17, t - 32),
-        Offset(e, t - 42),
-        Offset(e + 17, t - 32),
-      ], 3),
-      TownColors.roof,
-    );
+
+    for (var v = 6.0; v <= 112; v += 4) {
+      hedge(a - 0.9, v);
+      hedge(a + 4.9, v);
+      hedge(v, b - 0.9);
+      hedge(v, b + 4.9);
+    }
+    // the square: a tree in a flower bed, and a lamp at three corners
+    // (the fourth would stand in front of the mayor's door)
+    _props
+      ..add(_Prop(a + 2, b + 2, 'bed-a', true))
+      ..add(_Prop(a + 2.05, b + 2.05, 'tree-c', true));
+    for (final (x, y) in [
+      (a + 5.2, b - 1.2),
+      (a - 1.2, b + 5.2),
+      (a + 5.2, b + 5.2),
+    ]) {
+      _props.add(_Prop(x, y, 'lamp', true));
+    }
+    for (final p in _plots.take(2)) {
+      for (final (kind, x, y) in _garden) {
+        _props.add(_Prop(p.i * 4 + x, p.j * 4 + y, kind, true));
+      }
+    }
+    for (final (kind, x, y) in folk) {
+      _props.add(_Prop(x, y, kind, true));
+    }
+    _props.sort((a, b) => (a.wx + a.wy).compareTo(b.wx + b.wy));
   }
 
-  /// Puts the trees and flower beds out, once the kit art has loaded.
+  /// Puts the scenery out, once the house's art has loaded with it.
   void dressKit() => _dressed = true;
 
   // ── geometry ──
@@ -583,10 +722,9 @@ class TownWorld {
     _ghostSite = site;
   }
 
-  void celebrate(HouseSpec spec) {
-    _celebrateT = 0;
-    _celebrateSpec = spec;
-  }
+  /// The finished house: smoke from its chimney, the mayor at the door.
+  /// (The clay house is one size, so [spec] no longer places the smoke.)
+  void celebrate(HouseSpec spec) => _celebrateT = 0;
 
   void stopCelebrate() => _celebrateT = null;
 
@@ -782,6 +920,19 @@ class TownWorld {
       b.alpha = math.min(o, s);
     }
     if (_celebrateT != null) _celebrateT = _celebrateT! + dt;
+    // the house's picture follows what has been built, by a cross-fade
+    final art = _houseShown
+        ? MapHouse.art(_houseSpec ?? const HouseSpec())
+        : null;
+    if (!_artSet) {
+      _art = art;
+      _artSet = _houseShown;
+    } else if (art != _art) {
+      _artWas = _art;
+      _art = art;
+      _artMix = 0;
+    }
+    if (_artMix < 1) _artMix = math.min(1, _artMix + dt / 0.35);
     // A build in progress is being worked on: the hammer keeps going on
     // every build left part-way (and on the mayor's plot while it waits),
     // not only while the fox is asking about it.
@@ -841,31 +992,17 @@ class TownWorld {
     canvas.scale(scale);
 
     canvas.drawPicture(_ground);
-    canvas.drawPicture(_decor);
     final c = _calm == null ? 0.0 : _calmT;
-    final at = iso(mayorPlot.i * 4.0, mayorPlot.j * 4.0);
     // the rest of the town: all there, fading, or gone while a build is on
     if (c < 1) {
       if (c > 0) {
         canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - c));
       }
-      _renderProps(canvas, except: _calm);
       if (_glowA > 0.01) _renderGlow(canvas);
+      _renderProps(canvas, except: _calm);
       if (_houseShown && houseVisible) {
         final spec = _houseSpec ?? const HouseSpec();
         final waiting = _ghostSite && !spec.done;
-        house.drawSurround(canvas, at);
-        if (waiting) {
-          _renderMat(canvas, mayorPlot.i, mayorPlot.j, 2, 2, ghostAlpha);
-        }
-        ghost.draw(
-          canvas,
-          at + Offset(0, ghostDy),
-          const HouseSpec(),
-          site: _ghostSite,
-          alpha: ghostAlpha,
-        );
-        house.draw(canvas, at, spec, done: spec.done);
         // its own bubble says so while that is up
         if (waiting && !_bubbleOn && ghostAlpha >= 1) {
           final built = [
@@ -873,8 +1010,10 @@ class TownWorld {
             spec.roof,
             spec.chimneyTop,
           ].where((v) => v != null).length;
-          final tall = (spec.walls ?? 0) + (spec.roof ?? 0);
-          final over = plotCenter + Offset(0, -34 - tall * 8);
+          final art = _art;
+          final over = art == null
+              ? plotCenter + const Offset(0, -34)
+              : Offset(plotCenter.dx, sprites.bounds(art, _plotAt, 0.5).top);
           _atLabelSize(canvas, over, () => _renderTag(canvas, over, built, 3));
         }
       }
@@ -929,13 +1068,43 @@ class TownWorld {
     _drawPlaced(canvas, calm);
   }
 
-  void _renderProps(Canvas canvas, {Placed? except}) {
-    // back to front: the second plot's garden, then the kit, the placed
-    // buildings and any building site, by depth
-    if (_dressed) {
-      final p2 = _plots[1];
-      house.drawSurround(canvas, iso(p2.i * 4.0, p2.j * 4.0));
+  Offset get _plotAt => iso(mayorPlot.i * 4.0, mayorPlot.j * 4.0);
+
+  /// The mayor's plot: empty with its pegs, the roped-off site, the house
+  /// as far as it has been built, or the finished house.
+  void _renderHouse(Canvas canvas) {
+    final at = _plotAt;
+    final spec = _houseSpec ?? const HouseSpec();
+    final now = _art, was = _artWas;
+    final changing = _artMix < 1;
+    // the bare plot goes as the walls come
+    final bare = now == null
+        ? 1.0
+        : was == null && changing
+        ? 1 - _artMix
+        : 0.0;
+    _plotMark(canvas, mayorPlot.i, mayorPlot.j, bare);
+    if (_ghostSite && !spec.done) {
+      _renderMat(canvas, mayorPlot.i, mayorPlot.j, 2, 2, ghostAlpha);
     }
+    if (_ghostSite && bare > 0) {
+      sprites.draw(
+        canvas,
+        MapHouse.site,
+        at + Offset(0, ghostDy),
+        0.5,
+        alpha: ghostAlpha * bare,
+      );
+    }
+    if (was != null && changing) {
+      sprites.draw(canvas, was, at, 0.5, alpha: now == null ? 1 - _artMix : 1);
+    }
+    if (now != null) sprites.draw(canvas, now, at, 0.5, alpha: _artMix);
+  }
+
+  void _renderProps(Canvas canvas, {Placed? except}) {
+    // back to front, by depth: the scenery, the mayor's house, the placed
+    // buildings and any building site
     // a build still to finish lies on a red carpet
     for (final p in placed) {
       if (p.visible && !p.done && !identical(p, except)) {
@@ -944,19 +1113,28 @@ class TownWorld {
     }
     final items = <(double, void Function())>[];
     if (_dressed) {
+      // only what is on the screen (and a tree's height round it)
+      final seen = Rect.fromLTWH(
+        -x / scale,
+        -y / scale,
+        screen.width / scale,
+        screen.height / scale,
+      ).inflate(64);
       for (final p in _props) {
-        if (p.gone || !p.visible) continue;
+        if (p.gone || !p.visible || !seen.contains(p.at)) continue;
         items.add((
           p.at.dy,
-          () => sprites.draw(
-            canvas,
-            'i-kit-${p.kind}',
-            p.at,
-            0.5,
-            alpha: p.inTown ? 1 : 0.6,
-          ),
+          // a clay figure is a picture; the scenery is drawn
+          p.kind.startsWith('n-')
+              ? () => sprites.draw(canvas, p.kind, p.at, 0.5)
+              : () => kit.draw(canvas, p.kind, p.at, far: !p.inTown),
         ));
       }
+    }
+    if (_houseShown && houseVisible) {
+      // a little in front of its middle: what stands at its front
+      // corners is drawn over it, what stands beside it is not
+      items.add((plotCenter.dy + 14, () => _renderHouse(canvas)));
     }
     for (final p in placed) {
       if (p.visible && !identical(p, except)) {
@@ -1188,28 +1366,20 @@ class TownWorld {
   }
 
   void _renderCelebrate(Canvas canvas) {
-    final e = _celebrateSpec ?? const HouseSpec();
     final u = _celebrateT!;
-    final t = mayorPlot.i * 4 + 1.0, n = mayorPlot.j * 4 + 1.5;
-    final p = iso(t + 3, n + 5 + 0.8);
-    final q = iso(mayorPlot.i * 4 + 5.45, mayorPlot.j * 4 + 3.45);
-    final s =
-        (e.walls ?? 4) + math.max(e.chimneyTop ?? 4, (e.roof ?? 3) * 0.6) + 0.3;
-    final c = q.dx, l = q.dy - s * 8;
+    // the top of the clay house's chimney
+    final q = plotCenter + const Offset(-10, -92);
+    final c = q.dx, l = q.dy;
+    // the mayor steps out of the door and hops for joy
     final k = math.min(1.0, u / 0.8);
-    final a = p.dx + 18 + k * 6, o = p.dy + k * 3;
     final hop = u < 3 ? (math.sin(u * 4)).abs() * 2.5 : 0.0;
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(a, o), width: 14, height: 7),
-      flat(TownColors.shadow, 0.16),
+    sprites.draw(
+      canvas,
+      mayorArt,
+      plotCenter + Offset(-50 - k * 6, -5 + k * 3 - hop),
+      0.5,
+      alpha: k,
     );
-    final body = RRect.fromRectAndRadius(
-      Rect.fromLTWH(a - 5, o - 16 - hop, 10, 15),
-      const Radius.circular(5),
-    );
-    canvas.drawRRect(body, clay(const Color(0xFF9AA3B4), body.outerRect));
-    final head = Rect.fromCircle(center: Offset(a, o - 21 - hop), radius: 5);
-    canvas.drawOval(head, clay(const Color(0xFFAAB2C2), head));
     for (var i = 0; i < 4; i++) {
       final m = (u * 0.6 + i / 4) % 1;
       canvas.drawCircle(
@@ -1382,7 +1552,7 @@ class _Badge {
           fontWeight: FontWeight.w900,
           fontSize: 14,
           height: 1.2,
-          color: TownColors.ink,
+          color: Color(0xFF4A3010),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -1427,15 +1597,19 @@ class _Badge {
       flat(TownColors.shadow, 0.14),
     );
     final post = RRect.fromRectAndRadius(
-      Rect.fromLTWH(p.dx - 4, p.dy - 68, 8, 72),
-      const Radius.circular(4),
+      Rect.fromLTWH(p.dx - 2.5, p.dy - 66, 5, 70),
+      const Radius.circular(2.5),
     );
-    canvas.drawRRect(post, clay(TownColors.woodDk, post.outerRect));
+    canvas.drawRRect(post, clay(const Color(0xFF917145), post.outerRect));
     final plate = RRect.fromRectAndRadius(
       Rect.fromLTWH(p.dx - _w / 2, p.dy - 76, _w, 46),
       const Radius.circular(16),
     );
-    canvas.drawRRect(plate, clay(const Color(0xFFF3D9A8), plate.outerRect));
+    canvas.drawRRect(
+      plate.shift(const Offset(0, 2.5)),
+      flat(const Color(0xFFDDBE8C)),
+    );
+    canvas.drawRRect(plate, flat(const Color(0xFFFCE9C9)));
     _name.paint(canvas, Offset(p.dx - _name.width / 2, p.dy - 71));
     _sub.paint(canvas, Offset(p.dx - _sub.width / 2, p.dy - 71 + _name.height));
     if (layer) canvas.restore();

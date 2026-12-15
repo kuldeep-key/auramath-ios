@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flame/game.dart';
 
 import 'build_site.dart';
+import 'gfx.dart';
 import 'house_sprite.dart';
 import 'town_sprites.dart';
 import 'town_world.dart';
@@ -23,28 +24,11 @@ class TownGame extends FlameGame {
   late final TownWorld town;
   late final BuildSite site;
 
-  /// Resolves once the kit and the mayor's map house have decoded.
+  /// Resolves once the mayor's map house and the townsfolk have decoded
+  /// (the scenery is drawn in code and needs no loading).
   late final Future<void> kitReady = sprites
-      .loadAll([
-        for (final k in kitNames) 'i-kit-$k',
-        ...HouseSprite(sprites, 'i').keys(8),
-      ])
+      .loadAll([...MapHouse.keys, mayorArt, for (final f in folk) f.$1])
       .then((_) => town.dressKit());
-
-  static const kitNames = [
-    'tree-a',
-    'tree-b',
-    'tree-c',
-    'bush-a',
-    'bush-b',
-    'bush-c',
-    'bed-a',
-    'bed-b',
-    'rocks',
-    'barrel',
-    'crate',
-    'lamp',
-  ];
 
   bool _first = true;
 
@@ -52,7 +36,7 @@ class TownGame extends FlameGame {
   void Function()? onTick;
 
   @override
-  Color backgroundColor() => const Color(0xFFBFE3FF);
+  Color backgroundColor() => TownColors.water;
 
   @override
   void onGameResize(Vector2 size) {

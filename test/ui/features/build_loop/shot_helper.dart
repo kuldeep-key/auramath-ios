@@ -15,11 +15,16 @@ Future<void> loadNunito() async {
 }
 
 /// Test-only: saves what [key]'s RepaintBoundary shows to [path] as a PNG.
-Future<void> saveShot(WidgetTester tester, GlobalKey key, String path) async {
+Future<void> saveShot(
+  WidgetTester tester,
+  GlobalKey key,
+  String path, {
+  double pixelRatio = 1,
+}) async {
   final boundary =
       key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1);
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     File(path)
       ..createSync(recursive: true)

@@ -9,6 +9,7 @@ import '../../../core/parts/speak_button.dart';
 import '../data/town_content.dart';
 import '../flow/town_flow.dart';
 import '../flow/town_ui.dart';
+import '../game/gfx.dart' show TownColors;
 import '../game/town_game.dart';
 import '../game/town_sprites.dart';
 import 'lesson_panel.dart';
@@ -179,7 +180,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     final voice = ReadAloud.maybeOf(context);
     ui.speaker = voice?.say;
     if (game == null || flow == null) {
-      return const ColoredBox(color: Color(0xFFBFE3FF));
+      return const ColoredBox(color: TownColors.water);
     }
     final pad = MediaQuery.paddingOf(context);
     final sat = pad.top, sab = pad.bottom;

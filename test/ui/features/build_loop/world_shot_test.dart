@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:auramath/ui/features/build_loop/game/house_sprite.dart';
@@ -40,13 +41,52 @@ void main() {
     if (out != null) await saveShot(tester, key, '$out/world.png');
     expect(game.town.fits(8, 8, 2, 2), isA<bool>());
 
-    game.town.drawHouse(
+    game.town.glowOn = false;
+    game.town.setBubble(null);
+    // the house a stage at a time: the site, the walls, the roof, the
+    // chimney, and finished (each change is a cross-fade, so let it end)
+    Future<void> stage(String name, HouseSpec? spec, {bool site = true}) async {
+      game.town.drawHouse(spec, site: site);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      if (out != null) {
+        await saveShot(tester, key, '$out/world_$name.png', pixelRatio: 2);
+      }
+    }
+
+    await stage('site', null);
+    await stage('walls', const HouseSpec(walls: 3));
+    await stage('roof', const HouseSpec(walls: 3, roof: 3));
+    await stage('chim', const HouseSpec(walls: 3, roof: 3, chimneyTop: 2));
+    await stage(
+      'house',
       const HouseSpec(walls: 3, roof: 3, chimneyTop: 2, done: true),
       site: false,
     );
-    game.town.glowOn = false;
-    game.town.setBubble(null);
+    // two builds in the new art, finished, on free land
+    await tester.runAsync(
+      () => game.sprites.loadAll(['cat-cottage', 'cat-carousel']),
+    );
+    for (final (art, i, j) in [('cottage', 10, 13), ('carousel', 7, 9)]) {
+      expect(game.town.fits(i, j, 2, 2), isTrue, reason: '$art at $i,$j');
+      game.town.addPlaced(art, art, i, j, 2, 2)
+        ..sprite = 'cat-$art'
+        ..done = true;
+    }
+    game.town.fogVisible = false;
+    game.town.celebrate(const HouseSpec());
     await tester.pump(const Duration(milliseconds: 50));
-    if (out != null) await saveShot(tester, key, '$out/world_house.png');
+    if (out != null) {
+      await saveShot(tester, key, '$out/world_builds.png', pixelRatio: 2);
+    }
+    // not awaited: the zoom runs on the game's clock, which the pumps turn
+    unawaited(game.town.zoomBy(0.62));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    if (out != null) {
+      await saveShot(tester, key, '$out/world_far.png', pixelRatio: 2);
+    }
   });
 }
