@@ -164,6 +164,11 @@ class TownWorld {
   double _t = 0;
 
   bool badgesVisible = true;
+
+  /// Whether the sign over a build left part-way says how far along it
+  /// is ("2/4"). Off for a grown-up looking in: there the sign is only
+  /// the hammer, as nothing in the Family area counts or scores (PAR-03).
+  bool tagCounts = true;
   bool fogVisible = true;
   final _clouds = <List<double>>[]; // x, y, size
   late final List<_Badge> _badges = [for (final r in regions) _Badge(r)];
@@ -1011,7 +1016,11 @@ class TownWorld {
   /// "Still to build": a little red sign with a hammer and how far along
   /// ("1/4"), bobbing over a build left part-way.
   void _renderTag(Canvas canvas, Offset over, int done, int of) {
-    final label = of > 0 ? '$done/$of' : '…';
+    final label = !tagCounts
+        ? ''
+        : of > 0
+        ? '$done/$of'
+        : '…';
     final t = _tagText[label] ??= TextPainter(
       text: TextSpan(
         text: label,
@@ -1025,7 +1034,7 @@ class TownWorld {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    final w = t.width + 34, h = 24.0;
+    final w = label.isEmpty ? 28.0 : t.width + 34, h = 24.0;
     final c = over + Offset(0, -20 + math.sin(_t * 2.6) * 3);
     final box = RRect.fromRectAndRadius(
       Rect.fromCenter(center: c, width: w, height: h),
@@ -1053,7 +1062,7 @@ class TownWorld {
     );
     // the hammer
     canvas.save();
-    canvas.translate(c.dx - w / 2 + 13, c.dy + 1);
+    canvas.translate(label.isEmpty ? c.dx : c.dx - w / 2 + 13, c.dy + 1);
     canvas.rotate(-0.6);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
