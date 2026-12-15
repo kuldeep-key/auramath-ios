@@ -123,6 +123,10 @@ final folkArt = {
   for (final f in folk) ...[f.art, if (f.alt != null) f.alt!],
 };
 
+/// A vegetable bed at each stage of the crop (Apoorv's clay beds), one to
+/// a tile of the patch.
+const cropArt = ['n-crop-1', 'n-crop-2', 'n-crop-3'];
+
 /// The mayor, who comes to the door when the house is finished.
 const mayorArt = 'n-folk-a';
 
@@ -181,6 +185,22 @@ class Placed {
   String sprite = '';
   double scaleY = 1;
   bool visible = true;
+
+  /// The crop on a build that grows one (the vegetable patch), once it is
+  /// finished: 0 just planted, 1 in leaf, 2 ready to pick. Null on a
+  /// build with no crop.
+  double? crop;
+
+  /// How many times it has been picked.
+  int picked = 0;
+
+  /// 0..1 while it is being picked: the full beds go, new sprouts come.
+  double pick = 0;
+
+  /// 0..1 as the beds first take the place of the finished picture.
+  double beds = 1;
+
+  bool get ready => done && (crop ?? 0) >= 2;
 
   Offset get origin => iso(i * 4.0, j * 4.0);
   double get z => iso((i + w) * 4.0, (j + h) * 4.0).dy;
@@ -257,6 +277,11 @@ class TownWorld {
   bool _ghostSite = false;
   double ghostDy = 0, ghostAlpha = 1;
   bool houseVisible = true;
+
+  /// Crops grow on the game's own clock, so only while the town is open
+  /// and in front: a stage takes this long. The flow stops them at night.
+  double cropStageSeconds = 60;
+  bool cropsGrow = true;
 
   bool glowOn = false;
   double _glowA = 0, _bubbleA = 0;
@@ -987,6 +1012,14 @@ class TownWorld {
       b.alpha = math.min(o, s);
     }
     if (_celebrateT != null) _celebrateT = _celebrateT! + dt;
+    if (cropsGrow) {
+      for (final p in placed) {
+        final c = p.crop;
+        if (p.done && c != null && c < 2 && p.pick == 0) {
+          p.crop = math.min(2, c + dt / cropStageSeconds);
+        }
+      }
+    }
     // the house's picture follows what has been built, by a cross-fade
     final art = _houseShown
         ? MapHouse.art(_houseSpec ?? const HouseSpec())
@@ -1089,7 +1122,8 @@ class TownWorld {
           _atLabelSize(canvas, over, () => _renderTag(canvas, over, built, 3));
         }
       }
-      // a build left part-way says so, above it
+      // a build left part-way says so, above it; so does a crop that is
+      // ready to pick
       for (final p in placed) {
         if (p.visible && !p.done && p.sprite.isNotEmpty) {
           final b = sprites.bounds(p.sprite, p.origin, 0.5);
@@ -1099,6 +1133,11 @@ class TownWorld {
             over,
             () => _renderTag(canvas, over, p.stage, p.pieces),
           );
+        } else if (p.visible && p.ready && p.pick == 0 && p.beds >= 1) {
+          final over =
+              iso(p.i * 4 + p.w * 2.0, p.j * 4 + p.h * 2.0) +
+              Offset(0, -(p.w + p.h) * 8.0 - 10);
+          _atLabelSize(canvas, over, () => _renderReady(canvas, over));
         }
       }
       if (_celebrateT != null) _renderCelebrate(canvas);
@@ -1387,7 +1426,115 @@ class TownWorld {
 
   void _drawPlaced(Canvas canvas, Placed p) {
     if (p.sprite.isEmpty) return;
-    sprites.draw(canvas, p.sprite, p.origin, 0.5, scaleY: p.scaleY);
+    final crop = p.crop;
+    if (crop == null || !p.done) {
+      sprites.draw(canvas, p.sprite, p.origin, 0.5, scaleY: p.scaleY);
+      return;
+    }
+    // a finished patch is its beds, as far as the crop has grown
+    if (p.beds < 1) {
+      sprites.draw(canvas, p.sprite, p.origin, 0.5, alpha: 1 - p.beds);
+    }
+    final stage = crop.floor().clamp(0, 2);
+    // the next stage comes up through the last of this one
+    final coming = stage < 2
+        ? ((crop - stage - 0.8) / 0.2).clamp(0.0, 1.0)
+        : 0.0;
+    for (var row = 0; row < p.w + p.h - 1; row++) {
+      for (var a = 0; a < p.w; a++) {
+        final b = row - a;
+        if (b < 0 || b >= p.h) continue;
+        final at = iso((p.i + a) * 4 + 2.0, (p.j + b) * 4 + 2.0);
+        if (p.pick > 0) {
+          sprites.draw(canvas, cropArt[0], at, 0.5, alpha: p.beds);
+          sprites.draw(
+            canvas,
+            cropArt[2],
+            at,
+            0.5,
+            alpha: p.beds * (1 - p.pick),
+          );
+        } else {
+          sprites.draw(canvas, cropArt[stage], at, 0.5, alpha: p.beds);
+          if (coming > 0) {
+            sprites.draw(
+              canvas,
+              cropArt[stage + 1],
+              at,
+              0.5,
+              alpha: p.beds * coming,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  TextPainter? _readyText;
+
+  /// "Ready!": a little green sign with a carrot, bobbing over a crop
+  /// that can be picked.
+  void _renderReady(Canvas canvas, Offset over) {
+    final t = _readyText ??= TextPainter(
+      text: const TextSpan(
+        text: 'Ready!',
+        style: TextStyle(
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w900,
+          fontSize: 12,
+          height: 1.1,
+          color: TownColors.white,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = t.width + 36, h = 24.0;
+    final c = over + Offset(0, -20 + math.sin(_t * 2.6) * 3);
+    final box = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: c, width: w, height: h),
+      const Radius.circular(12),
+    );
+    const green = Color(0xFF3F9A4C);
+    canvas.drawRRect(
+      box.shift(const Offset(0, 2.5)),
+      flat(const Color(0xFF2C7038)),
+    );
+    canvas.drawPath(
+      roundPoly([
+        c + const Offset(-6, 11),
+        c + const Offset(6, 11),
+        c + const Offset(0, 19),
+      ], 2),
+      flat(green),
+    );
+    canvas.drawRRect(box, flat(green));
+    canvas.drawRRect(
+      box,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = TownColors.white.withValues(alpha: 0.9),
+    );
+    // the carrot
+    canvas.save();
+    canvas.translate(c.dx - w / 2 + 14, c.dy + 0.5);
+    canvas.rotate(0.5);
+    canvas.drawPath(
+      roundPoly(const [Offset(-3.6, -3), Offset(3.6, -3), Offset(0, 8)], 1.6),
+      flat(const Color(0xFFFF9A3D)),
+    );
+    for (final dx in const [-2.4, 0.0, 2.4]) {
+      canvas.drawLine(
+        const Offset(0, -3),
+        Offset(dx, -7.6),
+        Paint()
+          ..color = const Color(0xFFB9F08A)
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+    t.paint(canvas, Offset(c.dx - w / 2 + 25, c.dy - t.height / 2));
   }
 
   void _renderGlow(Canvas canvas) {

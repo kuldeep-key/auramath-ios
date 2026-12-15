@@ -106,6 +106,88 @@ void main() {
     await h.tap('Yay!');
     expect(h.flow.state.built, contains('B03'));
     expect(h.flow.session.checks.single.outcome, 'fixed');
+
+    // the patch is planted as it is finished: sprouts, not ready yet
+    await h.settle(600, 4);
+    expect(p.crop, isNotNull);
+    expect(p.ready, isFalse);
+    await h.shot('sprouts');
+    // tapped while it grows, it is the patch's own page, not a picking
+    await tester.tapAt(h.game.town.placedBounds(p).center);
+    await h.settle();
+    expect(find.textContaining('are ready!'), findsNothing);
+    await h.tap('Back');
+    await h.settle();
+
+    // it grows on the town's own clock: leaves, then carrots to pick
+    h.game.town.cropStageSeconds = 2;
+    await h.settle(500, 3);
+    expect(p.crop, inInclusiveRange(0.5, 1.5));
+    await h.shot('leaves');
+    await h.settle(500, 6);
+    expect(p.ready, isTrue);
+    await h.shot('ready');
+    final kept = (h.flow.snapshot()['placed']! as List).single as Map;
+    expect((kept['crop'], kept['picked']), (2000, 0));
+
+    // picking is a question: a wrong card first, then the right one
+    h.game.town.cropStageSeconds = 60;
+    final seeds = h.flow.session.seeds;
+    await tester.tapAt(h.game.town.placedBounds(p).center);
+    await h.settle();
+    expect(find.text('The carrots are ready! Shall we pick them?'), findsOne);
+    await h.tap('Let’s pick');
+    await h.settle(700, 6);
+    final q = h.flow.session.log.last;
+    expect(q.id, 'B03-H1');
+    expect(find.text('Picking the carrots'), findsOneWidget);
+    expect(find.textContaining('How much is left to pick?'), findsWidgets);
+    await h.shot('picking');
+    final off = tester
+        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
+        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
+        .firstWhere((v) => v != q.answer);
+    await h.tile(off);
+    expect(find.textContaining('Look at the bars again'), findsOneWidget);
+    expect(p.ready, isTrue); // a wrong answer picks nothing
+    await h.tap('Fix it');
+    await h.tile(q.answer);
+    await h.settle(700, 6);
+    expect(find.textContaining('A basket of fresh carrots!'), findsOneWidget);
+    await h.shot('picked');
+    await h.tap('Yay!');
+    await h.settle(600, 4);
+
+    // seeds for it, new sprouts in its place, and it is kept
+    expect(h.flow.session.seeds, seeds + 5);
+    expect(p.picked, 1);
+    expect(p.ready, isFalse);
+    expect(q.outcome, 'fixed');
+    final after = (h.flow.snapshot()['placed']! as List).single as Map;
+    expect(after['picked'], 1);
+    expect(after['crop'], lessThan(2000));
+
+    // and the next picking asks the other question
+    h.game.town.cropStageSeconds = 0.5;
+    await h.settle(500, 4);
+    expect(p.ready, isTrue);
+    await tester.tapAt(h.game.town.placedBounds(p).center);
+    await h.settle();
+    await h.tap('Later');
+    expect(p.ready, isTrue);
+    await tester.tapAt(h.game.town.placedBounds(p).center);
+    await h.settle();
+    await h.tap('Let’s pick');
+    await h.settle(700, 6);
+    expect(h.flow.session.log.last.id, 'B03-H2');
+    // a break leaves the carrots in the ground
+    await tester.tap(find.text('‹'));
+    await h.settle();
+    await h.tap('Back to town');
+    await h.settle(600, 6);
+    expect(find.textContaining('The carrots will wait'), findsOneWidget);
+    expect((p.ready, p.picked), (true, 1));
+    await h.settle(800, 5);
     await h.close();
   });
 

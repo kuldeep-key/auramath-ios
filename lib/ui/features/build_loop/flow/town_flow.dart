@@ -159,7 +159,19 @@ class TownFlow {
             },
       'placed': [
         for (final p in town.placed)
-          {'id': p.id, 'i': p.i, 'j': p.j, 'stage': p.stage, 'done': p.done},
+          {
+            'id': p.id,
+            'i': p.i,
+            'j': p.j,
+            'stage': p.stage,
+            'done': p.done,
+            // a crop: how far grown, in thousandths of a stage (2000 is
+            // ready), and how many times picked
+            if (p.crop != null) ...{
+              'crop': (p.crop! * 1000).round().clamp(0, 2000),
+              'picked': p.picked,
+            },
+          },
       ],
       'builds': [
         for (final b in _builds) {'id': b.id, 'at': b.at},
@@ -288,6 +300,13 @@ class TownFlow {
           : 'cat-${item.art}-site';
       if (placed.done) {
         state.built.add(id);
+        // a finished patch is growing: from where it was, or new sprouts
+        // in a town saved before crops grew
+        if (content.cropOf(id) != null) {
+          placed
+            ..crop = ((at<num>(p['crop']) ?? 0) / 1000).clamp(0, 2).toDouble()
+            ..picked = (at<num>(p['picked'])?.toInt() ?? 0).clamp(0, 100000);
+        }
       } else {
         state.onMap.add(id);
       }
@@ -395,6 +414,7 @@ class TownFlow {
         ..change();
     }
     town.zoomable = zoom;
+    town.cropsGrow = _started && !_night;
     // time played is kept as it passes, so closing the app loses none
     if (_started && !_night && _clock.elapsedMilliseconds - _lastSave > 20000) {
       save();
@@ -959,6 +979,7 @@ class TownFlow {
     String coach = '',
     bool gap = false,
     VoidCallback? onHelp,
+    String go = 'Build',
   }) {
     final done = Completer<int>();
     final shown = start != null && gap ? start : null;
@@ -995,7 +1016,14 @@ class TownFlow {
             ui.setFrame(frame, v);
             unawaited(wait(420).then((_) => pick(v)));
           }, onHelp)
-        : SlotCtrls(e.unit, start, pick, (v) => ui.setFrame(frame, v), onHelp);
+        : SlotCtrls(
+            e.unit,
+            start,
+            pick,
+            (v) => ui.setFrame(frame, v),
+            onHelp,
+            go: go,
+          );
     ui
       ..panelOn = true
       ..change();
@@ -1366,7 +1394,12 @@ class TownFlow {
   void _tapPlaced(Placed e) => _only(() async {
     final t = content.item(e.id);
     if (e.done) {
-      await _learn(t);
+      final crop = content.cropOf(e.id);
+      if (crop != null && e.ready) {
+        await _pick(e, t, crop);
+      } else {
+        await _learn(t);
+      }
       return;
     }
     final stop = town.construction(e.i, e.j, e.w, e.h);
@@ -1590,13 +1623,56 @@ class TownFlow {
     }
   }
 
+  /// A crop is ready: the fox asks, a question is worked, and the crop is
+  /// picked for seeds. New sprouts come up in its place.
+  Future<void> _pick(Placed e, CatalogItem t, CropDef crop) async {
+    final r = await ui.ask(
+      'The ${crop.name} are ready! Shall we pick them?',
+      const [
+        HelperBtn('Later', BtnKind.white),
+        HelperBtn('Let’s pick', BtnKind.yellow),
+      ],
+    );
+    ui.hideHelper();
+    if (r != 1) return;
+    final after = await _buildSteps(e, t, pick: crop);
+    if (after != null) {
+      await ui.ask(
+        'A basket of fresh ${crop.name}! New ones are growing already.',
+        const [HelperBtn('Yay!', BtnKind.yellow)],
+      );
+      ui.hideHelper();
+      await after();
+      town.fogVisible = true;
+    } else {
+      final line = 'The ${crop.name} will wait. Tap the patch to pick them.';
+      unawaited(ui.ask(line));
+      unawaited(
+        wait(2600).then((_) {
+          if (ui.helper?.text == line) ui.hideHelper();
+        }),
+      );
+    }
+  }
+
   String _art(String art, String pieceId, [String v = '']) =>
       'cat-$art-$pieceId${v.isEmpty ? '' : '-$v'}';
 
-  Future<Future<void> Function()?> _buildSteps(Placed t, CatalogItem n) async {
-    final defs = content.piecesOf(n.id);
+  /// Works [t] through its pieces, a question each. With [pick] it is
+  /// the one question that picks the crop on a finished build instead:
+  /// the same stage and lesson, nothing built.
+  Future<Future<void> Function()?> _buildSteps(
+    Placed t,
+    CatalogItem n, {
+    CropDef? pick,
+  }) async {
+    final picking = pick != null;
+    final defs = picking
+        ? [pick.problems[t.picked % pick.problems.length]]
+        : content.piecesOf(n.id);
     final c = defs.length;
     final l = n.art;
+    final title = picking ? defs.single.piece : n.name;
     ui
       ..building = true
       ..buildLite = true
@@ -1662,8 +1738,8 @@ class TownFlow {
     _armLeave();
     ui.onBack = () => _takeBreak(n.name);
     try {
-      for (var r = t.stage; r < c; r++) {
-        final check = content.checkBefore(defs[r].id, band);
+      for (var r = picking ? 0 : t.stage; r < c; r++) {
+        final check = picking ? null : content.checkBefore(defs[r].id, band);
         if (check != null && !session.checks.any((k) => k.id == check.id)) {
           ui.stepCheck(n.name, r, c);
           session.checks.add(await _g(_siteCheck(check, firstCheck)));
@@ -1671,7 +1747,7 @@ class TownFlow {
         }
         final u = makeProblem(defs[r], band, rnd: _random);
         final d = modelFor(u);
-        ui.step(n.name, r, c);
+        ui.step(title, r, c);
         final log = session.start(u);
         int? last;
         var coach = '';
@@ -1679,20 +1755,27 @@ class TownFlow {
         var taught = false;
         for (;;) {
           final v = await _g(
-            _solve(u, model: d, start: last, coach: coach, gap: last != null),
+            _solve(
+              u,
+              model: d,
+              start: last,
+              coach: coach,
+              gap: last != null,
+              go: picking ? 'Pick' : 'Build',
+            ),
           );
           if (session.attempt(log, v)) break;
           misses++;
           final o = v < u.answer ? 'short' : 'long';
           final off = _art(l, defs[r].id, o);
-          if (game.sprites.has(off)) await _setArt(t, off);
+          if (!picking && game.sprites.has(off)) await _setArt(t, off);
           ui.closePanel();
           if (misses >= 2) {
             await _g(
               ui.teachSteps(
                 'Let’s work it out together.',
                 d.steps,
-                'Build it',
+                picking ? 'Pick them' : 'Build it',
                 (_) {},
                 small: p < 700,
               ),
@@ -1723,16 +1806,18 @@ class TownFlow {
         }
         ui.setPlate(ModelPlate(d.plate(u.answer), u.unit));
         session.finishPiece(log, taught);
-        final stageArt = _art(l, defs[r].id);
-        await _setArt(
-          t,
-          r + 1 < c && game.sprites.has(stageArt)
-              ? stageArt
-              : r + 1 < c
-              ? 'cat-$l-site'
-              : 'cat-$l',
-        );
-        t.stage = r + 1;
+        if (!picking) {
+          final stageArt = _art(l, defs[r].id);
+          await _setArt(
+            t,
+            r + 1 < c && game.sprites.has(stageArt)
+                ? stageArt
+                : r + 1 < c
+                ? 'cat-$l-site'
+                : 'cat-$l',
+          );
+          t.stage = r + 1;
+        }
         save();
         ui.closePanel();
         await wait(500);
@@ -1756,28 +1841,84 @@ class TownFlow {
         ..calmAround(t, false)
         ..badgesVisible = true
         ..fogVisible = true;
-      final a = t.stage > 0 ? _art(l, defs[t.stage - 1].id) : 'cat-$l-site';
-      await _setArt(t, game.sprites.has(a) ? a : 'cat-$l-site', bounce: false);
+      if (!picking) {
+        final a = t.stage > 0 ? _art(l, defs[t.stage - 1].id) : 'cat-$l-site';
+        await _setArt(
+          t,
+          game.sprites.has(a) ? a : 'cat-$l-site',
+          bounce: false,
+        );
+      }
       await town.lookAt(t.i, t.j, t.w, t.h, toScale: 1.4, fy: 0.5);
       return null;
+    }
+    // back out to the town, when the child has seen what they made
+    Future<void> out() async {
+      _washOn = null;
+      ui
+        ..washOn = false
+        ..building = false
+        ..buildLite = false
+        ..change();
+      _dropWash();
+      town
+        ..calmAround(t, false)
+        ..badgesVisible = true;
+      await town.lookAt(t.i, t.j, t.w, t.h, toScale: 1.4, fy: 0.5);
+    }
+
+    // the picture steps forward, into the middle of the screen
+    Future<void> forward() async {
+      final y = math.min(f / 2 - 16, f * 0.42);
+      final h = radius;
+      final grow = Stopwatch()..start();
+      _washOn = (
+        t,
+        () => h + (y - h) * math.min(1.0, grow.elapsedMilliseconds / 900),
+      );
+      await _frame(t, 0.5, 0.6, f * 0.6);
+      radius = y;
+      _washOn = (t, () => radius);
+    }
+
+    if (picking) {
+      _disarmLeave();
+      ui
+        ..onBack = null
+        ..hideChrome();
+      _restage = null;
+      await forward();
+      // the full beds go, new sprouts come up in their place
+      ui.say('Picked!');
+      await game.tweens.run(900, (e) => t.pick = e, Ease.inOutCubic);
+      t
+        ..crop = 0
+        ..pick = 0
+        ..picked += 1;
+      ui
+        ..confetti += 1
+        ..change();
+      await wait(700);
+      session.seeds += pick.seeds;
+      await _countSeeds(pick.seeds);
+      save();
+      return out;
     }
     _disarmLeave();
     ui
       ..onBack = null
       ..hideChrome();
     t.done = true;
+    // a patch is planted as it is finished: its beds take the place of
+    // the finished picture, and start to grow
+    if (content.cropOf(n.id) != null) {
+      t
+        ..crop = 0
+        ..beds = 0;
+      unawaited(game.tweens.run(600, (e) => t.beds = e, Ease.inOutCubic));
+    }
     _restage = null;
-    // the finished building steps forward
-    final y = math.min(f / 2 - 16, f * 0.42);
-    final h = radius;
-    final grow = Stopwatch()..start();
-    _washOn = (
-      t,
-      () => h + (y - h) * math.min(1.0, grow.elapsedMilliseconds / 900),
-    );
-    await _frame(t, 0.5, 0.6, f * 0.6);
-    radius = y;
-    _washOn = (t, () => radius);
+    await forward();
     ui
       ..confetti += 1
       ..finished = true
@@ -1793,19 +1934,7 @@ class TownFlow {
       ..growth = math.min(2, ui.growth + 0.25)
       ..change();
     save();
-    return () async {
-      _washOn = null;
-      ui
-        ..washOn = false
-        ..building = false
-        ..buildLite = false
-        ..change();
-      _dropWash();
-      town
-        ..calmAround(t, false)
-        ..badgesVisible = true;
-      await town.lookAt(t.i, t.j, t.w, t.h, toScale: 1.4, fy: 0.5);
-    };
+    return out;
   }
 
   // ── site checks: readying the materials (tens and ones) ──

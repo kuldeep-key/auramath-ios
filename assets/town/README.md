@@ -51,3 +51,16 @@ what is here is a stand-in until the real files come:
 
 When the real files come: keep the keys, replace the files, and set each
 anchor in `sprites.json`.
+
+## Crops (15 Dec 2026)
+
+A finished vegetable patch is planted: its beds (`clay/n-crop-1..3.webp`,
+off the same preview sheet) grow from sprouts to leaves to carrots ready
+to pick, on the town's own clock (a stage a minute while the town is
+open, not at night). Picking is one question; it earns seeds, and new
+sprouts come up.
+
+`data/harvest.json` says what grows where and holds the picking
+questions. PROVISIONAL: the wording was written in the app team, the
+number sets are the question bank's own (each problem's `numbers_from`),
+so every band stays in its range. For the content team to review.

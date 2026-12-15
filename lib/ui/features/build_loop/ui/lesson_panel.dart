@@ -1398,7 +1398,7 @@ class _SlotState extends State<_Slot> {
         Opacity(
           opacity: has ? 1 : 0.55,
           child: TownBtn(
-            'Build',
+            widget.c.go,
             minHeight: 72,
             onTap: has ? () => widget.c.onBuild(int.parse(_text.text)) : null,
           ),

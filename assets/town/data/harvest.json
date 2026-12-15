@@ -1,0 +1,1050 @@
+{
+ "status": "PROVISIONAL. Written in the app team for the harvest (15 Dec 2026), not from the question bank: the wording is new, the number sets are the bank's own (numbers_from), so every band stays in its range. For the content team to review and replace.",
+ "crops": [
+  {
+   "build": "B03",
+   "crop": "carrots",
+   "seeds": 5,
+   "problems": [
+    {
+     "id": "B03-H1",
+     "build": "B03",
+     "piece": "Picking the carrots",
+     "piece_order": 1,
+     "family": "PM",
+     "steps": 1,
+     "bar_orientation": "horizontal",
+     "unit": "m",
+     "bars": {
+      "w": "whole row",
+      "a": "part picked",
+      "missing": "part left to pick"
+     },
+     "decide_prompt": "Which is the whole: the whole row or the part picked?",
+     "numbers_from": "B03-P1",
+     "bands": {
+      "A": {
+       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "first_play": {
+        "w": 9,
+        "a": 6
+       },
+       "sets": [
+        {
+         "w": 8,
+         "a": 6
+        },
+        {
+         "w": 9,
+         "a": 5
+        },
+        {
+         "w": 8,
+         "a": 5
+        },
+        {
+         "w": 8,
+         "a": 3
+        },
+        {
+         "w": 9,
+         "a": 6
+        },
+        {
+         "w": 8,
+         "a": 7
+        },
+        {
+         "w": 9,
+         "a": 4
+        },
+        {
+         "w": 9,
+         "a": 7
+        },
+        {
+         "w": 9,
+         "a": 3
+        }
+       ],
+       "bars": {
+        "w": "whole row",
+        "a": "part picked",
+        "missing": "part left to pick"
+       },
+       "family": "PM"
+      },
+      "B": {
+       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "first_play": {
+        "w": 10,
+        "a": 6
+       },
+       "sets": [
+        {
+         "w": 10,
+         "a": 6
+        },
+        {
+         "w": 8,
+         "a": 7
+        },
+        {
+         "w": 9,
+         "a": 5
+        },
+        {
+         "w": 10,
+         "a": 3
+        },
+        {
+         "w": 9,
+         "a": 6
+        },
+        {
+         "w": 9,
+         "a": 3
+        },
+        {
+         "w": 10,
+         "a": 4
+        },
+        {
+         "w": 11,
+         "a": 7
+        },
+        {
+         "w": 8,
+         "a": 3
+        },
+        {
+         "w": 9,
+         "a": 7
+        },
+        {
+         "w": 11,
+         "a": 5
+        },
+        {
+         "w": 12,
+         "a": 4
+        },
+        {
+         "w": 11,
+         "a": 3
+        },
+        {
+         "w": 11,
+         "a": 6
+        },
+        {
+         "w": 10,
+         "a": 7
+        },
+        {
+         "w": 8,
+         "a": 5
+        },
+        {
+         "w": 9,
+         "a": 4
+        },
+        {
+         "w": 8,
+         "a": 6
+        },
+        {
+         "w": 12,
+         "a": 7
+        },
+        {
+         "w": 11,
+         "a": 4
+        },
+        {
+         "w": 12,
+         "a": 3
+        },
+        {
+         "w": 12,
+         "a": 5
+        }
+       ],
+       "bars": {
+        "w": "whole row",
+        "a": "part picked",
+        "missing": "part left to pick"
+       },
+       "family": "PM"
+      },
+      "C": {
+       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "first_play": {
+        "w": 24,
+        "a": 9
+       },
+       "sets": [
+        {
+         "w": 33,
+         "a": 15
+        },
+        {
+         "w": 35,
+         "a": 9
+        },
+        {
+         "w": 33,
+         "a": 9
+        },
+        {
+         "w": 36,
+         "a": 14
+        },
+        {
+         "w": 33,
+         "a": 13
+        },
+        {
+         "w": 28,
+         "a": 11
+        },
+        {
+         "w": 26,
+         "a": 21
+        },
+        {
+         "w": 33,
+         "a": 11
+        },
+        {
+         "w": 34,
+         "a": 21
+        },
+        {
+         "w": 25,
+         "a": 13
+        },
+        {
+         "w": 32,
+         "a": 19
+        },
+        {
+         "w": 25,
+         "a": 14
+        },
+        {
+         "w": 26,
+         "a": 10
+        },
+        {
+         "w": 24,
+         "a": 13
+        },
+        {
+         "w": 27,
+         "a": 19
+        },
+        {
+         "w": 29,
+         "a": 17
+        },
+        {
+         "w": 29,
+         "a": 20
+        },
+        {
+         "w": 29,
+         "a": 16
+        },
+        {
+         "w": 28,
+         "a": 17
+        },
+        {
+         "w": 30,
+         "a": 16
+        },
+        {
+         "w": 31,
+         "a": 11
+        },
+        {
+         "w": 27,
+         "a": 10
+        },
+        {
+         "w": 26,
+         "a": 14
+        },
+        {
+         "w": 28,
+         "a": 10
+        },
+        {
+         "w": 25,
+         "a": 10
+        },
+        {
+         "w": 24,
+         "a": 18
+        },
+        {
+         "w": 30,
+         "a": 12
+        },
+        {
+         "w": 29,
+         "a": 19
+        },
+        {
+         "w": 24,
+         "a": 9
+        },
+        {
+         "w": 34,
+         "a": 18
+        },
+        {
+         "w": 30,
+         "a": 18
+        },
+        {
+         "w": 36,
+         "a": 11
+        },
+        {
+         "w": 33,
+         "a": 10
+        },
+        {
+         "w": 28,
+         "a": 15
+        },
+        {
+         "w": 24,
+         "a": 11
+        },
+        {
+         "w": 27,
+         "a": 15
+        },
+        {
+         "w": 24,
+         "a": 14
+        },
+        {
+         "w": 27,
+         "a": 12
+        },
+        {
+         "w": 34,
+         "a": 9
+        },
+        {
+         "w": 35,
+         "a": 10
+        }
+       ],
+       "bars": {
+        "w": "whole row",
+        "a": "part picked",
+        "missing": "part left to pick"
+       },
+       "family": "PM"
+      },
+      "D": {
+       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "first_play": {
+        "w": 32,
+        "a": 18
+       },
+       "sets": [
+        {
+         "w": 36,
+         "a": 13
+        },
+        {
+         "w": 29,
+         "a": 12
+        },
+        {
+         "w": 31,
+         "a": 10
+        },
+        {
+         "w": 33,
+         "a": 17
+        },
+        {
+         "w": 36,
+         "a": 19
+        },
+        {
+         "w": 25,
+         "a": 11
+        },
+        {
+         "w": 25,
+         "a": 16
+        },
+        {
+         "w": 25,
+         "a": 20
+        },
+        {
+         "w": 24,
+         "a": 21
+        },
+        {
+         "w": 32,
+         "a": 21
+        },
+        {
+         "w": 25,
+         "a": 15
+        },
+        {
+         "w": 36,
+         "a": 10
+        },
+        {
+         "w": 36,
+         "a": 15
+        },
+        {
+         "w": 25,
+         "a": 9
+        },
+        {
+         "w": 27,
+         "a": 11
+        },
+        {
+         "w": 31,
+         "a": 19
+        },
+        {
+         "w": 31,
+         "a": 21
+        },
+        {
+         "w": 31,
+         "a": 9
+        },
+        {
+         "w": 32,
+         "a": 19
+        },
+        {
+         "w": 24,
+         "a": 20
+        },
+        {
+         "w": 27,
+         "a": 19
+        },
+        {
+         "w": 27,
+         "a": 9
+        },
+        {
+         "w": 33,
+         "a": 14
+        },
+        {
+         "w": 30,
+         "a": 16
+        },
+        {
+         "w": 33,
+         "a": 18
+        },
+        {
+         "w": 25,
+         "a": 14
+        },
+        {
+         "w": 34,
+         "a": 19
+        },
+        {
+         "w": 32,
+         "a": 9
+        },
+        {
+         "w": 24,
+         "a": 15
+        },
+        {
+         "w": 29,
+         "a": 15
+        },
+        {
+         "w": 35,
+         "a": 15
+        },
+        {
+         "w": 32,
+         "a": 20
+        },
+        {
+         "w": 25,
+         "a": 17
+        },
+        {
+         "w": 32,
+         "a": 18
+        },
+        {
+         "w": 34,
+         "a": 18
+        },
+        {
+         "w": 29,
+         "a": 20
+        },
+        {
+         "w": 31,
+         "a": 18
+        },
+        {
+         "w": 28,
+         "a": 19
+        },
+        {
+         "w": 31,
+         "a": 12
+        },
+        {
+         "w": 34,
+         "a": 20
+        }
+       ],
+       "bars": {
+        "w": "whole row",
+        "a": "part picked",
+        "missing": "part left to pick"
+       },
+       "family": "PM"
+      }
+     }
+    },
+    {
+     "id": "B03-H2",
+     "build": "B03",
+     "piece": "Picking two rows",
+     "piece_order": 2,
+     "family": "PM",
+     "steps": 1,
+     "bar_orientation": "horizontal",
+     "unit": "m",
+     "bars": {
+      "w": "both rows",
+      "a": "first row",
+      "missing": "second row"
+     },
+     "decide_prompt": "Which is the whole: both rows or the first row?",
+     "numbers_from": "B03-P4",
+     "bands": {
+      "A": {
+       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "first_play": {
+        "w": 9,
+        "a": 6
+       },
+       "sets": [
+        {
+         "w": 9,
+         "a": 4
+        },
+        {
+         "w": 8,
+         "a": 5
+        },
+        {
+         "w": 9,
+         "a": 7
+        },
+        {
+         "w": 7,
+         "a": 4
+        },
+        {
+         "w": 9,
+         "a": 6
+        },
+        {
+         "w": 6,
+         "a": 4
+        },
+        {
+         "w": 9,
+         "a": 3
+        },
+        {
+         "w": 7,
+         "a": 3
+        },
+        {
+         "w": 7,
+         "a": 5
+        },
+        {
+         "w": 9,
+         "a": 5
+        },
+        {
+         "w": 8,
+         "a": 3
+        },
+        {
+         "w": 8,
+         "a": 6
+        }
+       ],
+       "bars": {
+        "w": "both rows",
+        "a": "first row",
+        "missing": "second row"
+       },
+       "family": "PM"
+      },
+      "B": {
+       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "first_play": {
+        "w": 14,
+        "a": 8
+       },
+       "sets": [
+        {
+         "w": 14,
+         "a": 8
+        },
+        {
+         "w": 13,
+         "a": 7
+        },
+        {
+         "w": 15,
+         "a": 8
+        },
+        {
+         "w": 12,
+         "a": 8
+        },
+        {
+         "w": 13,
+         "a": 9
+        },
+        {
+         "w": 14,
+         "a": 6
+        },
+        {
+         "w": 15,
+         "a": 7
+        },
+        {
+         "w": 13,
+         "a": 6
+        },
+        {
+         "w": 16,
+         "a": 9
+        },
+        {
+         "w": 16,
+         "a": 6
+        },
+        {
+         "w": 12,
+         "a": 7
+        },
+        {
+         "w": 13,
+         "a": 8
+        },
+        {
+         "w": 16,
+         "a": 7
+        },
+        {
+         "w": 12,
+         "a": 9
+        },
+        {
+         "w": 15,
+         "a": 9
+        },
+        {
+         "w": 15,
+         "a": 6
+        },
+        {
+         "w": 14,
+         "a": 9
+        }
+       ],
+       "bars": {
+        "w": "both rows",
+        "a": "first row",
+        "missing": "second row"
+       },
+       "family": "PM"
+      },
+      "C": {
+       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "first_play": {
+        "w": 48,
+        "a": 27
+       },
+       "sets": [
+        {
+         "w": 47,
+         "a": 19
+        },
+        {
+         "w": 42,
+         "a": 23
+        },
+        {
+         "w": 37,
+         "a": 20
+        },
+        {
+         "w": 47,
+         "a": 22
+        },
+        {
+         "w": 44,
+         "a": 23
+        },
+        {
+         "w": 45,
+         "a": 24
+        },
+        {
+         "w": 42,
+         "a": 25
+        },
+        {
+         "w": 39,
+         "a": 22
+        },
+        {
+         "w": 45,
+         "a": 22
+        },
+        {
+         "w": 48,
+         "a": 25
+        },
+        {
+         "w": 39,
+         "a": 23
+        },
+        {
+         "w": 47,
+         "a": 24
+        },
+        {
+         "w": 40,
+         "a": 22
+        },
+        {
+         "w": 45,
+         "a": 21
+        },
+        {
+         "w": 40,
+         "a": 27
+        },
+        {
+         "w": 41,
+         "a": 21
+        },
+        {
+         "w": 47,
+         "a": 18
+        },
+        {
+         "w": 42,
+         "a": 18
+        },
+        {
+         "w": 42,
+         "a": 27
+        },
+        {
+         "w": 41,
+         "a": 25
+        },
+        {
+         "w": 41,
+         "a": 18
+        },
+        {
+         "w": 46,
+         "a": 26
+        },
+        {
+         "w": 47,
+         "a": 20
+        },
+        {
+         "w": 41,
+         "a": 20
+        },
+        {
+         "w": 40,
+         "a": 18
+        },
+        {
+         "w": 48,
+         "a": 27
+        },
+        {
+         "w": 43,
+         "a": 27
+        },
+        {
+         "w": 43,
+         "a": 18
+        },
+        {
+         "w": 39,
+         "a": 18
+        },
+        {
+         "w": 45,
+         "a": 27
+        },
+        {
+         "w": 48,
+         "a": 19
+        },
+        {
+         "w": 42,
+         "a": 20
+        },
+        {
+         "w": 44,
+         "a": 27
+        },
+        {
+         "w": 43,
+         "a": 19
+        },
+        {
+         "w": 48,
+         "a": 18
+        },
+        {
+         "w": 46,
+         "a": 24
+        },
+        {
+         "w": 40,
+         "a": 21
+        },
+        {
+         "w": 42,
+         "a": 26
+        },
+        {
+         "w": 48,
+         "a": 20
+        },
+        {
+         "w": 47,
+         "a": 23
+        }
+       ],
+       "bars": {
+        "w": "both rows",
+        "a": "first row",
+        "missing": "second row"
+       },
+       "family": "PM"
+      },
+      "D": {
+       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "first_play": {
+        "w": 43,
+        "a": 23
+       },
+       "sets": [
+        {
+         "w": 37,
+         "a": 19
+        },
+        {
+         "w": 37,
+         "a": 27
+        },
+        {
+         "w": 45,
+         "a": 21
+        },
+        {
+         "w": 48,
+         "a": 19
+        },
+        {
+         "w": 39,
+         "a": 20
+        },
+        {
+         "w": 41,
+         "a": 22
+        },
+        {
+         "w": 44,
+         "a": 23
+        },
+        {
+         "w": 43,
+         "a": 26
+        },
+        {
+         "w": 40,
+         "a": 18
+        },
+        {
+         "w": 40,
+         "a": 19
+        },
+        {
+         "w": 48,
+         "a": 22
+        },
+        {
+         "w": 44,
+         "a": 19
+        },
+        {
+         "w": 40,
+         "a": 27
+        },
+        {
+         "w": 43,
+         "a": 21
+        },
+        {
+         "w": 36,
+         "a": 26
+        },
+        {
+         "w": 42,
+         "a": 23
+        },
+        {
+         "w": 43,
+         "a": 19
+        },
+        {
+         "w": 45,
+         "a": 27
+        },
+        {
+         "w": 36,
+         "a": 27
+        },
+        {
+         "w": 39,
+         "a": 21
+        },
+        {
+         "w": 47,
+         "a": 18
+        },
+        {
+         "w": 46,
+         "a": 25
+        },
+        {
+         "w": 42,
+         "a": 25
+        },
+        {
+         "w": 37,
+         "a": 22
+        },
+        {
+         "w": 46,
+         "a": 21
+        },
+        {
+         "w": 48,
+         "a": 23
+        },
+        {
+         "w": 47,
+         "a": 21
+        },
+        {
+         "w": 36,
+         "a": 25
+        },
+        {
+         "w": 43,
+         "a": 24
+        },
+        {
+         "w": 40,
+         "a": 21
+        },
+        {
+         "w": 41,
+         "a": 26
+        },
+        {
+         "w": 46,
+         "a": 19
+        },
+        {
+         "w": 46,
+         "a": 20
+        },
+        {
+         "w": 41,
+         "a": 19
+        },
+        {
+         "w": 42,
+         "a": 18
+        },
+        {
+         "w": 42,
+         "a": 27
+        },
+        {
+         "w": 43,
+         "a": 23
+        },
+        {
+         "w": 45,
+         "a": 23
+        },
+        {
+         "w": 45,
+         "a": 26
+        },
+        {
+         "w": 37,
+         "a": 25
+        }
+       ],
+       "bars": {
+        "w": "both rows",
+        "a": "first row",
+        "missing": "second row"
+       },
+       "family": "PM"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

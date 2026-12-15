@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -149,7 +150,36 @@ class TownRepository {
     if (identical(_sending, done)) _sending = null;
   }
 
-  Future<void> _send(String childId, Map<String, Object?> state) async {
+  /// [state] with no word of crops, for a server from before they grew;
+  /// null if it has none to leave out.
+  static Map<String, Object?>? _withoutCrops(Map<String, Object?> state) {
+    final placed = state['placed'];
+    if (placed is! List || !placed.any((p) => p is Map && p['crop'] != null)) {
+      return null;
+    }
+    return {
+      ...state,
+      // a moment earlier than this phone's copy, which has the crops and
+      // so must stay the later one when the town is next opened here
+      'savedAt': math.max(0, _savedAt(state) - 1),
+      'placed': [
+        for (final p in placed)
+          if (p is Map)
+            {
+              for (final e in p.entries)
+                if (e.key != 'crop' && e.key != 'picked') e.key: e.value,
+            }
+          else
+            p,
+      ],
+    };
+  }
+
+  Future<void> _send(
+    String childId,
+    Map<String, Object?> state, {
+    bool again = false,
+  }) async {
     try {
       final j = await _client.put(_path(childId), {'state': state});
       final valley = Valley.fromJson((j as Map)['neighbours']);
@@ -157,6 +187,11 @@ class TownRepository {
         await _store.write(_valleyKey(childId), jsonEncode(valley.toJson()));
       }
     } on ApiException catch (e) {
+      // A server from before crops grew refuses the whole town for them.
+      // It is sent again without, so the rest is still kept there; the
+      // crops stay on this phone, which is the later copy either way.
+      final bare = e.status == 400 && !again ? _withoutCrops(state) : null;
+      if (bare != null) return _send(childId, bare, again: true);
       debugPrint('town not saved to the server: $e');
       // not reached: it goes with the next save. Refused (400): this copy
       // will never be taken, so it is not sent again.

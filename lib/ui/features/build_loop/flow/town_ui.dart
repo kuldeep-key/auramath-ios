@@ -60,10 +60,15 @@ class SlotCtrls extends Ctrls {
     this.start,
     this.onBuild,
     this.onType,
-    this.onHelp,
-  );
+    this.onHelp, {
+    this.go = 'Build',
+  });
   final String unit;
   final int? start;
+
+  /// What the button that takes the answer says ("Build"; "Pick" when a
+  /// crop is being picked).
+  final String go;
   final void Function(int) onBuild;
   final void Function(int?) onType;
   final VoidCallback? onHelp;

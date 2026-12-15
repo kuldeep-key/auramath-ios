@@ -27,7 +27,7 @@ class TownGame extends FlameGame {
   /// Resolves once the mayor's map house and the townsfolk have decoded
   /// (the scenery is drawn in code and needs no loading).
   late final Future<void> kitReady = sprites
-      .loadAll([...MapHouse.keys, mayorArt, ...folkArt])
+      .loadAll([...MapHouse.keys, mayorArt, ...folkArt, ...cropArt])
       .then((_) => town.dressKit());
 
   bool _first = true;

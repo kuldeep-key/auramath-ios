@@ -51,6 +51,24 @@ class BandDef {
   final String? family;
 }
 
+/// What grows on a build once it is finished (carrots on the vegetable
+/// patch), and the problems asked when it is picked, in turn. Each pick
+/// earns [seeds].
+class CropDef {
+  CropDef(Map<String, dynamic> j)
+    : build = j['build'] as String,
+      name = j['crop'] as String,
+      seeds = j['seeds'] as int,
+      problems = [
+        for (final p in j['problems'] as List)
+          PieceDef(p as Map<String, dynamic>),
+      ];
+
+  final String build, name;
+  final int seeds;
+  final List<PieceDef> problems;
+}
+
 /// A build in the catalogue: what it is, where it goes, what it teaches.
 class CatalogItem {
   const CatalogItem({
@@ -254,7 +272,13 @@ class SiteCheckSet {
 }
 
 class TownContent {
-  TownContent._(this._builds, this.problems, this.siteChecks, this._ageToBand) {
+  TownContent._(
+    this._builds,
+    this.problems,
+    this.siteChecks,
+    this._ageToBand,
+    this.crops,
+  ) {
     catalog = [
       for (final b in _builds)
         if (b['kind'] == 'build' && _catalog.containsKey(b['id']))
@@ -298,6 +322,17 @@ class TownContent {
   final List<SiteCheck> siteChecks;
   late final List<CatalogItem> catalog;
 
+  /// What grows where (assets/town/data/harvest.json).
+  final List<CropDef> crops;
+
+  /// The crop that grows on [build] once it is finished, if one does.
+  CropDef? cropOf(String build) {
+    for (final c in crops) {
+      if (c.build == build) return c;
+    }
+    return null;
+  }
+
   static Future<TownContent> load() async {
     final c =
         jsonDecode(await rootBundle.loadString('assets/town/data/content.json'))
@@ -306,6 +341,9 @@ class TownContent {
         jsonDecode(
               await rootBundle.loadString('assets/town/data/sitechecks.json'),
             )
+            as Map<String, dynamic>;
+    final h =
+        jsonDecode(await rootBundle.loadString('assets/town/data/harvest.json'))
             as Map<String, dynamic>;
     return TownContent._(
       (c['builds'] as List).cast<Map<String, dynamic>>(),
@@ -320,6 +358,7 @@ class TownContent {
             ]
           : const [],
       (c['age_to_band'] as Map?)?.cast<String, String>() ?? const {},
+      [for (final k in h['crops'] as List) CropDef(k as Map<String, dynamic>)],
     );
   }
 
@@ -336,7 +375,7 @@ class TownContent {
 
   /// "Barn: Hay loft" — a piece's name for the grown-ups' report.
   String pieceLabel(String pieceId) {
-    for (final p in problems) {
+    for (final p in [...problems, for (final c in crops) ...c.problems]) {
       if (p.id == pieceId) return '${buildName(p.build)}: ${p.piece}';
     }
     return pieceId;
