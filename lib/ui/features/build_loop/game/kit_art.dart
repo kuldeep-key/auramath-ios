@@ -32,11 +32,19 @@ class KitArt {
   ];
 
   /// Draws [kind] standing on [at]. [far] is the same thing through the
-  /// haze over land nobody has explored.
-  void draw(Canvas canvas, String kind, Offset at, {bool far = false}) {
+  /// haze over land nobody has explored; [lean] tips it about its foot
+  /// (a tree in a breeze), in radians.
+  void draw(
+    Canvas canvas,
+    String kind,
+    Offset at, {
+    bool far = false,
+    double lean = 0,
+  }) {
     final picture = _pictures['$kind${far ? '~' : ''}'] ??= _record(kind, far);
     canvas.save();
     canvas.translate(at.dx, at.dy);
+    if (lean != 0) canvas.rotate(lean);
     canvas.drawPicture(picture);
     canvas.restore();
   }

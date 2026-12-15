@@ -64,13 +64,18 @@ void main() {
       const HouseSpec(walls: 3, roof: 3, chimneyTop: 2, done: true),
       site: false,
     );
-    // two builds in the new art, finished, on free land
+    // three builds in the new art, finished, on free land
     await tester.runAsync(
-      () => game.sprites.loadAll(['cat-cottage', 'cat-carousel']),
+      () => game.sprites.loadAll(['cat-cottage', 'cat-carousel', 'cat-bakery']),
     );
-    for (final (art, i, j) in [('cottage', 10, 13), ('carousel', 7, 9)]) {
-      expect(game.town.fits(i, j, 2, 2), isTrue, reason: '$art at $i,$j');
-      game.town.addPlaced(art, art, i, j, 2, 2)
+    for (final (art, i, j, w) in [
+      ('cottage', 10, 13, 2),
+      ('carousel', 7, 9, 2),
+      ('bakery', 6, 6, 3),
+    ]) {
+      final at = game.town.nearestFit(i, j, w, 2);
+      expect(at, isNotNull, reason: '$art near $i,$j');
+      game.town.addPlaced(art, art, at!.i, at.j, w, 2)
         ..sprite = 'cat-$art'
         ..done = true;
     }

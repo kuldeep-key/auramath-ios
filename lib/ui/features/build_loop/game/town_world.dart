@@ -114,8 +114,8 @@ const folk = [
   Folk('n-hen-a', 37.4, 56.6, alt: 'n-hen-c', phase: 1.2),
   Folk('n-hen-b', 40.6, 58.8, alt: 'n-hen-c', phase: 3.1),
   Folk('n-hen-c', 36.6, 60.4, alt: 'n-hen-a', phase: 4.6),
-  Folk('n-cow-a', 57.8, 38.2, alt: 'n-cow-b', phase: 0.9),
-  Folk('n-cow-b', 61.0, 41.6, alt: 'n-cow-a', phase: 2.8),
+  Folk('n-cow-a', 58.6, 37.6, alt: 'n-cow-b', phase: 0.9),
+  Folk('n-cow-b', 60.4, 43.4, alt: 'n-cow-a', phase: 2.8),
 ];
 
 /// Every picture the townsfolk and the animals need.
@@ -1063,6 +1063,7 @@ class TownWorld {
     canvas.scale(scale);
 
     canvas.drawPicture(_ground);
+    _renderRipples(canvas);
     final c = _calm == null ? 0.0 : _calmT;
     // the rest of the town: all there, fading, or gone while a build is on
     if (c < 1) {
@@ -1139,6 +1140,28 @@ class TownWorld {
     _drawPlaced(canvas, calm);
   }
 
+  /// Light on the river: a few short glints drifting downstream, in the
+  /// town's stretch of it (not under the bridge, not out in the haze).
+  void _renderRipples(Canvas canvas) {
+    for (var k = 0; k < 9; k++) {
+      final life = (_t * 0.16 + k * 0.37) % 1;
+      final x = -40 + ((k * 61.0 + _t * 9) % 215);
+      final y = 492 + (k * 7 % 5) * 6.0 + 5 * math.sin(x / 50);
+      final a = math.sin(life * math.pi);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(x, y),
+            width: 9 + (k % 3) * 4.0,
+            height: 1.6,
+          ),
+          const Radius.circular(0.8),
+        ),
+        flat(TownColors.white, 0.5 * a),
+      );
+    }
+  }
+
   Offset get _plotAt => iso(mayorPlot.i * 4.0, mayorPlot.j * 4.0);
 
   /// The mayor's plot: empty with its pegs, the roped-off site, the house
@@ -1211,9 +1234,13 @@ class TownWorld {
       ).inflate(64);
       for (final p in _props) {
         if (p.gone || !p.visible || !seen.contains(p.at)) continue;
+        // the trees lean a little in the breeze, each in its own time
+        final lean = p.kind.startsWith('tree')
+            ? math.sin(_t * 1.15 + p.wx * 0.7 + p.wy * 0.4) * 0.02
+            : 0.0;
         items.add((
           p.at.dy,
-          () => kit.draw(canvas, p.kind, p.at, far: !p.inTown),
+          () => kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean),
         ));
       }
       for (final f in folk) {

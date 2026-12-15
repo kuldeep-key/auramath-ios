@@ -34,7 +34,8 @@ what is here is a stand-in until the real files come:
 
 - `clay/n-house*.webp` (the mayor's house on the map: site, walls, roof,
   chimney, finished), `clay/n-folk-*.webp`, `clay/n-hen-*.webp`, and
-  `cat/cat-cottage.webp`, `cat/cat-carousel.webp` are cut out of the
+  `cat/cat-cottage.webp`, `cat/cat-bakery.webp` (the pink house, as the
+  demo's bakery is the pink one), `cat/cat-carousel.webp` are cut out of the
   preview sheets (backdrop cleared, anchors set by eye in
   `data/sprites.json`). They are sheet resolution, so they soften when
   the map is zoomed right in.
@@ -43,7 +44,8 @@ what is here is a stand-in until the real files come:
   (`game/town_world.dart`, `game/kit_art.dart`) after the mock.
 - Everything else is still the demo's art: the front-on house on the
   building site, every other catalogue build, and the stages of the
-  cottage and the carousel (only their finished pictures are new).
+  cottage, the bakery and the carousel (only their finished pictures
+  are new).
   The old map house parts (`clay/i-*`) and kit (`clay/i-kit-*`) are no
   longer drawn; they stay until the real files replace this.
 
