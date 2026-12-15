@@ -193,6 +193,48 @@ void main() {
     await h.close();
   });
 
+  testWidgets('a build saved where a lane now runs moves to free ground', (
+    tester,
+  ) async {
+    final server = _Server()
+      ..state = {
+        'v': 1,
+        'savedAt': 5,
+        'introSeen': true,
+        'house': {
+          'walls': 3,
+          'roof': 3,
+          'chimneyTop': 2,
+          'pieces': 3,
+          'done': true,
+        },
+        // row 12 is the second lane now
+        'placed': [
+          {'id': 'B11a', 'i': 9, 'j': 12, 'stage': 1, 'done': false},
+        ],
+      };
+    final h = TownHarness(tester, 'lane');
+    await h.open(
+      repository: TownRepository(
+        server.client,
+        MemoryKeyStore(),
+        sendAfter: Duration.zero,
+      ),
+      childId: 'c1',
+    );
+    await h.settle(500, 4);
+    final p = h.game.town.placed.single;
+    expect((p.id, p.stage), ('B11a', 1));
+    expect((p.i, p.j), isNot((9, 12)));
+    // next to where it was, off the lane, and kept there
+    expect((p.i - 9).abs() <= 1 && (p.j - 12).abs() <= 1, isTrue);
+    expect(p.j > 12 || p.j + p.h <= 12, isTrue);
+    final kept = (h.flow.snapshot()['placed']! as List).single as Map;
+    expect((kept['i'], kept['j']), (p.i, p.j));
+    await h.shot('moved');
+    await h.close();
+  });
+
   testWidgets('a house left part-built waits on its plot', (tester) async {
     final store = MemoryKeyStore();
     final server = _Server()..down = true; // all on the phone, no internet

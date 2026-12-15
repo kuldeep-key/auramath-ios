@@ -258,11 +258,18 @@ class TownFlow {
       } on StateError {
         continue; // a build this app no longer has
       }
+      // a build saved where the town has since laid a lane moves to the
+      // nearest free ground (and is kept there from the next save)
+      var spot = (i: i.toInt(), j: jj.toInt());
+      if (!town.fits(spot.i, spot.j, item.tilesW, item.tilesH)) {
+        spot =
+            town.nearestFit(spot.i, spot.j, item.tilesW, item.tilesH) ?? spot;
+      }
       final placed = town.addPlaced(
         id,
         item.art,
-        i.toInt(),
-        jj.toInt(),
+        spot.i,
+        spot.j,
         item.tilesW,
         item.tilesH,
       );

@@ -61,16 +61,67 @@ bool _isLane(int e, int t) =>
     (e == mayorPlot.i + 2 && t >= 1 && t <= 29) ||
     (t == _crossLane && e >= 1 && e <= 17);
 
-/// The townsfolk and the hens: Apoorv's clay figures (cut from his preview
-/// sheet, so they stand still for now), and where each stands, in world
-/// units.
+/// One of the townsfolk or the animals: Apoorv's clay figures, cut from
+/// his preview sheet. The sheet has a pose or two each and no frames, so
+/// they are brought to life in code: a hop now and then, a second pose
+/// (a hen pecking, a cow grazing), a stroll up and down a lane.
+class Folk {
+  const Folk(
+    this.art,
+    this.wx,
+    this.wy, {
+    this.alt,
+    this.stroll = 0,
+    this.phase = 0,
+  });
+
+  /// Its picture, and the other pose it takes now and then.
+  final String art;
+  final String? alt;
+
+  /// Where it stands, in world units; a stroller walks [stroll] units
+  /// either way from there, along the lane.
+  final double wx, wy, stroll, phase;
+
+  /// Where it is at time [t], which way it faces, and in which pose.
+  ({double wx, double wy, double lift, bool flip, String art}) at(double t) {
+    if (stroll > 0) {
+      final swing = t * 0.2 + phase;
+      return (
+        wx: wx + stroll * math.sin(swing),
+        wy: wy,
+        lift: math.sin(t * 7.5).abs() * 1.1,
+        flip: math.cos(swing) < 0,
+        art: art,
+      );
+    }
+    // a hop, every so often
+    final hop = math.pow(math.max(0.0, math.sin(t * 1.1 + phase)), 10) * 2.6;
+    final other = alt != null && math.sin(t * 0.45 + phase * 1.7) > 0.35;
+    return (
+      wx: wx,
+      wy: wy,
+      lift: other ? 0.0 : hop.toDouble(),
+      flip: false,
+      art: other ? alt! : art,
+    );
+  }
+}
+
 const folk = [
-  ('n-folk-b', 52.6, 51.4),
-  ('n-folk-c', 54.4, 39.0),
-  ('n-hen-a', 37.4, 54.6),
-  ('n-hen-b', 40.6, 56.8),
-  ('n-hen-c', 36.6, 58.4),
+  Folk('n-folk-b', 52.6, 53.4, phase: 0.4),
+  Folk('n-folk-c', 34.0, 49.9, stroll: 9),
+  Folk('n-hen-a', 37.4, 56.6, alt: 'n-hen-c', phase: 1.2),
+  Folk('n-hen-b', 40.6, 58.8, alt: 'n-hen-c', phase: 3.1),
+  Folk('n-hen-c', 36.6, 60.4, alt: 'n-hen-a', phase: 4.6),
+  Folk('n-cow-a', 57.8, 38.2, alt: 'n-cow-b', phase: 0.9),
+  Folk('n-cow-b', 61.0, 41.6, alt: 'n-cow-a', phase: 2.8),
 ];
+
+/// Every picture the townsfolk and the animals need.
+final folkArt = {
+  for (final f in folk) ...[f.art, if (f.alt != null) f.alt!],
+};
 
 /// The mayor, who comes to the door when the house is finished.
 const mayorArt = 'n-folk-a';
@@ -420,12 +471,9 @@ class TownWorld {
     void corner(Rect r, Offset at) => g.drawRect(
       r,
       Paint()
-        ..shader = ui.Gradient.radial(
-          at,
-          soft,
-          ease.reversed.toList(),
-          [for (final s in stops.reversed) 1 - s],
-        ),
+        ..shader = ui.Gradient.radial(at, soft, ease.reversed.toList(), [
+          for (final s in stops.reversed) 1 - s,
+        ]),
     );
     side(
       Rect.fromLTRB(inner.left, -far, inner.right, inner.top),
@@ -449,7 +497,10 @@ class TownWorld {
     );
     corner(Rect.fromLTRB(-far, -far, inner.left, inner.top), inner.topLeft);
     corner(Rect.fromLTRB(inner.right, -far, far, inner.top), inner.topRight);
-    corner(Rect.fromLTRB(-far, inner.bottom, inner.left, far), inner.bottomLeft);
+    corner(
+      Rect.fromLTRB(-far, inner.bottom, inner.left, far),
+      inner.bottomLeft,
+    );
     corner(
       Rect.fromLTRB(inner.right, inner.bottom, far, far),
       inner.bottomRight,
@@ -536,9 +587,7 @@ class TownWorld {
         _props.add(_Prop(p.i * 4 + x, p.j * 4 + y, kind, true));
       }
     }
-    for (final (kind, x, y) in folk) {
-      _props.add(_Prop(x, y, kind, true));
-    }
+
     _props.sort((a, b) => (a.wx + a.wy).compareTo(b.wx + b.wy));
   }
 
@@ -605,6 +654,24 @@ class TownWorld {
       }
     }
     return true;
+  }
+
+  /// The nearest place to tile (i, j) where a [w]×[h] building fits, for a
+  /// build saved where the town has since laid a lane; null if nowhere
+  /// near does.
+  ({int i, int j})? nearestFit(int i, int j, int w, int h) {
+    ({int i, int j})? best;
+    var bestD = 1 << 30;
+    for (var a = i - 6; a <= i + 6; a++) {
+      for (var b = j - 6; b <= j + 6; b++) {
+        final d = (a - i) * (a - i) + (b - j) * (b - j);
+        if (d < bestD && fits(a, b, w, h)) {
+          best = (i: a, j: b);
+          bestD = d;
+        }
+      }
+    }
+    return best;
   }
 
   Placed? placedAt(Offset screenPoint) {
@@ -932,7 +999,11 @@ class TownWorld {
       _art = art;
       _artMix = 0;
     }
-    if (_artMix < 1) _artMix = math.min(1, _artMix + dt / 0.35);
+    // (the last change, to the finished house, takes a little longer)
+    if (_artMix < 1) {
+      final over = _art == 'n-house' && _artWas != null ? 0.6 : 0.35;
+      _artMix = math.min(1, _artMix + dt / over);
+    }
     // A build in progress is being worked on: the hammer keeps going on
     // every build left part-way (and on the mayor's plot while it waits),
     // not only while the fox is asking about it.
@@ -1096,6 +1167,24 @@ class TownWorld {
         alpha: ghostAlpha * bare,
       );
     }
+    // the finished house is drawn from a little further round than its
+    // stages, so it does not fade in over them (two houses at once): the
+    // last stage dips, and the finished house springs up in its place
+    if (was != null && changing && now != null && spec.done) {
+      const dip = 0.4;
+      final first = _artMix < dip;
+      final k = first
+          ? 1 - 0.12 * Ease.inOutCubic(_artMix / dip)
+          : 0.88 + 0.12 * Ease.outBack((_artMix - dip) / (1 - dip));
+      final foot = plotCenter + const Offset(0, 22);
+      canvas.save();
+      canvas.translate(foot.dx, foot.dy);
+      canvas.scale(1 + (1 - k) * 0.5, k);
+      canvas.translate(-foot.dx, -foot.dy);
+      sprites.draw(canvas, first ? was : now, at, 0.5);
+      canvas.restore();
+      return;
+    }
     if (was != null && changing) {
       sprites.draw(canvas, was, at, 0.5, alpha: now == null ? 1 - _artMix : 1);
     }
@@ -1124,10 +1213,28 @@ class TownWorld {
         if (p.gone || !p.visible || !seen.contains(p.at)) continue;
         items.add((
           p.at.dy,
-          // a clay figure is a picture; the scenery is drawn
-          p.kind.startsWith('n-')
-              ? () => sprites.draw(canvas, p.kind, p.at, 0.5)
-              : () => kit.draw(canvas, p.kind, p.at, far: !p.inTown),
+          () => kit.draw(canvas, p.kind, p.at, far: !p.inTown),
+        ));
+      }
+      for (final f in folk) {
+        final now = f.at(_t);
+        final i = (now.wx / 4).floor(), j = (now.wy / 4).floor();
+        // a build put down where it stood has taken its place
+        if (placed.any(
+          (b) => i >= b.i && i < b.i + b.w && j >= b.j && j < b.j + b.h,
+        )) {
+          continue;
+        }
+        final at = iso(now.wx, now.wy);
+        items.add((
+          at.dy,
+          () => sprites.draw(
+            canvas,
+            now.art,
+            at + Offset(0, -now.lift),
+            0.5,
+            flipX: now.flip,
+          ),
         ));
       }
     }

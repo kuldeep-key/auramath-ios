@@ -72,7 +72,8 @@ class TownSprites {
   );
 
   /// Draws [key] with its anchor at [at], [unit] screen px per sprite unit.
-  /// [scaleY] stretches it about the anchor (a wall that is 2.4 tall).
+  /// [scaleY] stretches it about the anchor (a wall that is 2.4 tall);
+  /// [flipX] turns it to face the other way, about the anchor.
   void draw(
     ui.Canvas canvas,
     String key,
@@ -80,10 +81,17 @@ class TownSprites {
     double unit, {
     double scaleY = 1,
     double alpha = 1,
+    bool flipX = false,
   }) {
     final m = _meta[key];
     final img = image(key);
     if (m == null || img == null) return;
+    if (flipX) {
+      canvas.save();
+      canvas.translate(at.dx, 0);
+      canvas.scale(-1, 1);
+      canvas.translate(-at.dx, 0);
+    }
     final dst = ui.Rect.fromLTWH(
       at.dx - m.ox * unit,
       at.dy - m.oy * unit * scaleY,
@@ -98,6 +106,7 @@ class TownSprites {
       dst,
       paint,
     );
+    if (flipX) canvas.restore();
   }
 
   /// The on-screen box [draw] would fill.

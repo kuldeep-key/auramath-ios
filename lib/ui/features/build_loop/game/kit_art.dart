@@ -126,8 +126,16 @@ class _Pen {
       (3.8, -2.4, 3),
       (0.2, -1.0, 2),
     ]),
-    'flowers-a' => _flowers(const [(-3.2, 0.0, 0), (0.0, -1.2, 1), (3.4, 0.4, 3)]),
-    'flowers-b' => _flowers(const [(-2.0, 0.2, 2), (1.8, -0.8, 0), (4.6, 0.6, 4)]),
+    'flowers-a' => _flowers(const [
+      (-3.2, 0.0, 0),
+      (0.0, -1.2, 1),
+      (3.4, 0.4, 3),
+    ]),
+    'flowers-b' => _flowers(const [
+      (-2.0, 0.2, 2),
+      (1.8, -0.8, 0),
+      (4.6, 0.6, 4),
+    ]),
     'stones' => _stones(),
     'lamp' => _lamp(),
     _ => null,
@@ -181,7 +189,11 @@ class _Pen {
 
   void _stones() {
     for (final (x, y, w) in const [(-4.5, -0.5, 9.0), (5.0, 2.4, 8.0)]) {
-      final r = Rect.fromCenter(center: Offset(x, y), width: w, height: w * 0.54);
+      final r = Rect.fromCenter(
+        center: Offset(x, y),
+        width: w,
+        height: w * 0.54,
+      );
       g.drawOval(r.shift(const Offset(0, 1.1)), flat(_c(_stoneDk)));
       g.drawOval(r, clay(_c(_stone), r));
     }
@@ -189,7 +201,11 @@ class _Pen {
 
   void _lamp() {
     _shadow(9, 3.6);
-    final base = Rect.fromCenter(center: const Offset(0, -0.6), width: 6, height: 3);
+    final base = Rect.fromCenter(
+      center: const Offset(0, -0.6),
+      width: 6,
+      height: 3,
+    );
     g.drawOval(base, flat(_c(shade(_post, 0.8))));
     final post = RRect.fromRectAndRadius(
       const Rect.fromLTWH(-1.3, -22, 2.6, 21.6),

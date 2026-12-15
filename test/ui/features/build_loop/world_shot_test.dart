@@ -47,7 +47,7 @@ void main() {
     // chimney, and finished (each change is a cross-fade, so let it end)
     Future<void> stage(String name, HouseSpec? spec, {bool site = true}) async {
       game.town.drawHouse(spec, site: site);
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 14; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       if (out != null) {
