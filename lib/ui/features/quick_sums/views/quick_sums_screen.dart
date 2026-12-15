@@ -55,7 +55,10 @@ class _QuickSumsScreenState extends State<QuickSumsScreen> {
   late int _at = widget.vm.at;
 
   /// A right answer: its sound, nothing counted on screen.
-  void _right() => AuraSound.right();
+  void _right() {
+    AuraSound.right();
+    AuraHaptics.right();
+  }
 
   QuickSumsViewModel get vm => widget.vm;
 
@@ -259,7 +262,7 @@ class _DoneState extends State<_Done> {
   void initState() {
     super.initState();
     AuraSound.badge();
-    AuraHaptics.win();
+    AuraHaptics.solved();
   }
 
   @override

@@ -47,6 +47,7 @@ class _SolvedViewState extends State<SolvedView> {
     super.initState();
     // the prototype's solved(): SFX.win as the case closes
     AuraSound.celebrate();
+    AuraHaptics.solved();
   }
 
   @override
@@ -85,7 +86,7 @@ class _SolvedViewState extends State<SolvedView> {
   /// afterRate: the badge while the flag is on, else the next case.
   void _afterRating() {
     if (vm.showBadges && _phase != _Phase.badge) {
-      AuraHaptics.win();
+      AuraHaptics.award();
       AuraSound.badge();
       setState(() => _phase = _Phase.badge);
     } else {

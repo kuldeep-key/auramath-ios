@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+export 'haptics.dart';
 
 /// The prototype's motion (v4.1, 4 Nov): its curves, and the small pieces
 /// every screen builds with. With the phone's reduce-motion setting on,
@@ -117,21 +118,6 @@ abstract final class AuraMotion {
   /// set it, so screens settle and read the same each run
   /// (`test/flutter_test_config.dart`).
   static bool still = false;
-}
-
-/// The prototype's haptics (navigator.vibrate), as the phone's own taps.
-abstract final class AuraHaptics {
-  /// Any button (10 ms).
-  static void tap() => unawaited(HapticFeedback.selectionClick());
-
-  /// A piece snaps into place (15 ms).
-  static void snap() => unawaited(HapticFeedback.lightImpact());
-
-  /// A wrong move (30 ms).
-  static void wrong() => unawaited(HapticFeedback.mediumImpact());
-
-  /// A big moment: a case solved, a badge (the 40-60-40 pattern).
-  static void win() => unawaited(HapticFeedback.heavyImpact());
 }
 
 /// Runs [builder] with a value going 0 → 1 once, after [delay], when first

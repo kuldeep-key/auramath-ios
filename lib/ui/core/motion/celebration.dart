@@ -110,7 +110,11 @@ class _CelebrationViewState extends State<CelebrationView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = calmMotion(context);
-    if (_end == null) _sound();
+    if (_end == null) {
+      _sound();
+      // every moment here is an award: its one strong pattern, with the sound
+      AuraHaptics.award();
+    }
     _end ??= Timer(widget.spec.maxDuration, () => _finish(skipped: false));
   }
 
