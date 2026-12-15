@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../routing/paths.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
+import '../../setup/setup_paths.dart';
 import '../../setup/views/sign_in_methods.dart';
 import 'parts.dart';
 
@@ -53,8 +54,16 @@ class _ForgotPasscodeScreenState extends State<ForgotPasscodeScreen> {
       _error = null;
     });
     try {
-      await widget.account.sendEmailLink(email);
+      final devLink = await widget.account.sendEmailLink(email);
       await widget.repo.startPasscodeReset(widget.account.bearer);
+      // a dev server that sends no email returns a listed tester's link
+      // (DEV_DIRECT_SIGNIN): sign in again now, then choose a new passcode
+      final direct = devLink == null ? null : linkToken(devLink);
+      if (direct != null) {
+        await widget.account.verifyEmailLink(direct);
+        if (mounted) context.go(Paths.grownUpsPass);
+        return;
+      }
       if (mounted) setState(() => _sent = true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e);

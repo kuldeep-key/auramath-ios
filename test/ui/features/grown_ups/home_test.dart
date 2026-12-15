@@ -54,6 +54,28 @@ void main() {
       expect(g.store.values['passcodeReset'], isNotNull);
     });
 
+    testWidgets('DEV_DIRECT_SIGNIN: a returned link signs in again at once, '
+        'then GPass resets', (tester) async {
+      final g = await Gu.make(tester);
+      g.server
+        ..on('POST /api/auth/email-link', {
+          'devLink': 'http://localhost:8080/parent#m=tok9',
+        }, status: 202)
+        ..on('POST /api/auth/email-link/verify', {'token': 'fresh-link'});
+      await tester.pumpWidget(shotApp(screen(g)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Email me a sign-in link'));
+      await tester.pumpAndSettle();
+      expect(g.bodyOf('POST /api/auth/email-link/verify'), {'token': 'tok9'});
+      expect(g.deps.account.bearer, 'fresh-link');
+      expect(find.text('Check your email'), findsNothing);
+      expect(find.text('went to ${Paths.grownUpsPass}'), findsOneWidget);
+      expect(
+        await tester.runAsync(() => g.repo.passcodeResetReady('fresh-link')),
+        isTrue,
+      );
+    });
+
     testWidgets('a refused send says why', (tester) async {
       final g = await Gu.make(tester);
       g.server.on('POST /api/auth/email-link', {

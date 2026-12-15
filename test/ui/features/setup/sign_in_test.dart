@@ -161,17 +161,33 @@ void main() {
       tester,
     ) async {
       final (deps, server) = await ready(tester);
+      // a server that emails the link: no link in the reply
+      server.on('POST /api/auth/email-link', {'ok': true}, status: 202);
       await show(tester, SavePlaceScreen(deps: deps));
       // the email field shows at once, under "or" (the prototype's SignIn)
       await tester.enterText(find.byType(TextField), 'sam@example.com');
       await tapAndWait(tester, find.text('Email me a sign-in link'));
       expect(server.calls.last.$2, {'email': 'sam@example.com'});
       expect(
-        find.text(
-          'went to /setup/check-email?email=sam%40example.com&dev=tok123',
-        ),
+        find.text('went to /setup/check-email?email=sam%40example.com'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('DEV_DIRECT_SIGNIN: a returned link signs in at once, '
+        'with no check-your-email screen', (tester) async {
+      final (deps, server) = await ready(tester);
+      await show(tester, SavePlaceScreen(deps: deps));
+      await tester.enterText(find.byType(TextField), 'sam@example.com');
+      await tapAndWait(tester, find.text('Email me a sign-in link'));
+      expect(called(server).take(3), [
+        'POST /api/auth/email-link',
+        'POST /api/auth/email-link/verify',
+        'GET /api/parent/consent',
+      ]);
+      expect(server.calls[1].$2, {'token': 'tok123'});
+      expect(deps.account.role, Role.parent);
+      expect(find.text(readyPath), findsOneWidget);
     });
 
     testWidgets("a server that can't send email says so", (tester) async {
