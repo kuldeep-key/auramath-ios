@@ -139,14 +139,27 @@ class ApiClient {
     });
     if (body != null) request.body = jsonEncode(body);
 
-    final http.Response response;
+    http.Response response;
     try {
       response = await http.Response.fromStream(
         await _http.send(request).timeout(timeout),
       );
     } on Exception catch (e) {
-      // socket, TLS, timeout: the server never answered
-      throw ApiException.unreachable(e);
+      // A read on a connection the server had already let go of (it was
+      // kept open from an earlier call, and the server closed it while it
+      // waited): that is not "no internet". Asked once more, on a new
+      // connection. Reads only: asking twice changes nothing.
+      if (method != 'GET' || !_droppedByServer(e)) {
+        // socket, TLS, timeout: the server never answered
+        throw ApiException.unreachable(e);
+      }
+      try {
+        response = await http.Response.fromStream(
+          await _http.send(_again(request)).timeout(timeout),
+        );
+      } on Exception catch (e) {
+        throw ApiException.unreachable(e);
+      }
     }
     onResponse?.call(response);
 
@@ -168,6 +181,15 @@ class ApiClient {
         : 'HTTP ${response.statusCode}';
     throw ApiException(message, status: response.statusCode, body: json);
   }
+
+  static bool _droppedByServer(Exception e) =>
+      e is http.ClientException &&
+      (e.message.contains('Connection closed before full header') ||
+          e.message.contains('Connection reset by peer'));
+
+  /// The same request, to send again (a request is sent once only).
+  static http.Request _again(http.Request r) =>
+      http.Request(r.method, r.url)..headers.addAll(r.headers);
 
   void close() => _http.close();
 }

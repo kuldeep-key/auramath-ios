@@ -80,7 +80,8 @@ class TownScreen extends StatefulWidget {
 class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   TownGame? _game;
   TownFlow? _flow;
-  final ui = TownUi();
+  var ui = TownUi();
+  bool _dawning = false;
   final _helperKey = GlobalKey();
   double _lastScale = 1;
 
@@ -159,6 +160,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     );
     _reached = reached;
     game.onTick = flow.tick;
+    flow.onNewDay = _newDay;
     unawaited(game.kitReady.then((_) => flow.kitReady()));
     setState(() {
       _game = game;
@@ -170,13 +172,40 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     });
   }
 
-  /// Leaving the app: keep the town now, and send it.
+  /// Leaving the app: keep the town now, and send it; town time stops
+  /// while the app is away. Back again: it runs on, and a new day (the
+  /// app left open overnight) is a new morning.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       _flow?.save();
+      _flow?.pause();
       unawaited(widget.repository?.flush());
+    } else if (state == AppLifecycleState.resumed) {
+      _flow?.resume();
+    }
+  }
+
+  /// A new day began with the town still open: yesterday is kept as
+  /// yesterday's, and the town opens afresh, as it would from a cold
+  /// start (the day's time from nothing, no night, the way in again).
+  Future<void> _newDay() async {
+    final old = _flow;
+    if (old == null || _dawning || !mounted) return;
+    _dawning = true;
+    old.dispose();
+    final was = ui;
+    setState(() {
+      _game = null;
+      _flow = null;
+      ui = TownUi();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => was.dispose());
+    try {
+      await _open();
+    } finally {
+      _dawning = false;
     }
   }
 

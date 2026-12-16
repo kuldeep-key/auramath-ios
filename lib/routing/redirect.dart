@@ -102,6 +102,8 @@ String _start(Role role, String? childId) => switch (role) {
 /// The child's screens: they need to know which child is learning.
 bool _needsChild(String loc) =>
     loc == Paths.home ||
+    // the town is a child's own: it is kept under their name
+    loc == Paths.buildLoop ||
     loc == Paths.welcomeBack ||
     loc == Paths.carryOn ||
     loc.startsWith('/lesson/') ||

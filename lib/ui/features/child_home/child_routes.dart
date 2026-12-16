@@ -337,7 +337,8 @@ List<RouteBase> childRoutes(Deps deps) {
   //     for a flag that arrives after Home is already up).
   //   - Keep going and the old lesson: no way in from the town.
   //   - My trail, the trail top: go to the town.
-  //   - Welcome back (it offers Keep going): skipped.
+  //   - Welcome back (it offers Keep going): skipped, and goes to the
+  //     town if it is reached all the same.
   bool townIsHome() => deps.flags.on('build_loop');
 
   return [
@@ -453,6 +454,9 @@ List<RouteBase> childRoutes(Deps deps) {
     ),
     GoRoute(
       path: Paths.welcomeBack,
+      // the town is home: Welcome back offers Keep going, so it is not
+      // shown (a flag that arrived after Home sent the child here)
+      redirect: (_, _) => townIsHome() ? Paths.buildLoop : null,
       pageBuilder: (_, s) => MotionPage(
         key: s.pageKey,
         arrive: Arrive.fade,
