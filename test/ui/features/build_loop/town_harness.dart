@@ -34,8 +34,10 @@ class TownHarness {
     String? childId,
     DateTime Function()? now,
     VoidCallback? onHome,
+    Size size = const Size(393, 852),
+    EdgeInsets padding = const EdgeInsets.only(top: 50, bottom: 26),
   }) async {
-    tester.view.physicalSize = const Size(393, 852);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     // an asset cached by an earlier test in this file belongs to that
@@ -46,10 +48,7 @@ class TownHarness {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(393, 852),
-            padding: EdgeInsets.only(top: 50, bottom: 26),
-          ),
+          data: MediaQueryData(size: size, padding: padding),
           child: RepaintBoundary(
             key: _boundary,
             child: TownScreen(
