@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:auramath/data/repositories/town_repository.dart';
+import 'package:auramath/l10n/app_localizations.dart';
 import 'package:auramath/ui/features/build_loop/flow/town_flow.dart';
 import 'package:auramath/ui/features/build_loop/game/town_game.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
@@ -49,6 +50,8 @@ class TownHarness {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
           data: MediaQueryData(size: size, padding: padding),
           child: RepaintBoundary(

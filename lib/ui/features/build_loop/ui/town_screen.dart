@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
+import '../../lesson/views/break_views.dart' show LessonsPausedView;
 import '../data/town_content.dart';
 import '../flow/town_flow.dart';
 import '../flow/town_ui.dart';
@@ -99,6 +100,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.repository?.paused.addListener(_pausedChanged);
     _open();
   }
 
@@ -168,7 +170,9 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     });
     // once the game knows its size
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) flow.start();
+      if (!mounted) return;
+      flow.start();
+      if (_paused) _pausedChanged();
     });
   }
 
@@ -183,6 +187,26 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       _flow?.pause();
       unawaited(widget.repository?.flush());
     } else if (state == AppLifecycleState.resumed) {
+      if (!_paused) {
+        _flow?.resume();
+      } else {
+        // a grown-up may have agreed again, on this phone or another
+        unawaited(widget.repository?.valley(widget.childId));
+      }
+    }
+  }
+
+  /// Consent was withdrawn (ACC-03): nothing more is played or kept until
+  /// a grown-up agrees again.
+  bool get _paused => widget.repository?.paused.value ?? false;
+
+  void _pausedChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_paused) {
+      ui.hush();
+      _flow?.pause();
+    } else {
       _flow?.resume();
     }
   }
@@ -213,6 +237,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _captionTimer?.cancel();
+    widget.repository?.paused.removeListener(_pausedChanged);
     _flow?.dispose();
     unawaited(widget.repository?.flush());
     ui.dispose();
@@ -698,6 +723,16 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                       ),
                     // the bottom sheet, over everything
                     SheetHost(ui: ui, safeBottom: sab, maxHeight: size.height),
+                    // paused by a grown-up: over all of it
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: _paused
+                          ? LessonsPausedView(
+                              onOk: widget.onHome,
+                              okLabel: widget.isHome ? 'Family area' : null,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ],
                 ),
               ),
