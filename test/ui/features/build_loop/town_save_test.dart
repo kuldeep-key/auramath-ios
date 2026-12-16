@@ -235,6 +235,54 @@ void main() {
     await h.close();
   });
 
+  testWidgets('a build moved off the lane takes nobody else\'s place', (
+    tester,
+  ) async {
+    final server = _Server()
+      ..state = {
+        'v': 1,
+        'savedAt': 5,
+        'introSeen': true,
+        'house': {
+          'walls': 3,
+          'roof': 3,
+          'chimneyTop': 2,
+          'pieces': 3,
+          'done': true,
+        },
+        'placed': [
+          // on row 12, the second lane now: it has to move...
+          {'id': 'B03', 'i': 9, 'j': 12, 'stage': 4, 'done': true},
+          // ...and this one, saved after it, never was in the way
+          {'id': 'B11a', 'i': 11, 'j': 14, 'stage': 3, 'done': true},
+        ],
+      };
+    final h = TownHarness(tester, 'lane2');
+    await h.open(
+      repository: TownRepository(
+        server.client,
+        MemoryKeyStore(),
+        sendAfter: Duration.zero,
+      ),
+      childId: 'c1',
+    );
+    await h.settle(500, 4);
+    final town = h.game.town;
+    final pond = town.placed.firstWhere((p) => p.id == 'B11a');
+    final patch = town.placed.firstWhere((p) => p.id == 'B03');
+    // the pond stays exactly where the child put it
+    expect((pond.i, pond.j), (11, 14));
+    // the patch is off the lane, and on nobody
+    expect(patch.j > 12 || patch.j + patch.h <= 12, isTrue);
+    bool overlap(int a0, int a1, int b0, int b1) => a0 < b1 && b0 < a1;
+    expect(
+      overlap(patch.i, patch.i + patch.w, pond.i, pond.i + pond.w) &&
+          overlap(patch.j, patch.j + patch.h, pond.j, pond.j + pond.h),
+      isFalse,
+    );
+    await h.close();
+  });
+
   testWidgets('a house left part-built waits on its plot', (tester) async {
     final store = MemoryKeyStore();
     final server = _Server()..down = true; // all on the phone, no internet

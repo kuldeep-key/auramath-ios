@@ -249,22 +249,8 @@ class TownFlow {
         _savedPieces = (at<num>(house['pieces'])?.toInt() ?? 0).clamp(0, 3);
       }
     }
-    for (final p in (at<List>(j['placed']) ?? const []).whereType<Map>()) {
-      final id = p['id'], i = p['i'], jj = p['j'];
-      if (id is! String || i is! num || jj is! num) continue;
-      final CatalogItem item;
-      try {
-        item = content.item(id);
-      } on StateError {
-        continue; // a build this app no longer has
-      }
-      // a build saved where the town has since laid a lane moves to the
-      // nearest free ground (and is kept there from the next save)
-      var spot = (i: i.toInt(), j: jj.toInt());
-      if (!town.fits(spot.i, spot.j, item.tilesW, item.tilesH)) {
-        spot =
-            town.nearestFit(spot.i, spot.j, item.tilesW, item.tilesH) ?? spot;
-      }
+    void put(Map p, CatalogItem item, ({int i, int j}) spot) {
+      final id = item.id;
       final placed = town.addPlaced(
         id,
         item.art,
@@ -292,6 +278,36 @@ class TownFlow {
         state.onMap.add(id);
       }
       game.sprites.loadBuilding(item.art);
+    }
+
+    // Every build that still fits where it was saved goes down first. One
+    // saved where the town has since laid a lane is moved after them, to
+    // the nearest free ground (and kept there from the next save): moved
+    // any earlier, it could take the place of a build that was never in
+    // the way.
+    final moved = <(Map, CatalogItem, ({int i, int j}))>[];
+    for (final p in (at<List>(j['placed']) ?? const []).whereType<Map>()) {
+      final id = p['id'], i = p['i'], jj = p['j'];
+      if (id is! String || i is! num || jj is! num) continue;
+      final CatalogItem item;
+      try {
+        item = content.item(id);
+      } on StateError {
+        continue; // a build this app no longer has
+      }
+      final spot = (i: i.toInt(), j: jj.toInt());
+      if (town.fits(spot.i, spot.j, item.tilesW, item.tilesH)) {
+        put(p, item, spot);
+      } else {
+        moved.add((p, item, spot));
+      }
+    }
+    for (final (p, item, spot) in moved) {
+      put(
+        p,
+        item,
+        town.nearestFit(spot.i, spot.j, item.tilesW, item.tilesH) ?? spot,
+      );
     }
     // today's own: how long played, night, the report
     final day = at<Map>(j['day']);
