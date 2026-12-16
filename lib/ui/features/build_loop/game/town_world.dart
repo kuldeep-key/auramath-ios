@@ -141,6 +141,16 @@ bool _inRiver(double wx, double wy) {
   return y > 468 && y < 540;
 }
 
+/// The lake on the far side of the river: a smooth oval, a little wider
+/// than its tiles.
+const _lake = Rect.fromLTWH(172, 581, 232, 150);
+bool _inLake(double wx, double wy) {
+  final p = iso(wx, wy);
+  final dx = (p.dx - _lake.center.dx) / (_lake.width / 2 + 16);
+  final dy = (p.dy - _lake.center.dy) / (_lake.height / 2 + 16);
+  return dx * dx + dy * dy < 1;
+}
+
 /// The garden round a plot: what stands where, in units from the plot's
 /// back corner (the plot itself is 8 by 8, and the row in front of it is
 /// kept clear for this).
@@ -425,14 +435,9 @@ class TownWorld {
     final river = band(484, 524);
     g.drawPath(river, flat(TownColors.water));
     g.drawPath(river, edge);
-    final lake = Rect.fromCenter(
-      center: const Offset(288, 656),
-      width: 232,
-      height: 150,
-    );
-    g.drawOval(lake.inflate(7), flat(TownColors.sand));
-    g.drawOval(lake, flat(TownColors.water));
-    g.drawOval(lake.deflate(1), edge);
+    g.drawOval(_lake.inflate(7), flat(TownColors.sand));
+    g.drawOval(_lake, flat(TownColors.water));
+    g.drawOval(_lake.deflate(1), edge);
   }
 
   /// The two lanes, the little square where they cross, and the bridge
@@ -481,8 +486,10 @@ class TownWorld {
   /// The haze over the land nobody has explored: clear over the town,
   /// soft at its edge, even beyond.
   void _haze(Canvas g) {
-    const town = Rect.fromLTRB(-200, 96, 200, 598);
-    const soft = 64.0, far = 1600.0;
+    // A wide, slow edge: on a tablet, or zoomed right out, the whole of it
+    // is on screen, and a narrow one reads as a bright box on the land.
+    const town = Rect.fromLTRB(-300, 30, 300, 664);
+    const soft = 170.0, far = 1600.0;
     final full = TownColors.haze.withValues(alpha: 0.66);
     final none = TownColors.haze.withValues(alpha: 0);
     final inner = town.deflate(soft);
@@ -494,13 +501,18 @@ class TownWorld {
       none,
     ];
     const stops = [0.0, 0.42, 0.74, 1.0];
+    // (no smoothing of the pieces' edges: they meet exactly, and a
+    // smoothed edge shows as a faint line where two of them touch)
     void side(Rect r, Offset from, Offset to) => g.drawRect(
       r,
-      Paint()..shader = ui.Gradient.linear(from, to, ease, stops),
+      Paint()
+        ..isAntiAlias = false
+        ..shader = ui.Gradient.linear(from, to, ease, stops),
     );
     void corner(Rect r, Offset at) => g.drawRect(
       r,
       Paint()
+        ..isAntiAlias = false
         ..shader = ui.Gradient.radial(at, soft, ease.reversed.toList(), [
           for (final s in stops.reversed) 1 - s,
         ]),
@@ -575,7 +587,7 @@ class TownWorld {
       } else if (roll < (wood ? 0.5 : 0.04)) {
         kind = u.next() < 0.75 ? one(trees) : one(bushes);
       }
-      if (kind != null && !_inRiver(px, py)) {
+      if (kind != null && !_inRiver(px, py) && !_inLake(px, py)) {
         _props.add(_Prop(px, py, kind, town));
       }
     }

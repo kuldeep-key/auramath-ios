@@ -436,7 +436,20 @@ class TownTabBar extends StatelessWidget {
           children: [
             Text(icon, style: const TextStyle(fontSize: 26, height: 1.1)),
             const SizedBox(height: 2),
-            Text(label, style: Tk.text(13, height: 1.1)),
+            // one line, a little smaller where there is no room: on a
+            // narrow phone "Neighbours" broke in the middle of the word
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: Tk.text(13, height: 1.1),
+                ),
+              ),
+            ),
           ],
         ),
       ),
