@@ -240,6 +240,80 @@ void main() {
     await h.close();
   });
 
+  testWidgets('ACC-03: consent withdrawn stops the town, and agreeing again '
+      'starts it', (tester) async {
+    var withdrawn = false;
+    var kept = 0;
+    final repo = TownRepository(
+      ApiClient(
+        baseUrl: 'http://test',
+        bearer: () => 'token',
+        client: MockClient((r) async {
+          if (r.method == 'PUT') {
+            if (withdrawn) return http.Response('{"error":"withdrawn"}', 403);
+            kept++;
+          }
+          return http.Response('{"state":null,"paused":$withdrawn}', 200);
+        }),
+      ),
+      MemoryKeyStore(),
+      sendAfter: Duration.zero,
+    );
+    var left = 0;
+    final h = TownHarness(tester, 'paused');
+    await h.open(
+      startInTown: true,
+      isHome: true,
+      repository: repo,
+      childId: 'c1',
+      onHome: () => left++,
+    );
+    await h.settle(500, 8);
+    expect(find.text('Ask your family'), findsNothing);
+    expect(kept, greaterThan(0));
+
+    // a grown-up withdraws on another phone: the next save is refused
+    withdrawn = true;
+    h.flow.save();
+    await h.settle(300, 4);
+    expect(find.text('Ask your family'), findsOneWidget);
+    await h.shot('paused');
+    await h.tap('Family area');
+    expect(left, 1, reason: 'the only way on is the grown-ups’');
+
+    // agreed again there: back in the app, the town goes on
+    withdrawn = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await h.settle(200, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await h.settle(400, 4);
+    expect(find.text('Ask your family'), findsNothing);
+    expect(find.text('Build'), findsOneWidget);
+    await h.close();
+  });
+
+  testWidgets('ACC-03: opened while withdrawn, the town says so at once', (
+    tester,
+  ) async {
+    final repo = TownRepository(
+      ApiClient(
+        baseUrl: 'http://test',
+        bearer: () => 'token',
+        client: MockClient(
+          (r) async => r.method == 'PUT'
+              ? http.Response('{"error":"withdrawn"}', 403)
+              : http.Response('{"state":null,"paused":true}', 200),
+        ),
+      ),
+      MemoryKeyStore(),
+    );
+    final h = TownHarness(tester, 'paused-open');
+    await h.open(isHome: true, repository: repo, childId: 'c1');
+    await h.settle(300, 3);
+    expect(find.text('Ask your family'), findsOneWidget);
+    await h.close();
+  });
+
   testWidgets('the same day: coming back to the app changes nothing', (
     tester,
   ) async {

@@ -169,9 +169,13 @@ class NoChildYetView extends StatelessWidget {
 /// are paused. The child is told kindly to ask; the reason is for the
 /// grown-up area (no Figma frame yet).
 class LessonsPausedView extends StatelessWidget {
-  const LessonsPausedView({super.key, required this.onOk});
+  const LessonsPausedView({super.key, required this.onOk, this.okLabel});
 
   final VoidCallback onOk;
+
+  /// What the button says, where it is not OK (the town's goes to the
+  /// Family area).
+  final String? okLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -181,6 +185,7 @@ class LessonsPausedView extends StatelessWidget {
       title: l.lessonPausedTitle,
       body: l.lessonPausedBody,
       onOk: onOk,
+      okLabel: okLabel,
     );
   }
 }
@@ -191,12 +196,14 @@ class _Moment extends StatelessWidget {
     required this.title,
     required this.body,
     required this.onOk,
+    this.okLabel,
   });
 
   final String emoji;
   final String title;
   final String body;
   final VoidCallback onOk;
+  final String? okLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +225,7 @@ class _Moment extends StatelessWidget {
               const SizedBox(height: 16),
               Text(body, style: AuraText.play, textAlign: TextAlign.center),
               const Spacer(),
-              AuraButton(label: l.ok, onPressed: onOk),
+              AuraButton(label: okLabel ?? l.ok, onPressed: onOk),
             ],
           ),
         ),

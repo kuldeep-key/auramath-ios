@@ -58,6 +58,11 @@ class TownRepository {
   final ApiClient _client;
   final KeyStore _store;
 
+  /// A grown-up withdrew consent (ACC-03): the town stops as lessons do.
+  /// The server says so when the town is read, and refuses a save (403);
+  /// it is false again once the server takes the town.
+  final ValueNotifier<bool> paused = ValueNotifier(false);
+
   /// How long saves are gathered before one is sent to the server.
   final Duration sendAfter;
 
@@ -95,6 +100,7 @@ class TownRepository {
     if (childId == null) return (state: mine, valley: null);
     try {
       final j = (await _client.get(_path(childId)).timeout(wait)) as Map;
+      paused.value = j['paused'] == true;
       final valley = Valley.fromJson(j['neighbours']);
       if (valley != null) {
         await _store.write(_valleyKey(id), jsonEncode(valley.toJson()));
@@ -152,12 +158,15 @@ class TownRepository {
   Future<void> _send(String childId, Map<String, Object?> state) async {
     try {
       final j = await _client.put(_path(childId), {'state': state});
+      paused.value = false;
       final valley = Valley.fromJson((j as Map)['neighbours']);
       if (valley != null) {
         await _store.write(_valleyKey(childId), jsonEncode(valley.toJson()));
       }
     } on ApiException catch (e) {
       debugPrint('town not saved to the server: $e');
+      // consent withdrawn: nothing more may be kept there (ACC-03)
+      if (e.status == 403) paused.value = true;
       // not reached: it goes with the next save. Refused (400): this copy
       // will never be taken, so it is not sent again.
       if (e.offline && _unsent == null) {
@@ -179,6 +188,7 @@ class TownRepository {
     await flush();
     try {
       final j = (await _client.get(_path(childId)).timeout(wait)) as Map;
+      paused.value = j['paused'] == true;
       final valley = Valley.fromJson(j['neighbours']);
       if (valley != null) {
         await _store.write(_valleyKey(childId), jsonEncode(valley.toJson()));
