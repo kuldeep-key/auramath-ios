@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../../data/services/sound_effects.dart';
+import '../../../data/services/voice.dart' show Reading;
 import '../../../l10n/app_localizations.dart';
 import '../motion/motion.dart';
 import '../theme/tokens.dart';
@@ -17,18 +18,24 @@ class ReadAloud extends InheritedWidget {
     super.key,
     required this.say,
     this.speaking,
+    this.reading,
     required super.child,
   });
 
   final void Function(String text) say;
   final ValueListenable<bool>? speaking;
 
+  /// The line being read now and how long its clip runs, from a voice
+  /// that can say ([TimedVoice]); null when it cannot. A screen that lights
+  /// words as they are read keeps in step with this.
+  final ValueListenable<Reading?>? reading;
+
   static ReadAloud? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ReadAloud>();
 
   @override
   bool updateShouldNotify(ReadAloud old) =>
-      old.say != say || old.speaking != speaking;
+      old.say != say || old.speaking != speaking || old.reading != reading;
 }
 
 /// The prototype's `.speak` fill: a blue that lightens to the top.

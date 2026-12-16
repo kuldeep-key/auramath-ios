@@ -37,7 +37,86 @@ class _Clips implements ClipPlayer {
   Future<void> stop() async {}
 }
 
+/// A player that says each clip's length as it starts, and plays until
+/// told the clip has ended (or it is stopped).
+class _TimedClips implements ClipPlayer, TimedClipPlayer {
+  _TimedClips(this.length);
+  final Duration? length;
+  Completer<void>? _playing;
+
+  void end() => _playing?.complete();
+
+  @override
+  Future<void> play(Uint8List mp3) => playTimed(mp3, (_) {});
+
+  @override
+  Future<void> playTimed(
+    Uint8List mp3,
+    void Function(Duration? length) onStart,
+  ) {
+    onStart(length);
+    return (_playing = Completer<void>()).future;
+  }
+
+  @override
+  Future<void> stop() async {
+    final p = _playing;
+    _playing = null;
+    if (p != null && !p.isCompleted) p.complete();
+  }
+}
+
 void main() {
+  test('a line being read says so, with its clip\'s length, until it ends '
+      'or is stopped', () async {
+    final clips = _TimedClips(const Duration(seconds: 4));
+    final voice = CloudVoice(
+      fetch: (text, _) async => Uint8List.fromList(text.codeUnits),
+      warmer: (_, _) async {},
+      player: clips,
+      fallback: _Phone(),
+      wait: const Duration(milliseconds: 50),
+    );
+    final heard = <Reading?>[];
+    voice.reading.addListener(() => heard.add(voice.reading.value));
+    expect(voice.reading.value, isNull);
+
+    // read to the end
+    final first = voice.say('How tall is the wall?');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(voice.reading.value, (
+      text: 'How tall is the wall?',
+      length: const Duration(seconds: 4),
+    ));
+    expect(voice.speaking.value, isTrue);
+    clips.end();
+    await first;
+    expect(voice.reading.value, isNull);
+    expect(voice.speaking.value, isFalse);
+
+    // stopped part-way
+    unawaited(voice.say('How tall is the roof?'));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(voice.reading.value?.text, 'How tall is the roof?');
+    await voice.stop();
+    expect(voice.reading.value, isNull);
+
+    // a new line while one is read: the old one goes, then the new one starts
+    unawaited(voice.say('one'));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    unawaited(voice.say('two'));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(voice.reading.value?.text, 'two');
+    await voice.stop();
+    expect(heard.whereType<Reading>().map((r) => r.text), [
+      'How tall is the wall?',
+      'How tall is the roof?',
+      'one',
+      'two',
+    ]);
+    expect(heard.last, isNull);
+  });
+
   late _Phone phone;
   late _Clips clips;
   late List<String> asked;

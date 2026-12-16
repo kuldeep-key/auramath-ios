@@ -60,23 +60,52 @@ class NoVoice implements Voice, LessonVoice {
   Future<void> warm(List<String> lines) async {}
 }
 
+/// A line being read aloud right now: which line, and how long its clip
+/// runs (null when the player could not say).
+typedef Reading = ({String text, Duration? length});
+
+/// A voice that says when a line's clip really starts, and how long it is,
+/// so a screen that lights words as they are read can keep in step with
+/// the sound instead of guessing a reading pace from the moment of the tap.
+abstract interface class TimedVoice {
+  /// The line being read now; null before its clip starts, when it ends
+  /// and when it is stopped.
+  ValueListenable<Reading?> get reading;
+}
+
 /// Plays a clip's MP3 bytes; completes when it ends or is stopped.
 abstract interface class ClipPlayer {
   Future<void> play(Uint8List mp3);
   Future<void> stop();
 }
 
+/// A player that says a clip's length as the clip starts.
+abstract interface class TimedClipPlayer {
+  /// As [ClipPlayer.play]; [onStart] is called once, as the sound begins.
+  Future<void> playTimed(
+    Uint8List mp3,
+    void Function(Duration? length) onStart,
+  );
+}
+
 /// [ClipPlayer] over just_audio. A clip is written once to the cache folder,
 /// named by its hash, and played from there.
-class FileClipPlayer implements ClipPlayer {
+class FileClipPlayer implements ClipPlayer, TimedClipPlayer {
   final _player = AudioPlayer();
 
   @override
-  Future<void> play(Uint8List mp3) async {
+  Future<void> play(Uint8List mp3) => playTimed(mp3, (_) {});
+
+  @override
+  Future<void> playTimed(
+    Uint8List mp3,
+    void Function(Duration? length) onStart,
+  ) async {
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/voice-${sha1.convert(mp3)}.mp3');
     if (!await file.exists()) await file.writeAsBytes(mp3, flush: true);
-    await _player.setFilePath(file.path);
+    final length = await _player.setFilePath(file.path);
+    onStart(length);
     await _player.play();
   }
 
@@ -144,7 +173,7 @@ enum VoiceLock {
 /// "The phone's voice" here is [fallback], which the app makes [NoVoice]
 /// (19 Nov: no voice on the phone reads a line): the line is not read and
 /// its words show big. [beginLesson] wakes it too.
-class CloudVoice implements Voice, LessonVoice {
+class CloudVoice implements Voice, LessonVoice, TimedVoice {
   CloudVoice({
     required this.fetch,
     required this.warmer,
@@ -216,6 +245,9 @@ class CloudVoice implements Voice, LessonVoice {
   @override
   final ValueNotifier<bool> speaking = ValueNotifier(false);
 
+  @override
+  final ValueNotifier<Reading?> reading = ValueNotifier(null);
+
   void _mirror() => speaking.value = fallback.speaking.value;
 
   @override
@@ -244,7 +276,7 @@ class CloudVoice implements Voice, LessonVoice {
       return fallback.say(text);
     }
     _lock = VoiceLock.cloud;
-    if (!await _play(clip, turn)) {
+    if (!await _play(clip, turn, text)) {
       _lock = VoiceLock.phone;
       return fallback.say(text);
     }
@@ -287,16 +319,26 @@ class CloudVoice implements Voice, LessonVoice {
     }
   }
 
-  /// Plays [clip]; false when it wouldn't play (and it is still [turn]).
-  Future<bool> _play(Uint8List clip, int turn) async {
+  /// Plays [clip], the sound of [text]; false when it wouldn't play (and
+  /// it is still [turn]).
+  Future<bool> _play(Uint8List clip, int turn, String text) async {
     speaking.value = true;
     try {
-      await player.play(clip);
+      if (player case final TimedClipPlayer timed) {
+        await timed.playTimed(clip, (length) {
+          if (turn == _turn) reading.value = (text: text, length: length);
+        });
+      } else {
+        await player.play(clip);
+      }
       return true;
     } on Exception {
       return turn != _turn;
     } finally {
-      if (turn == _turn) speaking.value = false;
+      if (turn == _turn) {
+        speaking.value = false;
+        reading.value = null;
+      }
     }
   }
 
@@ -310,7 +352,9 @@ class CloudVoice implements Voice, LessonVoice {
     if (_phoneOnly(voiceId)) return fallback.say(text);
     final (clip, _) = await _clipFor(text, voiceId, turn, wait, retry: false);
     if (turn != _turn) return;
-    if (clip == null || !await _play(clip, turn)) return fallback.say(text);
+    if (clip == null || !await _play(clip, turn, text)) {
+      return fallback.say(text);
+    }
   }
 
   @override
@@ -340,6 +384,7 @@ class CloudVoice implements Voice, LessonVoice {
 
   Future<void> _hush() async {
     speaking.value = false;
+    reading.value = null;
     await player.stop();
     await fallback.stop();
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'data/services/voice.dart' show TimedVoice;
 import 'deps.dart';
 import 'l10n/app_localizations.dart';
 import 'routing/paths.dart';
@@ -67,6 +68,10 @@ class _AuraAppState extends State<AuraApp> {
       // the speaker on every child screen (NFR-06)
       say: widget.deps.voice.say,
       speaking: widget.deps.voice.speaking,
+      reading: switch (widget.deps.voice) {
+        final TimedVoice timed => timed.reading,
+        _ => null,
+      },
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: child!,
