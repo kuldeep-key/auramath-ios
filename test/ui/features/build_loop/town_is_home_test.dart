@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:auramath/app.dart';
+import 'package:auramath/data/repositories/town_repository.dart';
+import 'package:auramath/data/services/api_client.dart';
+import 'package:auramath/data/services/key_store.dart';
 import 'package:auramath/routing/paths.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_overlays.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
@@ -6,6 +11,8 @@ import 'package:auramath/ui/features/child_home/views/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import '../../../helpers/app_harness.dart';
 import 'shot_helper.dart';
@@ -60,6 +67,14 @@ void main() {
     expect(find.byType(HomeScreen), findsNothing);
     expect(find.text('Keep going'), findsNothing);
     expect(find.text('My trail'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('the town on: Welcome back, which offers Keep going, is not '
+      'shown', (tester) async {
+    await boot(tester, Paths.welcomeBack, town: true);
+    expect(find.byType(TownScreen), findsOneWidget);
+    expect(find.text('Keep going'), findsNothing);
     await close(tester);
   });
 
@@ -157,6 +172,88 @@ void main() {
     await h.tap('Town days');
     await h.settle();
     expect(find.text('Good morning, Mayor!'), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('left open overnight: back in the morning it is a new day, '
+      'not still night', (tester) async {
+    var clock = DateTime(2026, 12, 16, 19);
+    final store = MemoryKeyStore();
+    final repo = TownRepository(
+      ApiClient(
+        baseUrl: 'http://test',
+        bearer: () => 'token',
+        client: MockClient((_) async => throw http.ClientException('off')),
+      ),
+      store,
+    );
+    final h = TownHarness(tester, 'dawn');
+    await h.open(
+      startInTown: true,
+      dayLength: Duration.zero,
+      isHome: true,
+      repository: repo,
+      now: () => clock,
+    );
+    await h.settle(500, 3);
+    await h.tap('Goodnight');
+    await h.settle();
+    expect(find.text('Goodnight, Mayor!'), findsOneWidget);
+
+    // the phone sleeps with the app open, and wakes the next morning
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await h.settle(200, 2);
+    final kept =
+        (jsonDecode(
+                  (await tester.runAsync<String?>(
+                    () => store.read('town.local'),
+                  ))!,
+                )
+                as Map)['day']
+            as Map;
+    expect(kept['date'], '2026-12-16');
+    expect(kept['night'], true);
+    clock = DateTime(2026, 12, 17, 8);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // the town opens afresh: the way in again, with the morning's hello
+    var hello = false;
+    for (var i = 0; i < 40 && !hello; i++) {
+      await h.settle(100, 1);
+      hello = find.text('Good morning, Mayor!').evaluate().isNotEmpty;
+    }
+    expect(hello, isTrue);
+    expect(find.text('Goodnight, Mayor!'), findsNothing);
+    await h.settle(500, 8);
+    // yesterday stays yesterday's: what is kept now is not night
+    h.flow.save();
+    await h.settle(200, 2);
+    final today =
+        (jsonDecode(
+                  (await tester.runAsync<String?>(
+                    () => store.read('town.local'),
+                  ))!,
+                )
+                as Map)['day']
+            as Map;
+    expect(today['date'], '2026-12-17');
+    expect(today['night'], false);
+    await h.close();
+  });
+
+  testWidgets('the same day: coming back to the app changes nothing', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'same-day');
+    final clock = DateTime(2026, 12, 16, 10);
+    await h.open(startInTown: true, isHome: true, now: () => clock);
+    await h.settle(500, 8);
+    final before = h.flow;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await h.settle(200, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await h.settle(400, 4);
+    expect(identical(h.flow, before), isTrue);
+    expect(find.text('Build'), findsOneWidget);
     await h.close();
   });
 

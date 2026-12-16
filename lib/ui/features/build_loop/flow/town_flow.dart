@@ -100,6 +100,17 @@ class TownFlow {
 
   final _clock = Stopwatch();
   int _playedBefore = 0; // ms played today before this visit
+
+  /// The day this visit belongs to: the day the town was opened. What is
+  /// kept (time played, night) is kept under it, so a town still open
+  /// after midnight never marks tomorrow as played, or as night.
+  String? _day;
+  int _dayChecks = 0;
+  bool _dayTold = false;
+
+  /// A new day has begun while the town stood open (set by the screen,
+  /// which opens the town afresh: a new morning).
+  VoidCallback? onNewDay;
   bool _night = false;
   bool _introSeen = false;
   final _builds = <({String id, int at})>[]; // every build finished
@@ -129,6 +140,31 @@ class TownFlow {
 
   Duration get _played =>
       Duration(milliseconds: _playedBefore) + _clock.elapsed;
+
+  /// The app has gone to the background: town time stops with it.
+  void pause() => _clock.stop();
+
+  /// The app is back: town time runs on, and a new day is noticed.
+  void resume() {
+    if (!_started || _disposed) return;
+    _clock.start();
+    checkDay();
+  }
+
+  /// Tells the screen, once, that a new day has begun since the town was
+  /// opened; at a quiet moment only (night, or the map with nothing in
+  /// hand), never in the middle of a build or a choice.
+  void checkDay() {
+    final day = _day;
+    if (day == null || _dayTold || _disposed || onNewDay == null) return;
+    if (_ymd(_now()) == day) return;
+    final quiet =
+        ui.goodnight ||
+        (_freePlay && !_busy && !ui.building && !ui.sheetOpen && !ui.placeBar);
+    if (!quiet) return;
+    _dayTold = true;
+    onNewDay!();
+  }
 
   static String _ymd(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -172,7 +208,7 @@ class TownFlow {
       'explored': state.explored.toList(),
       'visits': [for (final v in visits) _ymd(v)],
       'day': {
-        'date': _ymd(_now()),
+        'date': _day ?? _ymd(_now()),
         'playedMs': math.min(_played.inMilliseconds, 86400000),
         'night': _night,
         'built': _builtIds,
@@ -393,6 +429,11 @@ class TownFlow {
         ..change();
     }
     town.zoomable = zoom;
+    // a look at the date now and then (not every frame)
+    if (++_dayChecks >= 90) {
+      _dayChecks = 0;
+      checkDay();
+    }
     // time played is kept as it passes, so closing the app loses none
     if (_started && !_night && _clock.elapsedMilliseconds - _lastSave > 20000) {
       save();
@@ -432,6 +473,7 @@ class TownFlow {
         debugPrint('town not restored: $e');
       }
     }
+    _day = _ymd(_now());
     _clock.start();
     _recordVisit();
     if (state.built.contains('B01') || (j == null && startInTown)) {

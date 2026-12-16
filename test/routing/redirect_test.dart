@@ -68,6 +68,8 @@ void main() {
       expect(go('/', role: Role.device, childId: 'c'), Paths.home);
       expect(go('/', role: Role.device), Paths.pairWhichChild);
       expect(go(Paths.home, role: Role.device), Paths.pairWhichChild);
+      // the town is a child's own too: kept under their name
+      expect(go(Paths.buildLoop, role: Role.device), Paths.pairWhichChild);
       expect(go(Paths.pair, role: Role.device, childId: 'c'), Paths.home);
       // just paired, child not chosen yet: GetCode decides where next
       expect(go(Paths.pair, role: Role.device), isNull);
