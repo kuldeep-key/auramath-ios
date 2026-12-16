@@ -209,9 +209,8 @@ const _strider = FigureRig(
   nearHip: Offset(29 / 49, 63 / 92),
   swing: 0.95,
   lift: 2.5 / 92,
-  // the body is drawn over the legs down past the hand, which hangs
-  // below the hip line and must not swing with a leg
-  lap: 6 / 92,
+  // the hand hangs below the hip line and must not swing with a leg
+  still: Rect.fromLTRB(25 / 49, 62 / 92, 37 / 49, 69 / 92),
 );
 
 final _folkShade = Paint()..color = const Color(0x30243A16);
