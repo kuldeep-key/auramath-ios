@@ -781,6 +781,8 @@ void main() {
         matching: find.byType(AuraSwitch),
       );
       expect(tester.widget<AuraSwitch>(sw).value, isFalse);
+      // saved is saved: nothing says it went wrong
+      expect(find.byType(ErrorNote), findsNothing);
     });
 
     testWidgets('report email off: turning it on asks first (Notify)', (
