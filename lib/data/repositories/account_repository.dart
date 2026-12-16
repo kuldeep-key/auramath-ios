@@ -295,9 +295,11 @@ class AccountRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  void lockGrownUps() {
+  /// [tell] false: the area has just been left, so no screen needs to move
+  /// for it; the next way in finds it locked.
+  void lockGrownUps({bool tell = true}) {
     if (!_grownUpsUnlocked) return;
     _grownUpsUnlocked = false;
-    notifyListeners();
+    if (tell) notifyListeners();
   }
 }

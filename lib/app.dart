@@ -42,7 +42,11 @@ class _AuraAppState extends State<AuraApp> {
   void _lockOnLeave() {
     final loc = _router.routerDelegate.currentConfiguration.uri.path;
     if (!Paths.isGrownUp(loc) && loc != Paths.kids) {
-      widget.deps.account.lockGrownUps();
+      // Quietly: telling the router here makes it check again the address
+      // it last reported, which can still be the child picker when the
+      // child's first screen waited on the network. The picker is locked by
+      // now, so the child just chosen was sent to the passcode.
+      widget.deps.account.lockGrownUps(tell: false);
     }
   }
 
