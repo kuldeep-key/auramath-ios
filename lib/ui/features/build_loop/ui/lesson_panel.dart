@@ -1009,7 +1009,22 @@ class _StripState extends State<_Strip> {
       }
       return;
     }
-    if (!_waiting) return; // another line's clip, not this question's
+    if (now.text != widget.ui.stripText) {
+      // Another line took the voice (a hint, the fox, "Take a break?"), so
+      // this question is not the one being read: its words go dark, and
+      // are not lit across somebody else's clip.
+      if (_waiting || _lit != null) {
+        _timer?.cancel();
+        _waiting = false;
+        _inStep = false;
+        setState(() => _lit = null);
+      }
+      return;
+    }
+    // This question's own clip has started: straight away, or late, after
+    // the steady pace had already begun. Either way the words start again
+    // with the sound.
+    _timer?.cancel();
     _waiting = false;
     _inStep = true;
     // The clip's own length, shared out over the words by their size: the

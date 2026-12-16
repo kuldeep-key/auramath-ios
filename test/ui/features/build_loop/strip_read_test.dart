@@ -126,6 +126,59 @@ void main() {
     expect(litWord(tester), isNull);
   });
 
+  testWidgets('a clip that comes late: the words start again with it', (
+    tester,
+  ) async {
+    final reading = ValueNotifier<Reading?>(null);
+    await open(tester, reading: reading);
+    // no sound after the wait: the steady pace begins by itself
+    await tester.pump(const Duration(milliseconds: 3600));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(litWord(tester), greaterThan(1));
+    // then the question's own clip arrives after all
+    reading.value = (text: question, length: const Duration(seconds: 6));
+    await tester.pump();
+    expect(litWord(tester), 0);
+    await tester.pump(const Duration(milliseconds: 5900));
+    expect(litWord(tester), words.length - 1);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(litWord(tester), isNull);
+  });
+
+  testWidgets('another line takes the voice: the question is not lit', (
+    tester,
+  ) async {
+    final reading = ValueNotifier<Reading?>(null);
+    await open(tester, reading: reading);
+    // while the question's clip is still on its way, a hint is read
+    reading.value = (
+      text: 'Look at the bars again.',
+      length: const Duration(seconds: 3),
+    );
+    await tester.pump();
+    expect(litWord(tester), isNull);
+    await tester.pump(const Duration(seconds: 2));
+    expect(litWord(tester), isNull);
+    reading.value = null;
+    // and the wait that was running does not start the words either
+    await tester.pump(const Duration(seconds: 5));
+    expect(litWord(tester), isNull);
+
+    // the same while the words were at the steady pace
+    await tester.tap(find.byIcon(Icons.volume_up_rounded));
+    await tester.pump(const Duration(milliseconds: 3600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(litWord(tester), isNotNull);
+    reading.value = (
+      text: 'Look at the bars again.',
+      length: const Duration(seconds: 3),
+    );
+    await tester.pump();
+    expect(litWord(tester), isNull);
+    await tester.pump(const Duration(seconds: 9));
+    expect(litWord(tester), isNull);
+  });
+
   testWidgets('no voice that can say when it starts: steady, at once', (
     tester,
   ) async {
