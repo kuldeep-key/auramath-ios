@@ -25,7 +25,11 @@ class _ReportEmailCardState extends State<ReportEmailCard> {
   bool _busy = false;
   Object? _error;
 
-  void _reload() => setState(() => _now = widget.email.frequency());
+  // a block, not an arrow: setState refuses a callback that returns the
+  // Future, and a saved change then read as a failed one
+  void _reload() => setState(() {
+    _now = widget.email.frequency();
+  });
 
   Future<void> _toggle(ReportFrequency? f) async {
     if (f == null || !f.on) {
