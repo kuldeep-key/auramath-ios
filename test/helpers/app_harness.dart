@@ -39,6 +39,9 @@ class FakeServer {
   /// Routes that never answer (a server that hangs).
   final Set<String> silent = {};
 
+  /// Routes that answer only once their future is done (a slow network).
+  final Map<String, Future<void>> slow = {};
+
   late final http.Client client = MockClient((req) async {
     final key = '${req.method} ${req.url.path}';
     final body = req.body.isEmpty
@@ -47,6 +50,7 @@ class FakeServer {
     calls.add((key, body));
     urls.add(req.url);
     if (silent.contains(key)) return Completer<http.Response>().future;
+    if (slow[key] case final wait?) await wait;
     if (raw[key] case final r?) return r;
     final handler = routes[key];
     final (status, json) = handler == null
