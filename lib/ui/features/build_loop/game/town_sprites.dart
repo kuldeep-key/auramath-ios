@@ -27,10 +27,14 @@ class FigureRig {
     required this.nearHip,
     required this.swing,
     this.lift = 0,
-    this.lap = 0.02,
+    this.still,
   });
-  final double hip, split, swing, lift, lap;
+  final double hip, split, swing, lift;
   final ui.Offset farHip, nearHip;
+
+  /// A patch below the hip line that belongs to the body, not to a leg (a
+  /// hand hanging by the hip): drawn where it is, over the legs.
+  final ui.Rect? still;
 }
 
 class TownSprites {
@@ -156,7 +160,8 @@ class TownSprites {
     // back and comes down
     leg(rig.farHip, 0, rig.split, -rig.swing, -rig.lift);
     leg(rig.nearHip, rig.split, 1, rig.swing, rig.lift);
-    part(0, 0, 1, rig.hip + rig.lap);
+    part(0, 0, 1, rig.hip);
+    if (rig.still case final s?) part(s.left, s.top, s.right, s.bottom);
     canvas.restore();
   }
 
