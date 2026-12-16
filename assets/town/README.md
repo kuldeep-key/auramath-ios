@@ -39,6 +39,11 @@ what is here is a stand-in until the real files come:
   preview sheets (backdrop cleared, anchors set by eye in
   `data/sprites.json`). They are sheet resolution, so they soften when
   the map is zoomed right in.
+- The one who walks the lane (`clay/n-folk-c.webp`) is a single picture
+  of a step. Its legs are walked in code: cut at the hip and swung from
+  it (`FigureRig` in `game/town_sprites.dart`, the measures in
+  `game/town_world.dart`). For that its picture carries no shadow; the
+  shadow is drawn under it. A real walk cycle from Apoorv replaces this.
 - The ground, the lanes, the river, the haze and the scenery (trees,
   bushes, beds, flowers, stones, lamps) are drawn in code
   (`game/town_world.dart`, `game/kit_art.dart`) after the mock.

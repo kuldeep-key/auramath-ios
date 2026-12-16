@@ -73,6 +73,7 @@ class Folk {
     this.alt,
     this.stroll = 0,
     this.phase = 0,
+    this.rig,
   });
 
   /// Its picture, and the other pose it takes now and then.
@@ -83,34 +84,141 @@ class Folk {
   /// either way from there, along the lane.
   final double wx, wy, stroll, phase;
 
-  /// Where it is at time [t], which way it faces, and in which pose.
-  ({double wx, double wy, double lift, bool flip, String art}) at(double t) {
-    if (stroll > 0) {
-      final swing = t * 0.2 + phase;
+  /// A walker's legs, in its picture (see [FigureRig]).
+  final FigureRig? rig;
+
+  /// A person (not a hen or a cow): people walk and stand, they do not hop.
+  bool get person => art.startsWith('n-folk');
+
+  // A walk, in world units and seconds. A unit is about nine px, and a
+  // figure about twenty-three tall: a calm stroll, a short step, a moment
+  // to get going and to slow, a rest at each end with a turn in it.
+  static const _pace = 1.45, _step = 1.0;
+  static const _gather = 0.55, _rest = 2.8, _turn = 0.4;
+
+  /// Where it is at time [t], and how it holds itself:
+  /// - [face]: 1 as drawn, -1 turned round, between the two while turning;
+  /// - [tilt]: its lean, in radians, about its feet;
+  /// - [stride]: where the legs are in a step, 1 (as drawn) to -1 (the
+  ///   other leg forward); null for a figure whose legs do not move.
+  ({
+    double wx,
+    double wy,
+    double lift,
+    double face,
+    double tilt,
+    double? stride,
+    String art,
+  })
+  at(double t) {
+    if (stroll > 0) return _walk(t);
+    if (person) {
+      // standing: a slow sway, stronger while it waves, and both feet on
+      // the ground
+      final wave = math.max(0.0, math.sin(t * 0.4 + phase));
       return (
-        wx: wx + stroll * math.sin(swing),
+        wx: wx,
         wy: wy,
-        lift: math.sin(t * 7.5).abs() * 1.1,
-        flip: math.cos(swing) < 0,
+        lift: 0,
+        face: 1,
+        tilt: math.sin(t * 2.2 + phase) * (0.012 + 0.03 * wave),
+        stride: null,
         art: art,
       );
     }
-    // a hop, every so often
+    // an animal: a hop, every so often
     final hop = math.pow(math.max(0.0, math.sin(t * 1.1 + phase)), 10) * 2.6;
     final other = alt != null && math.sin(t * 0.45 + phase * 1.7) > 0.35;
     return (
       wx: wx,
       wy: wy,
       lift: other ? 0.0 : hop.toDouble(),
-      flip: false,
+      face: 1,
+      tilt: 0,
+      stride: null,
       art: other ? alt! : art,
+    );
+  }
+
+  /// Up the lane and back: it gets going, walks at one pace, slows, stands
+  /// a moment, turns round, and walks back. The legs follow the ground
+  /// covered, not the clock, so a foot never slides.
+  ({
+    double wx,
+    double wy,
+    double lift,
+    double face,
+    double tilt,
+    double? stride,
+    String art,
+  })
+  _walk(double t) {
+    final length = stroll * 2;
+    final walk = length / _pace + _gather;
+    final leg = walk + _rest;
+    final u = (t + phase) % (leg * 2);
+    final back = u >= leg;
+    final tau = back ? u - leg : u;
+    final dir = back ? -1.0 : 1.0;
+    // how far along, and how much of its pace it has (0..1)
+    double d, k;
+    if (tau >= walk) {
+      d = length;
+      k = 0;
+    } else if (tau < _gather) {
+      d = _pace * tau * tau / (2 * _gather);
+      k = tau / _gather;
+    } else if (tau > walk - _gather) {
+      final e = walk - tau;
+      d = length - _pace * e * e / (2 * _gather);
+      k = e / _gather;
+    } else {
+      d = _pace * (tau - _gather / 2);
+      k = 1;
+    }
+    var face = dir;
+    if (tau >= walk) {
+      // standing at the end: it turns round part-way through the rest
+      final p = ((tau - walk - (_rest - _turn) / 2) / _turn).clamp(0.0, 1.0);
+      face = dir * math.cos(math.pi * p);
+    }
+    // one step for every [_step] of ground; the body is highest as the
+    // legs pass, and rocks once for every two steps
+    final swing = math.pi * d / _step;
+    final c = math.cos(swing);
+    return (
+      wx: wx + dir * (d - stroll),
+      wy: wy,
+      lift: (1 - c * c) * 0.55 * k,
+      face: face,
+      tilt: math.sin(swing) * 0.03 * k,
+      // standing, the feet are close together
+      stride: c * k + 0.15 * (1 - k),
+      art: art,
     );
   }
 }
 
+/// The walking figure's legs (`n-folk-c`, 49 by 92): the hip line under
+/// the shirt, the gap between the legs, a hip for each, and a swing that
+/// takes each foot to where the other is drawn.
+const _strider = FigureRig(
+  hip: 62 / 92,
+  split: 26 / 49,
+  farHip: Offset(20 / 49, 63 / 92),
+  nearHip: Offset(29 / 49, 63 / 92),
+  swing: 0.95,
+  lift: 2.5 / 92,
+  // the body is drawn over the legs down past the hand, which hangs
+  // below the hip line and must not swing with a leg
+  lap: 6 / 92,
+);
+
+final _folkShade = Paint()..color = const Color(0x30243A16);
+
 const folk = [
   Folk('n-folk-b', 52.6, 53.4, phase: 0.4),
-  Folk('n-folk-c', 34.0, 49.9, stroll: 9),
+  Folk('n-folk-c', 34.0, 49.9, stroll: 9, rig: _strider),
   Folk('n-hen-a', 37.4, 56.6, alt: 'n-hen-c', phase: 1.2),
   Folk('n-hen-b', 40.6, 58.8, alt: 'n-hen-c', phase: 3.1),
   Folk('n-hen-c', 36.6, 60.4, alt: 'n-hen-a', phase: 4.6),
@@ -1267,13 +1375,30 @@ class TownWorld {
         final at = iso(now.wx, now.wy);
         items.add((
           at.dy,
-          () => sprites.draw(
-            canvas,
-            now.art,
-            at + Offset(0, -now.lift),
-            0.5,
-            flipX: now.flip,
-          ),
+          () {
+            if (f.rig != null) {
+              // a walker's shadow stays on the ground under it (its
+              // picture has none, so the legs can move)
+              canvas.drawOval(
+                Rect.fromCenter(
+                  center: at + const Offset(0, -0.6),
+                  width: 11,
+                  height: 4.2,
+                ),
+                _folkShade,
+              );
+            }
+            sprites.drawFigure(
+              canvas,
+              now.art,
+              at + Offset(0, -now.lift),
+              0.5,
+              face: now.face,
+              tilt: now.tilt,
+              stride: now.stride,
+              rig: f.rig,
+            );
+          },
         ));
       }
     }

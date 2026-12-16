@@ -14,6 +14,25 @@ class SpriteMeta {
   final double ox, oy, w, h;
 }
 
+/// Where a clay figure's legs are in its picture, as parts of the picture
+/// (0..1 across and down it), so they can be walked: where the hip line
+/// is, where the two legs part, each leg's hip, how far a leg swings
+/// between one step and the next (radians), and how much the swinging
+/// foot leaves the ground.
+class FigureRig {
+  const FigureRig({
+    required this.hip,
+    required this.split,
+    required this.farHip,
+    required this.nearHip,
+    required this.swing,
+    this.lift = 0,
+    this.lap = 0.02,
+  });
+  final double hip, split, swing, lift, lap;
+  final ui.Offset farHip, nearHip;
+}
+
 class TownSprites {
   TownSprites._(this._meta);
 
@@ -70,6 +89,76 @@ class TownSprites {
   Future<void> loadBuilding(String art) => loadAll(
     _meta.keys.where((k) => k == 'cat-$art' || k.startsWith('cat-$art-')),
   );
+
+  /// Draws a figure standing on [at]: turned by [face] (1 as drawn, -1
+  /// the other way, between the two a paper-thin turn), leaning by [tilt]
+  /// about its feet, and, with a [rig], its legs at [stride] of a step.
+  ///
+  /// The legs are the one picture's own, moved: below the hip the figure
+  /// is cut into its two legs, and each swings whole from its hip, as a
+  /// leg does. At 1 they are as drawn (one foot forward); at 0 they pass;
+  /// at -1 the other foot is forward.
+  void drawFigure(
+    ui.Canvas canvas,
+    String key,
+    ui.Offset at,
+    double unit, {
+    double face = 1,
+    double tilt = 0,
+    double? stride,
+    FigureRig? rig,
+  }) {
+    final m = _meta[key];
+    final img = image(key);
+    if (m == null || img == null) return;
+    // never edge-on: a figure of no width is a flicker
+    final f = face.abs() < 0.14 ? (face < 0 ? -0.14 : 0.14) : face;
+    final w = m.w * unit, h = m.h * unit;
+    final left = -m.ox * unit, top = -m.oy * unit;
+    final iw = img.width.toDouble(), ih = img.height.toDouble();
+    final paint = ui.Paint()..filterQuality = ui.FilterQuality.medium;
+    // a part of the picture, where it belongs on the figure
+    void part(double x0, double y0, double x1, double y1) =>
+        canvas.drawImageRect(
+          img,
+          ui.Rect.fromLTRB(iw * x0, ih * y0, iw * x1, ih * y1),
+          ui.Rect.fromLTRB(
+            left + w * x0,
+            top + h * y0,
+            left + w * x1,
+            top + h * y1,
+          ),
+          paint,
+        );
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    if (tilt != 0) canvas.rotate(tilt);
+    canvas.scale(f, 1);
+    if (stride == null || rig == null) {
+      part(0, 0, 1, 1);
+      canvas.restore();
+      return;
+    }
+    // how far through the change of feet: 0 as drawn, 1 the other way
+    final across = (1 - stride) / 2;
+    void leg(ui.Offset hip, double x0, double x1, double turn, double drop) {
+      final px = left + w * hip.dx, py = top + h * hip.dy;
+      canvas.save();
+      canvas.translate(px, py + h * drop * across);
+      canvas.rotate(turn * across);
+      canvas.translate(-px, -py);
+      part(x0, rig.hip, x1, 1);
+      canvas.restore();
+    }
+
+    // the far leg, then the near one over it, then the body over both
+    // hips: the back leg swings forward and lifts, the front one swings
+    // back and comes down
+    leg(rig.farHip, 0, rig.split, -rig.swing, -rig.lift);
+    leg(rig.nearHip, rig.split, 1, rig.swing, rig.lift);
+    part(0, 0, 1, rig.hip + rig.lap);
+    canvas.restore();
+  }
 
   /// Draws [key] with its anchor at [at], [unit] screen px per sprite unit.
   /// [scaleY] stretches it about the anchor (a wall that is 2.4 tall);
