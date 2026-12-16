@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../data/services/voice.dart' show Reading;
+import '../../../core/parts/speak_button.dart' show ReadAloud;
 import '../data/town_content.dart';
 import '../flow/town_ui.dart';
 import 'site_check.dart' show DashedBorder;
@@ -899,6 +902,20 @@ class _StripState extends State<_Strip> {
   Timer? _timer;
   late List<(String, bool)> _words; // word, is a key word
 
+  /// The app's voice, when it can say that a line's clip has started and
+  /// how long it is: the words are then lit in step with the sound.
+  ValueListenable<Reading?>? _reading;
+
+  /// Asked to read, the clip not started yet: nothing is lit until it is.
+  bool _waiting = false;
+
+  /// Lighting in step with a clip (not at the steady pace).
+  bool _inStep = false;
+
+  /// How long the voice may take to start before the words are lit at a
+  /// steady pace by themselves (no voice today, or a slow one).
+  static const _patience = Duration(milliseconds: 3500);
+
   @override
   void initState() {
     super.initState();
@@ -914,7 +931,17 @@ class _StripState extends State<_Strip> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reading = ReadAloud.maybeOf(context)?.reading;
+    if (identical(reading, _reading)) return;
+    _reading?.removeListener(_onReading);
+    _reading = reading?..addListener(_onReading);
+  }
+
+  @override
   void dispose() {
+    _reading?.removeListener(_onReading);
     _timer?.cancel();
     super.dispose();
   }
@@ -947,23 +974,71 @@ class _StripState extends State<_Strip> {
 
   void _read() {
     if (!mounted) return;
+    _timer?.cancel();
     widget.ui.say(widget.ui.stripText);
-    _step(0);
+    if (_reading == null) {
+      // no voice that can say when it starts: a steady pace, from now
+      _inStep = false;
+      _step(0, 1);
+      return;
+    }
+    // Nothing is lit until the sound starts. If it never does (no voice
+    // today, or the server is slow), the words are lit at a steady pace.
+    setState(() {
+      _lit = null;
+      _waiting = true;
+      _inStep = false;
+    });
+    _timer = Timer(_patience, () {
+      if (!mounted || !_waiting) return;
+      _waiting = false;
+      _step(0, 1);
+    });
   }
 
-  // The app's voice gives no word timings, so the highlight keeps a
-  // steady reading pace alongside it.
-  void _step(int i) {
+  /// The voice started a clip, or stopped.
+  void _onReading() {
+    if (!mounted) return;
+    final now = _reading?.value;
+    if (now == null) {
+      // the clip ended or was stopped: its words are no longer being read
+      if (_inStep) {
+        _timer?.cancel();
+        _inStep = false;
+        setState(() => _lit = null);
+      }
+      return;
+    }
+    if (!_waiting) return; // another line's clip, not this question's
+    _waiting = false;
+    _inStep = true;
+    // The clip's own length, shared out over the words by their size: the
+    // last word ends as the sound does.
+    final steady = _words.fold<int>(0, (ms, w) => ms + _wordMs(w.$1));
+    final length = now.length?.inMilliseconds;
+    _step(
+      0,
+      length == null || length <= 0 || steady == 0 ? 1 : length / steady,
+    );
+  }
+
+  static int _wordMs(String word) => 170 + word.length * 55;
+
+  /// Lights word [i], then the next: at the steady reading pace, times
+  /// [pace] (1 with no clip to keep in step with; else the clip's length
+  /// over the steady pace's, so the two end together).
+  void _step(int i, double pace) {
     _timer?.cancel();
     if (!mounted) return;
     if (i >= _words.length) {
+      _inStep = false;
       setState(() => _lit = null);
       return;
     }
     setState(() => _lit = i);
     _timer = Timer(
-      Duration(milliseconds: 170 + _words[i].$1.length * 55),
-      () => _step(i + 1),
+      Duration(milliseconds: (_wordMs(_words[i].$1) * pace).round()),
+      () => _step(i + 1, pace),
     );
   }
 
@@ -978,7 +1053,7 @@ class _StripState extends State<_Strip> {
           onTap: _read,
           semanticLabel: 'Read it to me',
           builder: (context, down) => AnimatedScale(
-            scale: _lit != null ? 1.06 : 1,
+            scale: _lit != null || _waiting ? 1.06 : 1,
             duration: const Duration(milliseconds: 400),
             child: Container(
               width: small ? 58 : 64,
