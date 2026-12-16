@@ -343,6 +343,66 @@ void main() {
     await h.close();
   });
 
+  testWidgets('a crop is there again as it was left; an older town\'s patch '
+      'starts as sprouts', (tester) async {
+    Map<String, Object?> town(Map<String, Object?> patch) => {
+      'v': 1,
+      'savedAt': 5,
+      'introSeen': true,
+      'house': {
+        'walls': 3,
+        'roof': 3,
+        'chimneyTop': 2,
+        'pieces': 3,
+        'done': true,
+      },
+      'placed': [
+        {'id': 'B03', 'i': 6, 'j': 8, 'stage': 4, 'done': true, ...patch},
+        {'id': 'B11a', 'i': 10, 'j': 14, 'stage': 3, 'done': true},
+      ],
+    };
+    Future<TownHarness> open(String name, Map<String, Object?> patch) async {
+      final h = TownHarness(tester, name);
+      await h.open(
+        repository: TownRepository(
+          (_Server()..state = town(patch)).client,
+          MemoryKeyStore(),
+          sendAfter: Duration.zero,
+        ),
+        childId: 'c1',
+      );
+      await h.settle(300, 3);
+      return h;
+    }
+
+    // in leaf, picked twice before
+    var h = await open('crop', {'crop': 1500, 'picked': 2});
+    var patch = h.game.town.placed.firstWhere((p) => p.id == 'B03');
+    expect(patch.crop, closeTo(1.5, 0.05));
+    expect((patch.picked, patch.ready), (2, false));
+    // a build with no crop has none
+    expect(h.game.town.placed.firstWhere((p) => p.id == 'B11a').crop, isNull);
+    final kept = (h.flow.snapshot()['placed']! as List).cast<Map>();
+    expect(kept.first['picked'], 2);
+    expect(kept.last.containsKey('crop'), isFalse);
+    await h.shot('in-leaf');
+    await h.close();
+
+    // ready when it was left: still ready, and says so
+    h = await open('crop2', {'crop': 2000, 'picked': 0});
+    patch = h.game.town.placed.firstWhere((p) => p.id == 'B03');
+    expect(patch.ready, isTrue);
+    await h.close();
+
+    // saved by an app from before crops: sprouts, growing from now
+    h = await open('crop3', const {});
+    patch = h.game.town.placed.firstWhere((p) => p.id == 'B03');
+    expect(patch.crop, isNotNull);
+    expect(patch.crop, lessThan(0.2));
+    expect(patch.picked, 0);
+    await h.close();
+  });
+
   testWidgets('a house left part-built waits on its plot', (tester) async {
     final store = MemoryKeyStore();
     final server = _Server()..down = true; // all on the phone, no internet
