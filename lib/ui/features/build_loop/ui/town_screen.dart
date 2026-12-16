@@ -32,10 +32,17 @@ class TownScreen extends StatefulWidget {
     this.dayFor,
     this.tryCheck,
     this.now,
+    this.isHome = false,
   });
 
-  /// Back to the app's Home (the tab bar's Home, and from Goodnight).
+  /// Back to the app's Home (the tab bar's Home, and from Goodnight). With
+  /// [isHome], the grown-ups' way out instead: the Family area's lock.
   final VoidCallback onHome;
+
+  /// The town is the app's home (flag `build_loop`): the child lands here
+  /// and there is no other Home. No Home tab, no Back; a lock for the
+  /// grown-ups in their place.
+  final bool isHome;
 
   /// Where the town is kept (the phone and the server); null keeps
   /// nothing.
@@ -113,6 +120,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
+      townIsHome: widget.isHome,
       saved: kept?.state,
       onSave: repo == null ? null : (s) => repo.save(widget.childId, s),
       valley: repo == null ? null : () => repo.valley(widget.childId),
@@ -320,6 +328,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                             ui: ui,
                             onHome: () => game.town.goHome(),
                             onLeave: flow.leave,
+                            isHome: widget.isHome,
                           ),
                         ),
                       ),
@@ -364,7 +373,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         offset: Offset(0, ui.tabBar ? 0 : 1.6),
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeOutBack,
-                        child: TownTabBar(flow: flow),
+                        child: TownTabBar(flow: flow, home: !widget.isHome),
                       ),
                     ),
                     // bar plate and number bond
@@ -526,6 +535,15 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         child: const ColoredBox(color: Color(0xFFEAF4FF)),
                       ),
                     ),
+                    // the way in: the town's name, while the camera comes down
+                    if (widget.isHome && !ui.goodnight)
+                      Arrival(
+                        // its own key: chrome coming and going around it
+                        // must never start it again
+                        key: const ValueKey('arrival'),
+                        safeTop: sat,
+                        hour: (widget.now ?? DateTime.now)().hour,
+                      ),
                     if (ui.goodnight)
                       Goodnight(
                         safeTop: sat,
@@ -533,6 +551,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         hidden: ui.grown,
                         onHold: flow.report,
                         onHome: widget.onHome,
+                        isHome: widget.isHome,
                       ),
                     // the bottom sheet, over everything
                     SheetHost(ui: ui, safeBottom: sab, maxHeight: size.height),

@@ -418,12 +418,17 @@ class ReportSheet extends StatelessWidget {
     required this.wholeOrPart,
     required this.onDone,
     required this.onLeave,
+    this.leaveLabel = 'Leave the town',
   });
   final TownSession session;
   final TownContent content;
   final List<String> strategies;
   final List<bool> wholeOrPart;
   final VoidCallback onDone, onLeave;
+
+  /// What the way out is called: with the town as the app's home it leads
+  /// to the Family area, not to a Home.
+  final String leaveLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -551,12 +556,7 @@ class ReportSheet extends StatelessWidget {
         ],
         TownBtn('Done', onTap: onDone, wide: true),
         const SizedBox(height: 10),
-        TownBtn(
-          'Leave the town',
-          onTap: onLeave,
-          wide: true,
-          kind: BtnKind.white,
-        ),
+        TownBtn(leaveLabel, onTap: onLeave, wide: true, kind: BtnKind.white),
       ],
     );
   }

@@ -1,0 +1,189 @@
+import 'package:auramath/app.dart';
+import 'package:auramath/routing/paths.dart';
+import 'package:auramath/ui/features/build_loop/ui/town_overlays.dart';
+import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
+import 'package:auramath/ui/features/child_home/views/home_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/app_harness.dart';
+import 'shot_helper.dart';
+import 'town_harness.dart';
+
+/// With `build_loop` on, the town is the child's home: no old Home, no
+/// Keep going, no trail. With it off, nothing has changed.
+void main() {
+  Future<void> boot(
+    WidgetTester tester,
+    String at, {
+    required bool town,
+  }) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    rootBundle.clear();
+    await tester.runAsync(loadNunito);
+    final (deps, server) =
+        await tester.runAsync(
+          () => testDeps(
+            stored: pairedChildPhone,
+            flags: {...allScreensOn, 'build_loop': town},
+          ),
+        ) ??
+        (throw StateError('no deps'));
+    server.on('GET /api/children', {
+      'children': [
+        {'id': 'child-1', 'displayName': 'Mira'},
+      ],
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(AuraApp(deps: deps, initialLocation: at));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 8));
+  }
+
+  testWidgets('the town on: Home is the town, with no Keep going', (
+    tester,
+  ) async {
+    await boot(tester, Paths.home, town: true);
+    expect(find.byType(TownScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+    expect(find.text('Keep going'), findsNothing);
+    expect(find.text('My trail'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('the town on: the trail is switched off', (tester) async {
+    await boot(tester, Paths.trail, town: true);
+    expect(find.byType(TownScreen), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the town off: Home is as it was', (tester) async {
+    await boot(tester, Paths.home, town: false);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Keep going'), findsOneWidget);
+    expect(find.text('My trail'), findsOneWidget);
+    expect(find.byType(TownScreen), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('the town as home: a lock for grown-ups, no Home, no Back', (
+    tester,
+  ) async {
+    var left = 0;
+    final h = TownHarness(tester, 'home');
+    await h.open(startInTown: true, isHome: true, onHome: () => left++);
+    await h.settle(500, 6);
+    await h.shot('town-is-home');
+    // the tab bar: no Home tab
+    expect(find.text('Build'), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
+    expect(find.byKey(const ValueKey('town-leave')), findsNothing);
+    // the lock is the grown-ups' way to the Family area
+    final lock = find.byKey(const ValueKey('town-family'));
+    expect(lock, findsOneWidget);
+    await tester.tap(lock);
+    await h.settle();
+    expect(left, 1);
+    await h.close();
+  });
+
+  testWidgets('the town as home: the lock is there for a new mayor too', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'home-new');
+    await h.open(isHome: true);
+    await h.settle(500, 6);
+    expect(find.byKey(const ValueKey('town-family')), findsOneWidget);
+    expect(find.byKey(const ValueKey('town-leave')), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('the town as home: at night, the Family area and not Home', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'home-night');
+    await h.open(startInTown: true, dayLength: Duration.zero, isHome: true);
+    await h.settle(500, 3);
+    await h.tap('Goodnight');
+    await h.settle();
+    expect(find.text('Goodnight, Mayor!'), findsOneWidget);
+    expect(find.textContaining('Family area'), findsOneWidget);
+    expect(find.textContaining('Home'), findsNothing);
+    await h.shot('goodnight');
+    await h.close();
+  });
+
+  testWidgets('a town to visit (not home) keeps its Home tab and Back', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'visit');
+    await h.open(startInTown: true);
+    await h.settle(500, 6);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byKey(const ValueKey('town-family')), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('the way in: the town’s name shows once, then is gone', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'arrive');
+    await h.open(
+      startInTown: true,
+      isHome: true,
+      now: () => DateTime(2026, 12, 16, 9),
+    );
+    // on the way down: high over the valley, the name over the map
+    final t = h.game.town;
+    expect(t.scale, lessThan(1.12));
+    expect(find.text('Sunny Meadow'), findsOneWidget);
+    expect(find.text('Good morning, Mayor!'), findsOneWidget);
+    await h.shot('arriving');
+    await h.settle(500, 8);
+    expect(find.text('Sunny Meadow'), findsNothing);
+    // chrome changing around it does not bring it back
+    await h.tap('Town days');
+    await h.settle();
+    expect(find.text('Good morning, Mayor!'), findsNothing);
+    await h.close();
+  });
+
+  test('the hello follows the hour', () {
+    expect(Arrival.hello(7), 'Good morning, Mayor!');
+    expect(Arrival.hello(13), 'Good afternoon, Mayor!');
+    expect(Arrival.hello(19), 'Good evening, Mayor!');
+  });
+
+  testWidgets('a town to visit has no arrival title', (tester) async {
+    final h = TownHarness(tester, 'visit-title');
+    await h.open(startInTown: true);
+    expect(find.text('Sunny Meadow'), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('the way in: the camera comes down to the plot', (tester) async {
+    final h = TownHarness(tester, 'glide');
+    await h.open(startInTown: true, isHome: true);
+    // by now the glide is over: the camera is where it always rested
+    await h.settle(500, 6);
+    final t = h.game.town;
+    final rest = t.scale;
+    final at = t.toScreen(t.plotCenter);
+    expect(rest, closeTo(1.12, 0.001));
+    expect(at.dx, closeTo(393 / 2 + 40 * 1.12, 1));
+    expect(at.dy, closeTo(852 * 0.55, 1));
+    await h.close();
+  });
+}

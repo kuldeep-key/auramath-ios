@@ -39,6 +39,7 @@ class TownFlow {
     required this.content,
     required this.band,
     required this.onLeaveTown,
+    this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
     this.offPiece = true,
     this.tryCheck,
@@ -59,6 +60,10 @@ class TownFlow {
   /// answers are cards (A–B) or typed (C–D).
   final String band;
   final VoidCallback onLeaveTown;
+
+  /// The town is the app's home: leaving it is the grown-ups' way to the
+  /// Family area, and is named so.
+  final bool townIsHome;
   final Duration dayLength;
 
   /// For trying a site check out: carts, pegs or planks. It then comes
@@ -1281,6 +1286,7 @@ class TownFlow {
           wholeOrPart: _wholeOrPart,
           onDone: () => done.complete(),
           onLeave: onLeaveTown,
+          leaveLabel: townIsHome ? 'Family area' : 'Leave the town',
         ),
         tall: true,
       );
