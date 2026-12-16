@@ -47,6 +47,8 @@ class TownGame extends FlameGame {
     if (_first && size.x > 0) {
       _first = false;
       town.focusPlot();
+      // the way in: down from high over the valley
+      town.glideIn();
     }
   }
 

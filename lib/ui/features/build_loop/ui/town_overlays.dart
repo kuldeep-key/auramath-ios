@@ -43,6 +43,7 @@ class TownHud extends StatelessWidget {
     required this.onHome,
     required this.onLeave,
     this.visiting = false,
+    this.isHome = false,
   });
   final TownUi ui;
   final VoidCallback onHome, onLeave;
@@ -50,6 +51,11 @@ class TownHud extends StatelessWidget {
   /// A grown-up looking in: the keys only. The seeds and the growth bar
   /// are the child's own game, and read too much like a score here.
   final bool visiting;
+
+  /// The town is the app's home: there is no Home to go back to, so the
+  /// key on the left is not Back but the grown-ups' lock (the way to the
+  /// Family area, behind the passcode), there whenever the town is.
+  final bool isHome;
 
   @override
   // tall enough to hold the keys under the plates: a key outside its
@@ -118,13 +124,13 @@ class TownHud extends StatelessWidget {
           top: visiting ? 0 : 56,
           left: 0,
           child: _Eased(
-            on: ui.leaveBtn,
+            on: isHome ? ui.leaveBtn || ui.tabBar : ui.leaveBtn,
             child: Pressable(
               onTap: onLeave,
               travel: 3,
-              semanticLabel: 'Back',
+              semanticLabel: isHome ? 'For grown-ups' : 'Back',
               builder: (context, down) => Container(
-                key: const ValueKey('town-leave'),
+                key: ValueKey(isHome ? 'town-family' : 'town-leave'),
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
@@ -138,10 +144,10 @@ class TownHud extends StatelessWidget {
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
-                  Icons.arrow_back_rounded,
+                child: Icon(
+                  isHome ? Icons.lock_rounded : Icons.arrow_back_rounded,
                   color: Tk.ink,
-                  size: 26,
+                  size: isHome ? 24 : 26,
                 ),
               ),
             ),
@@ -409,8 +415,13 @@ class ZoomCtl extends StatelessWidget {
 }
 
 class TownTabBar extends StatelessWidget {
-  const TownTabBar({super.key, required this.flow});
+  const TownTabBar({super.key, required this.flow, this.home = true});
   final TownFlow flow;
+
+  /// Whether there is a Home to go to. Not when the town is the app's
+  /// home: the tab is left out (the lock on the map is the grown-ups' way
+  /// out), and comes back by itself when the town is a place to visit.
+  final bool home;
 
   Widget _tab(
     String icon,
@@ -481,8 +492,10 @@ class TownTabBar extends StatelessWidget {
           _tab('🏮', 'Town days', flow.tabDays),
           const SizedBox(width: 8),
           _tab('🏆', 'Neighbours', flow.tabBoard),
-          const SizedBox(width: 8),
-          _tab('🏠', 'Home', flow.tabHome),
+          if (home) ...[
+            const SizedBox(width: 8),
+            _tab('🏠', 'Home', flow.tabHome),
+          ],
         ],
       ),
     ),
@@ -1098,6 +1111,116 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(_ConfettiPainter old) => true;
 }
 
+// ── arriving ──
+
+/// The way in, with the town as the app's home: the town's name and a
+/// hello for the hour, over the map while the camera comes down, then
+/// gone. Looked at, never tapped.
+class Arrival extends StatefulWidget {
+  const Arrival({super.key, required this.safeTop, required this.hour});
+  final double safeTop;
+
+  /// The hour of the day now (0..23), for the hello.
+  final int hour;
+
+  static String hello(int hour) => hour < 12
+      ? 'Good morning, Mayor!'
+      : hour < 17
+      ? 'Good afternoon, Mayor!'
+      : 'Good evening, Mayor!';
+
+  @override
+  State<Arrival> createState() => _ArrivalState();
+}
+
+class _ArrivalState extends State<Arrival> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  )..forward();
+
+  // in over the first part, held, out over the last
+  late final Animation<double> _show = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.0,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutCubic)),
+      weight: 18,
+    ),
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 52),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: Curves.easeInCubic)),
+      weight: 30,
+    ),
+  ]).animate(_c);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // a tight edge and a soft cloud of shade: white reads on bright grass
+    const shade = [
+      Shadow(color: Color(0xB3233F18), blurRadius: 3, offset: Offset(0, 2)),
+      Shadow(color: Color(0x80233F18), blurRadius: 22, offset: Offset(0, 4)),
+    ];
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) => _c.isCompleted
+            ? const SizedBox.shrink()
+            : Opacity(
+                opacity: _show.value,
+                child: Transform.translate(
+                  offset: Offset(0, (1 - _show.value) * 14),
+                  child: child,
+                ),
+              ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(24, widget.safeTop + 118, 24, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Sunny Meadow',
+                    key: const ValueKey('town-arrival'),
+                    maxLines: 1,
+                    style: Tk.text(
+                      44,
+                      weight: FontWeight.w900,
+                      color: Colors.white,
+                    ).copyWith(shadows: shade),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  Arrival.hello(widget.hour),
+                  textAlign: TextAlign.center,
+                  style: Tk.text(
+                    20,
+                    color: Colors.white,
+                  ).copyWith(shadows: shade),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── goodnight ──
 
 class Goodnight extends StatefulWidget {
@@ -1108,10 +1231,15 @@ class Goodnight extends StatefulWidget {
     required this.hidden,
     required this.onHold,
     required this.onHome,
+    this.isHome = false,
   });
   final double safeTop, safeBottom;
   final bool hidden;
   final VoidCallback onHold, onHome;
+
+  /// The town is the app's home: at night there is no Home to go to, only
+  /// the grown-ups' way to the Family area.
+  final bool isHome;
 
   @override
   State<Goodnight> createState() => _GoodnightState();
@@ -1240,7 +1368,7 @@ class _GoodnightState extends State<Goodnight>
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '🏠 Home',
+                      widget.isHome ? '🔒 Family area' : '🏠 Home',
                       style: Tk.text(17, color: Colors.white),
                     ),
                   ),

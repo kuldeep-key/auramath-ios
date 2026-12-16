@@ -328,6 +328,18 @@ List<RouteBase> childRoutes(Deps deps) {
     builder: (_, snap) => screen(snap.data),
   );
 
+  // THE TOWN IS HOME (flag `build_loop`, 16 Dec). With the town on, the
+  // child's home is the town itself: after setup, and every time the app
+  // opens, they are in Sunny Meadow. The old Home (Keep going, My trail)
+  // and the trail are switched off, not deleted: everything below is as it
+  // was and comes back by itself with the flag off.
+  //   - Home: goes straight on to the town (the redirect, and [_GoTown]
+  //     for a flag that arrives after Home is already up).
+  //   - Keep going and the old lesson: no way in from the town.
+  //   - My trail, the trail top: go to the town.
+  //   - Welcome back (it offers Keep going): skipped.
+  bool townIsHome() => deps.flags.on('build_loop');
+
   return [
     GoRoute(
       path: Paths.home,
@@ -343,12 +355,12 @@ List<RouteBase> childRoutes(Deps deps) {
         );
         // a new sitting starts from Home: no "good place to stop" yet
         deps.sitting.casesDone = 0;
-        return await firstRunAt() ??
-            (await pendingBadgeDue()
-                ? Paths.badgeWaiting
-                : await progress.welcomeBackDue()
-                ? Paths.welcomeBack
-                : null);
+        final firstRun = await firstRunAt();
+        if (firstRun != null) return firstRun;
+        if (await pendingBadgeDue()) return Paths.badgeWaiting;
+        // the town is home: no Home screen, and no Welcome back before it
+        if (townIsHome()) return Paths.buildLoop;
+        return await progress.welcomeBackDue() ? Paths.welcomeBack : null;
       },
       pageBuilder: (context, s) => MotionPage(
         key: s.pageKey,
@@ -366,43 +378,50 @@ List<RouteBase> childRoutes(Deps deps) {
             onShown: (spec, r) => momentsFor().shown(spec, r),
             child: ListenableBuilder(
               listenable: Listenable.merge([deps.flags, deps.looks]),
-              builder: (context, _) => HomeScreen(
-                // AVT-02, JRN-02: the look and the tutor, as they are now
-                lookId:
-                    deps.looks.cached(deps.account.childId)?.avatarId ??
-                    (progress.cachedAvatar == null
-                        ? null
-                        : lookIdFor(progress.cachedAvatar)),
-                world: worldNow(),
-                tutorId: tutorNow().id,
-                tutorKind: tutorNow().kind,
-                greeting: tutorLine(context, 'line.home.greeting'),
-                // spoken once as this Home opens, again on a tap
-                onGreet: ({required tapped}) {
-                  if (!tapped && !greeted.add(s.pageKey)) return;
-                  speak(
-                    tutorLine(context, 'line.home.greeting'),
-                    'line.home.greeting',
-                    tapped: tapped,
-                  );
-                },
-                name: name,
-                grownUps: deps.account.role == Role.device
-                    ? Paths.signIn
-                    : Paths.kids,
-                trail: deps.flags.on('trail'),
-                badges:
-                    deps.flags.on('badge_cabinet') ||
-                    deps.flags.on('mastery_badges'),
-                casebook: deps.flags.on('casebook'),
-                avatar: progress.cachedAvatar,
-                // Choose today first, with Quick sums on (LES-14)
-                play: deps.flags.on('quick_sums')
-                    ? Paths.chooseToday
-                    : Paths.lessonNext,
-                // build_loop dev slice: a flagged entry to the town
-                townPath: deps.flags.on('build_loop') ? Paths.buildLoop : null,
-              ),
+              // the flags came after Home was up: on to the town from here
+              builder: (context, _) => townIsHome()
+                  ? const _GoTown()
+                  : HomeScreen(
+                      // AVT-02, JRN-02: the look and the tutor, as they are now
+                      lookId:
+                          deps.looks.cached(deps.account.childId)?.avatarId ??
+                          (progress.cachedAvatar == null
+                              ? null
+                              : lookIdFor(progress.cachedAvatar)),
+                      world: worldNow(),
+                      tutorId: tutorNow().id,
+                      tutorKind: tutorNow().kind,
+                      greeting: tutorLine(context, 'line.home.greeting'),
+                      // spoken once as this Home opens, again on a tap
+                      onGreet: ({required tapped}) {
+                        if (!tapped && !greeted.add(s.pageKey)) return;
+                        speak(
+                          tutorLine(context, 'line.home.greeting'),
+                          'line.home.greeting',
+                          tapped: tapped,
+                        );
+                      },
+                      name: name,
+                      grownUps: deps.account.role == Role.device
+                          ? Paths.signIn
+                          : Paths.kids,
+                      trail: deps.flags.on('trail'),
+                      badges:
+                          deps.flags.on('badge_cabinet') ||
+                          deps.flags.on('mastery_badges'),
+                      casebook: deps.flags.on('casebook'),
+                      avatar: progress.cachedAvatar,
+                      // Choose today first, with Quick sums on (LES-14)
+                      play: deps.flags.on('quick_sums')
+                          ? Paths.chooseToday
+                          : Paths.lessonNext,
+                      // the old way in to the town, a button on Home.
+                      // Not shown any more: with the flag on, the town is
+                      // home and this Home is never built
+                      townPath: deps.flags.on('build_loop')
+                          ? Paths.buildLoop
+                          : null,
+                    ),
             ),
           ),
         ),
@@ -549,6 +568,8 @@ List<RouteBase> childRoutes(Deps deps) {
     ),
     GoRoute(
       path: Paths.trail,
+      // the town is home: the trail is switched off
+      redirect: (_, _) => townIsHome() ? Paths.buildLoop : null,
       builder: (_, _) => Loaded(
         // REW-04: the server's trail (every phone the same), else this
         // phone's
@@ -581,7 +602,11 @@ List<RouteBase> childRoutes(Deps deps) {
         },
       ),
     ),
-    GoRoute(path: Paths.trailTop, builder: (_, _) => const TrailTopScreen()),
+    GoRoute(
+      path: Paths.trailTop,
+      redirect: (_, _) => townIsHome() ? Paths.buildLoop : null,
+      builder: (_, _) => const TrailTopScreen(),
+    ),
     GoRoute(
       path: Paths.casebook,
       // REW-15: behind the casebook switch; Home has no tile while it's off
@@ -936,6 +961,29 @@ List<RouteBase> childRoutes(Deps deps) {
 }
 
 /// Home, once a waiting badge has shown.
+/// Home with the town on: straight on to the town, over the town's own
+/// sky, so nothing of the old Home is seen on the way.
+class _GoTown extends StatefulWidget {
+  const _GoTown();
+
+  @override
+  State<_GoTown> createState() => _GoTownState();
+}
+
+class _GoTownState extends State<_GoTown> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go(Paths.buildLoop);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFFAED4DC), child: SizedBox.expand());
+}
+
 class _GoHome extends StatefulWidget {
   const _GoHome({this.to = Paths.home});
 

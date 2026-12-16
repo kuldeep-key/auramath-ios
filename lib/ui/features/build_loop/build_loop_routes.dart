@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../data/models/child_settings.dart';
+import '../../../data/repositories/account_repository.dart' show Role;
 import '../../../data/repositories/child_settings_repository.dart';
 import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
@@ -12,6 +13,10 @@ import 'ui/town_screen.dart';
 // DEV SLICE (flag `build_loop`) — the town, Sunny Meadow: the whole v5
 // build loop on one screen. Guarded by the flag: with it off, the route
 // redirects Home, so nothing is reachable and the app is unchanged.
+//
+// With the flag on the town IS the child's home (16 Dec): Home goes
+// straight on to it (child_routes.dart), so the only way out of it is the
+// grown-ups', to the Family area behind the passcode.
 //
 // For trying things out, as the v5 demo's own links: `?band=A..D` picks
 // the number sets (else the child's age decides), `?start=town` opens a
@@ -78,7 +83,12 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
                         ? const Duration(days: 365)
                         : Duration(minutes: m);
                   },
-            onHome: () => context.go(Paths.home),
+            isHome: true,
+            // as the old Home's lock did: a child's own phone has a
+            // grown-up sign in; a grown-up's goes to the passcode
+            onHome: () => context.go(
+              deps.account.role == Role.device ? Paths.signIn : Paths.kids,
+            ),
           ),
         );
       },

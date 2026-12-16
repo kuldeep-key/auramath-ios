@@ -37,6 +37,7 @@ class TownHarness {
     String? visitOf,
     Size size = const Size(393, 852),
     EdgeInsets padding = const EdgeInsets.only(top: 50, bottom: 26),
+    bool isHome = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -63,6 +64,7 @@ class TownHarness {
               now: now,
               visitOf: visitOf,
               onHome: onHome ?? () {},
+              isHome: isHome,
             ),
           ),
         ),

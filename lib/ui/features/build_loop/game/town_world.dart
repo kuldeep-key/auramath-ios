@@ -876,19 +876,43 @@ class TownWorld {
   void focusPlot([double dy = 0]) {
     final t = plotCenter;
     _velocity = Offset.zero;
+    _flight++;
     scale = _homeZoom;
     x = screen.width / 2 - (t.dx - 40) * _homeZoom;
     y = screen.height * 0.55 - t.dy * _homeZoom + dy;
   }
 
+  /// The camera move in the air now. A new move, or a finger on the map,
+  /// takes over from it: two moves never pull the camera two ways.
+  int _flight = 0;
+
   Future<void> _fly(int ms, double toScale, double toX, double toY) {
     final s0 = scale, x0 = x, y0 = y;
+    final mine = ++_flight;
     _velocity = Offset.zero;
     return tweens.run(ms, (e) {
+      if (mine != _flight) return;
       scale = lerp(s0, toScale, e);
       x = lerp(x0, toX, e);
       y = lerp(y0, toY, e);
     }, Ease.inOutCubic);
+  }
+
+  /// The way in: the town opens seen from high over the valley, and the
+  /// camera comes down to the mayor's plot. Whatever the story does next
+  /// (a tap on the plot, a zoom) simply takes over.
+  Future<void> glideIn() {
+    final t = plotCenter;
+    const high = 0.66;
+    scale = high;
+    x = screen.width / 2 - t.dx * high;
+    y = screen.height * 0.4 - t.dy * high;
+    return _fly(
+      1700,
+      _homeZoom,
+      screen.width / 2 - (t.dx - 40) * _homeZoom,
+      screen.height * 0.55 - t.dy * _homeZoom,
+    );
   }
 
   Future<void> goHome() {
@@ -929,6 +953,7 @@ class TownWorld {
     if ((i - r).abs() < 0.01) return false;
     final w = screen.width, h = screen.height;
     final a = (w / 2 - x) / r, o = (h / 2 - y) / r;
+    _flight++;
     await tweens.run(260, (e) {
       final s = lerp(r, i, e);
       scale = s;
@@ -952,6 +977,7 @@ class TownWorld {
 
   void zoomTo(double s) {
     final t = plotCenter;
+    _flight++;
     scale = s;
     x = screen.width / 2 - t.dx * s;
     y = screen.height * 0.5 - t.dy * s;
@@ -987,12 +1013,14 @@ class TownWorld {
     if (dragEnabled && delta != Offset.zero) {
       if (!_dragging) {
         _dragging = true;
+        _flight++; // the finger takes the camera from a move in the air
         onDragStart?.call();
       }
       x += delta.dx;
       y += delta.dy;
     }
     if (zoomable && scaleDelta != 1) {
+      _flight++;
       final ns = (scale * scaleDelta).clamp(minZoom, maxZoom);
       final k = ns / scale;
       x = focal.dx - (focal.dx - x) * k;
