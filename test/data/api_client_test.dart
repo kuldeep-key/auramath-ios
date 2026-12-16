@@ -52,6 +52,67 @@ void main() {
     );
   });
 
+  test(
+    'a read on a connection the server had closed is asked once more',
+    () async {
+      var calls = 0;
+      final c = clientFor((r) async {
+        calls++;
+        if (calls == 1) {
+          throw http.ClientException(
+            'Connection closed before full header was received',
+            r.url,
+          );
+        }
+        expect(r.headers['Authorization'], 'Bearer tok');
+        return http.Response('{"ok":true}', 200);
+      });
+      expect(await c.get('/api/x', query: {'a': '1'}), {'ok': true});
+      expect(calls, 2);
+    },
+  );
+
+  test('once only: a server that keeps closing is offline', () async {
+    var calls = 0;
+    final c = clientFor((r) async {
+      calls++;
+      throw http.ClientException(
+        'Connection closed before full header was received',
+        r.url,
+      );
+    });
+    await expectLater(
+      c.get('/api/x'),
+      throwsA(isA<ApiException>().having((e) => e.offline, 'offline', true)),
+    );
+    expect(calls, 2);
+  });
+
+  test(
+    'a write is never sent twice, and no internet is not asked again',
+    () async {
+      var posts = 0, gets = 0;
+      final c = clientFor((r) async {
+        if (r.method == 'GET') {
+          gets++;
+          throw http.ClientException('Failed host lookup', r.url);
+        }
+        posts++;
+        throw http.ClientException(
+          'Connection closed before full header was received',
+          r.url,
+        );
+      });
+      await expectLater(
+        c.post('/api/x', {'a': 1}),
+        throwsA(isA<ApiException>()),
+      );
+      await expectLater(c.get('/api/x'), throwsA(isA<ApiException>()));
+      expect(posts, 1);
+      expect(gets, 1);
+    },
+  );
+
   test('a 401 tells the account', () async {
     var told = false;
     final c = clientFor(
