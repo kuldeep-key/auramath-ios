@@ -98,10 +98,11 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
               );
             },
             isHome: true,
-            // as the old Home's lock did: a child's own phone has a
-            // grown-up sign in; a grown-up's goes to the passcode
+            // a child's own phone has a grown-up sign in; a grown-up's
+            // goes to the passcode, and from there straight to the Family
+            // area (its ✕ goes on to the other children)
             onHome: () => context.go(
-              deps.account.role == Role.device ? Paths.signIn : Paths.kids,
+              deps.account.role == Role.device ? Paths.signIn : Paths.grownUps,
             ),
           ),
         );

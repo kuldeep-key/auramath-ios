@@ -75,7 +75,8 @@ List<RouteBase> setupRoutes(Deps deps) {
     ),
     GoRoute(
       path: Paths.setupNotSure,
-      builder: (_, _) => NotSureScreen(draft: draft),
+      builder: (_, _) =>
+          NotSureScreen(draft: draft, town: deps.flags.on('build_loop')),
     ),
     GoRoute(
       path: Paths.setupGoal,

@@ -640,6 +640,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get guTownToday => 'In town today';
+
+  @override
+  String get guTownYesterday => 'In town yesterday';
+
+  @override
+  String guTownLastDay(String day) {
+    return 'Last in town on $day';
+  }
+
+  @override
+  String get guTownNever => 'Not in town yet';
+
+  @override
+  String get guTownDays => 'In town this week';
+
+  @override
+  String get guTownNoDays => 'Not this week';
+
+  @override
+  String get guTownBuilt => 'Built';
+
+  @override
+  String get guTownBuilding => 'Building now';
+
+  @override
+  String guTownEmptyBody(String name) {
+    return 'This fills in after $name\'s first day in town.';
+  }
+
+  @override
   String get guProgressError => 'Couldn\'t load progress';
 
   @override
@@ -1412,6 +1443,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guLearningEditBody => 'Name, age and grade';
 
   @override
+  String get guLearningEditPictureBody => 'Picture, name, age and grade';
+
+  @override
   String guTownLink(String name) {
     return 'See $name\'s town';
   }
@@ -1829,6 +1863,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String setupNotSureBodyNoYear(String name) {
     return '$name starts where most children their age do. A few quick sums find the real starting point. We email you what we found after the first session.';
+  }
+
+  @override
+  String setupNotSureTownBody(String name, int age) {
+    return '$name starts where most $age-year-olds do.';
+  }
+
+  @override
+  String setupNotSureTownBodyNoYear(String name) {
+    return '$name starts where most children their age do.';
+  }
+
+  @override
+  String get setupNotSureTown => 'It changes as they go';
+
+  @override
+  String setupNotSureTownDetail(String name) {
+    return 'Questions get easier or harder from how $name answers.';
   }
 
   @override

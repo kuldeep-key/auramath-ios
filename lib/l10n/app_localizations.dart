@@ -1174,6 +1174,60 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No sessions this week} =1{1 session this week} other{{count} sessions this week}}'**
   String guHomeWeek(int count);
 
+  /// No description provided for @guTownToday.
+  ///
+  /// In en, this message translates to:
+  /// **'In town today'**
+  String get guTownToday;
+
+  /// No description provided for @guTownYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'In town yesterday'**
+  String get guTownYesterday;
+
+  /// DRAFT, dev build_loop slice: a child's card in the Family area. A weekday, or a date when it was over a week ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Last in town on {day}'**
+  String guTownLastDay(String day);
+
+  /// No description provided for @guTownNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in town yet'**
+  String get guTownNever;
+
+  /// No description provided for @guTownDays.
+  ///
+  /// In en, this message translates to:
+  /// **'In town this week'**
+  String get guTownDays;
+
+  /// No description provided for @guTownNoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Not this week'**
+  String get guTownNoDays;
+
+  /// No description provided for @guTownBuilt.
+  ///
+  /// In en, this message translates to:
+  /// **'Built'**
+  String get guTownBuilt;
+
+  /// No description provided for @guTownBuilding.
+  ///
+  /// In en, this message translates to:
+  /// **'Building now'**
+  String get guTownBuilding;
+
+  /// No description provided for @guTownEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This fills in after {name}\'s first day in town.'**
+  String guTownEmptyBody(String name);
+
   /// No description provided for @guProgressError.
   ///
   /// In en, this message translates to:
@@ -2494,6 +2548,12 @@ abstract class AppLocalizations {
   /// **'Name, age and grade'**
   String get guLearningEditBody;
 
+  /// No description provided for @guLearningEditPictureBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture, name, age and grade'**
+  String get guLearningEditPictureBody;
+
   /// DRAFT, dev build_loop slice: on the child's page in the Family area, opens their town to look at.
   ///
   /// In en, this message translates to:
@@ -3243,6 +3303,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} starts where most children their age do. A few quick sums find the real starting point. We email you what we found after the first session.'**
   String setupNotSureBodyNoYear(String name);
+
+  /// DRAFT, dev build_loop slice: the town has no first sums, so none are promised.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} starts where most {age}-year-olds do.'**
+  String setupNotSureTownBody(String name, int age);
+
+  /// No description provided for @setupNotSureTownBodyNoYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} starts where most children their age do.'**
+  String setupNotSureTownBodyNoYear(String name);
+
+  /// No description provided for @setupNotSureTown.
+  ///
+  /// In en, this message translates to:
+  /// **'It changes as they go'**
+  String get setupNotSureTown;
+
+  /// No description provided for @setupNotSureTownDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions get easier or harder from how {name} answers.'**
+  String setupNotSureTownDetail(String name);
 
   /// No description provided for @setupQuickSums.
   ///

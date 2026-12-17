@@ -70,6 +70,8 @@ void main() {
     await h.open(repository: repo, now: () => _now);
     await h.settle(500, 4);
     expect(h.flow.state.explored, {'R0'});
+    // the bar is full only when every build stands: two of fourteen
+    expect(h.flow.ui.growth, closeTo(2 * 2 / 14, 0.001));
     await _carryOn(h);
     while (!h.flow.state.built.contains('B03')) {
       await h.settle(400, 3);
@@ -86,6 +88,7 @@ void main() {
     );
     await h.shot('open');
     expect(h.flow.state.explored, {'R0', 'R1'});
+    expect(h.flow.ui.growth, closeTo(2 * 3 / 14, 0.001));
     expect(h.flow.canPlace(h.flow.content.item('B04')), isTrue);
     expect(h.flow.canPlace(h.flow.content.item('B06')), isFalse);
     expect(h.flow.firstBefore('R2'), 'Barn');

@@ -10,9 +10,13 @@ import 'setup_parts.dart';
 
 /// StartNotSure (643:145): what happens when the grown-up isn't sure.
 class NotSureScreen extends StatelessWidget {
-  const NotSureScreen({super.key, required this.draft});
+  const NotSureScreen({super.key, required this.draft, this.town = false});
 
   final SetupDraft draft;
+
+  /// Flag `build_loop`: the town has no first sums and sends no email, so
+  /// neither is promised; its questions follow the child's own answers.
+  final bool town;
 
   @override
   Widget build(BuildContext context) {
@@ -27,20 +31,36 @@ class NotSureScreen extends StatelessWidget {
           AuraHeading(
             title: l.setupNotSureTitle,
             subtitle: sentence(
-              age == null
+              town
+                  ? age == null
+                        ? l.setupNotSureTownBodyNoYear(name)
+                        : l.setupNotSureTownBody(name, age)
+                  : age == null
                   ? l.setupNotSureBodyNoYear(name)
                   : l.setupNotSureBody(name, age),
             ),
           ),
           InfoCard(
-            rows: [
-              (Icons.bolt_rounded, l.setupQuickSums, l.setupQuickSumsDetail),
-              (
-                Icons.mail_outline_rounded,
-                l.setupEmailAfter,
-                sentence(l.setupEmailAfterDetail(name)),
-              ),
-            ],
+            rows: town
+                ? [
+                    (
+                      Icons.tune_rounded,
+                      l.setupNotSureTown,
+                      l.setupNotSureTownDetail(name),
+                    ),
+                  ]
+                : [
+                    (
+                      Icons.bolt_rounded,
+                      l.setupQuickSums,
+                      l.setupQuickSumsDetail,
+                    ),
+                    (
+                      Icons.mail_outline_rounded,
+                      l.setupEmailAfter,
+                      sentence(l.setupEmailAfterDetail(name)),
+                    ),
+                  ],
           ),
         ],
       ),

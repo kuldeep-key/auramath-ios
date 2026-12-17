@@ -2039,7 +2039,11 @@ class _Badge {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    _sub = sub('Not explored yet', const Color(0xFF6B5A45));
+    // a place to look at only: its name, and no word of opening one day
+    _sub = sub(
+      region.land == null ? '' : 'Not explored yet',
+      const Color(0xFF6B5A45),
+    );
     _subOpen = sub('Open!', const Color(0xFF2F6B2A));
     _w = [96.0, _name.width + 26, _sub.width + 26].reduce(math.max);
   }
@@ -2092,7 +2096,13 @@ class _Badge {
         Color.lerp(const Color(0xFFFCE9C9), const Color(0xFFDFF3D2), opened)!,
       ),
     );
-    _name.paint(canvas, Offset(p.dx - _name.width / 2, p.dy - 71));
+    _name.paint(
+      canvas,
+      Offset(
+        p.dx - _name.width / 2,
+        region.land == null ? p.dy - 53 - _name.height / 2 : p.dy - 71,
+      ),
+    );
     for (final (t, k) in [(_sub, 1 - opened), (_subOpen, opened)]) {
       if (k <= 0.01) continue;
       final at = Offset(p.dx - t.width / 2, p.dy - 71 + _name.height);

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/family_repository.dart';
 import '../../../../data/repositories/grown_up_repository.dart';
+import '../../../../data/repositories/town_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../routing/paths.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/theme/tokens.dart';
+import '../../build_loop/data/town_glance.dart';
 import '../../setup/views/year_screen.dart' show yearLabel;
 import 'parts.dart';
 
@@ -30,6 +33,7 @@ class GrownUpHomeScreen extends StatelessWidget {
     required this.family,
     required this.repo,
     this.recentNotes = false,
+    this.town,
   });
 
   final AccountRepository account;
@@ -38,6 +42,23 @@ class GrownUpHomeScreen extends StatelessWidget {
 
   /// Flag `recent_notes_in_app` (off by default).
   final bool recentNotes;
+
+  /// Flag `build_loop`: the children play in the town, so each card says
+  /// when they were last there, not how many lessons they had.
+  final TownRepository? town;
+
+  /// What the card says of the child's week, after their age and grade.
+  Future<String> _week(AppLocalizations l, String childId) async {
+    final now = DateTime.now();
+    if (town case final town?) {
+      final got = await town.look(childId);
+      if (got.state == null && !got.reached) return l.guProgressError;
+      return lastInTown(l, TownGlance.of(got.state), now);
+    }
+    return l.guHomeWeek(
+      tally(await repo.lessons(childId), weekStart(now)).count,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +120,7 @@ class GrownUpHomeScreen extends StatelessWidget {
                 _ChildCard(
                   key: ValueKey('${c.id}/${c.name}'),
                   child: c,
-                  lessons: () => repo.lessons(c.id),
+                  week: (l) => _week(l, c.id),
                   onOpen: () => push(Paths.learning(c.id)),
                   onNotes: recentNotes ? () => push(Paths.notes(c.id)) : null,
                 ),
@@ -160,6 +181,21 @@ class GrownUpHomeScreen extends StatelessWidget {
   }
 }
 
+/// The day a child was last in town, in words: never how many (PAR-03).
+String lastInTown(AppLocalizations l, TownGlance? town, DateTime now) {
+  final last = town?.last;
+  if (last == null) return l.guTownNever;
+  // by the calendar: a day is 23 or 25 hours when the clocks change
+  DateTime ago(int n) => DateTime(now.year, now.month, now.day - n);
+  if (!last.isBefore(ago(0))) return l.guTownToday;
+  if (!last.isBefore(ago(1))) return l.guTownYesterday;
+  return l.guTownLastDay(
+    last.isBefore(ago(6))
+        ? DateFormat.MMMd(l.localeName).format(last)
+        : DateFormat.EEEE(l.localeName).format(last),
+  );
+}
+
 /// ✕ and the area's name beside it, Bold 18 (the prototype's GHome top).
 class _HubBar extends StatelessWidget {
   const _HubBar({required this.title, required this.onClose});
@@ -197,13 +233,13 @@ class _ChildCard extends StatefulWidget {
   const _ChildCard({
     super.key,
     required this.child,
-    required this.lessons,
+    required this.week,
     required this.onOpen,
     this.onNotes,
   });
 
   final Child child;
-  final Future<List<Lesson>> Function() lessons;
+  final Future<String> Function(AppLocalizations l) week;
   final VoidCallback onOpen;
 
   /// Recent notes (PAR-12), when the flag is on.
@@ -214,7 +250,13 @@ class _ChildCard extends StatefulWidget {
 }
 
 class _ChildCardState extends State<_ChildCard> {
-  late final _lessons = widget.lessons();
+  late Future<String> _week;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _week = widget.week(AppLocalizations.of(context)!);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,21 +286,24 @@ class _ChildCardState extends State<_ChildCard> {
               children: [
                 Text(child.name, style: AuraText.option),
                 const SizedBox(height: 2),
-                FutureBuilder<List<Lesson>>(
-                  future: _lessons,
+                FutureBuilder<String>(
+                  future: _week,
                   builder: (context, snap) {
-                    final week = snap.hasError
-                        ? l.guProgressError
-                        : snap.hasData
-                        ? l.guHomeWeek(
-                            tally(snap.data!, weekStart(DateTime.now())).count,
-                          )
-                        : null;
-                    return Text(
-                      [?about, ?week].join(' · '),
-                      style: AuraText.optionDetail.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontVariations: const [FontVariation('wght', 700)],
+                    final week = snap.hasError ? l.guProgressError : snap.data;
+                    final line = [?about, ?week].join(' · ');
+                    return AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      layoutBuilder: (now, before) => Stack(
+                        alignment: Alignment.topLeft,
+                        children: [...before, ?now],
+                      ),
+                      child: Text(
+                        line,
+                        key: ValueKey(line),
+                        style: AuraText.optionDetail.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontVariations: const [FontVariation('wght', 700)],
+                        ),
                       ),
                     );
                   },

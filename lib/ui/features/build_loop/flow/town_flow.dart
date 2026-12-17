@@ -284,9 +284,7 @@ class TownFlow {
     double? num_(Object? v) => v is num ? v.toDouble() : null;
     _introSeen = j['introSeen'] == true;
     session.seeds = at<num>(j['seeds'])?.toInt() ?? 0;
-    ui
-      ..seeds = session.seeds
-      ..growth = (num_(j['growth']) ?? 0).clamp(0, 2).toDouble();
+    ui.seeds = session.seeds;
     for (final v in at<List>(j['visits']) ?? const []) {
       final d = v is String ? DateTime.tryParse(v) : null;
       if (d != null) visits.add(DateTime(d.year, d.month, d.day));
@@ -450,7 +448,8 @@ class TownFlow {
   String _signLine(Region r) {
     final land = r.land;
     if (land == null) {
-      return 'That’s ${r.name}! Nobody has explored it yet.';
+      // there is nothing to build there: no promise that it will open
+      return 'That’s ${r.name}! We build in other parts of the valley.';
     }
     if (state.explored.contains(land)) {
       return 'That’s ${r.name}! ${_canBuild(land)}';
@@ -591,6 +590,7 @@ class TownFlow {
         debugPrint('town not restored: $e');
       }
     }
+    _grow();
     // a town from before the lands opened catches up with what stands
     if (!visiting) state.explored.addAll(content.openLands(state.built));
     town.openSigns(state.explored, animate: false);
@@ -609,10 +609,10 @@ class TownFlow {
       game.kitReady.then((_) => town.drawHouse(spec, site: false));
       if (!state.built.contains('B01')) {
         // trying things out: the house as if built before today
-        ui.growth = 1;
         state.built.add('B01');
         _builds.add((id: 'B01', at: 0));
         state.buildsDone = _builds.length;
+        _grow();
       }
       ui.change();
       _afterHouse(arriving: true);
@@ -1416,7 +1416,7 @@ class TownFlow {
     _doneHouse = spec;
     _finished('B01');
     session.seeds += 10;
-    ui.growth = math.min(2, ui.growth + 1);
+    _grow();
     save();
     await _countSeeds(10);
     final log = session.log;
@@ -1446,6 +1446,14 @@ class TownFlow {
   }
 
   // ── the rest of the day: free building, then sunset ──
+
+  /// The bar at the top: how much of everything there is to build stands.
+  /// Full only when all of it does. [and]: one just finished.
+  void _grow([String? and]) {
+    final all = {'B01', for (final c in content.catalog) c.id};
+    final stands = all.where((id) => id == and || state.built.contains(id));
+    ui.growth = 2 * stands.length / all.length;
+  }
 
   /// A build is finished: it counts for today, for the week's stars, and
   /// for good.
@@ -2167,9 +2175,10 @@ class TownFlow {
       ..change();
     session.seeds += n.seeds;
     await _countSeeds(n.seeds);
-    ui
-      ..growth = math.min(2, ui.growth + 0.25)
-      ..change();
+    // out of what is built, this one counted in (it is written down as
+    // finished by the one who asked for it)
+    _grow(n.id);
+    ui.change();
     save();
     return out;
   }

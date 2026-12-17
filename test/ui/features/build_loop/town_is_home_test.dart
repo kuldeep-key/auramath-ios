@@ -8,6 +8,7 @@ import 'package:auramath/routing/paths.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_overlays.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
 import 'package:auramath/ui/features/child_home/views/home_screen.dart';
+import 'package:auramath/ui/features/grown_ups/views/passcode_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,11 +21,15 @@ import 'town_harness.dart';
 
 /// With `build_loop` on, the town is the child's home: no old Home, no
 /// Keep going, no trail. With it off, nothing has changed.
+/// A grown-up's phone, handed to the child.
+const handedOver = {...parentPhone, 'childId': 'child-1'};
+
 void main() {
   Future<void> boot(
     WidgetTester tester,
     String at, {
     required bool town,
+    Map<String, String> stored = pairedChildPhone,
   }) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -34,7 +39,7 @@ void main() {
     final (deps, server) =
         await tester.runAsync(
           () => testDeps(
-            stored: pairedChildPhone,
+            stored: stored,
             flags: {...allScreensOn, 'build_loop': town},
           ),
         ) ??
@@ -67,6 +72,18 @@ void main() {
     expect(find.byType(HomeScreen), findsNothing);
     expect(find.text('Keep going'), findsNothing);
     expect(find.text('My trail'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('the town on: the lock goes to the Family area, not by way of '
+      'the picker', (tester) async {
+    await boot(tester, Paths.home, town: true, stored: handedOver);
+    await tester.tap(find.byKey(const ValueKey('town-family')));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    final pass = tester.widget<PasscodeScreen>(find.byType(PasscodeScreen));
+    expect(pass.to, Paths.grownUps);
     await close(tester);
   });
 

@@ -192,6 +192,19 @@ void main() {
     });
   });
 
+  testWidgets('not sure, with the town on: no first sums and no email are '
+      'promised', (tester) async {
+    await shotAllSizes(
+      tester,
+      'setup_not_sure_town',
+      NotSureScreen(draft: aarav(), town: true),
+    );
+    expect(find.text('Aarav starts where most 7-year-olds do.'), findsOne);
+    expect(find.textContaining('easier or harder from how Aarav'), findsOne);
+    expect(find.textContaining('sums'), findsNothing);
+    expect(find.textContaining('email'), findsNothing);
+  });
+
   group('Goal (643:169)', () {
     testWidgets('fits every size', (tester) async {
       await shotAllSizes(tester, 'setup_goal', GoalScreen(draft: aarav()));

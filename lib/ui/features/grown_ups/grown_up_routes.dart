@@ -69,6 +69,7 @@ List<RouteBase> grownUpRoutes(Deps deps) {
         family: family,
         repo: repo,
         recentNotes: deps.flags.on('recent_notes_in_app'),
+        town: deps.flags.on('build_loop') ? town : null,
       ),
     ),
     GoRoute(
@@ -187,7 +188,7 @@ List<RouteBase> grownUpRoutes(Deps deps) {
         childId: child(s),
         family: family,
         repo: repo,
-        town: deps.flags.on('build_loop'),
+        town: deps.flags.on('build_loop') ? town : null,
       ),
     ),
     GoRoute(
