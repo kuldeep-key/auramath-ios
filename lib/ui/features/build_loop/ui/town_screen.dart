@@ -8,6 +8,7 @@ import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
 import '../../lesson/views/break_views.dart' show LessonsPausedView;
 import '../data/town_content.dart';
+import '../data/town_skill.dart';
 import '../flow/town_flow.dart';
 import '../flow/town_ui.dart';
 import '../game/gfx.dart' show TownColors;
@@ -16,6 +17,10 @@ import '../game/town_sprites.dart';
 import 'lesson_panel.dart';
 import 'town_kit.dart';
 import 'town_overlays.dart';
+
+/// What the grown-up's Settings say about how the town speaks and looks:
+/// the child's Read aloud, and this phone's own two.
+typedef TownHelps = ({bool readAloud, bool biggerKeys, bool barPatterns});
 
 // The town screen: Sunny Meadow, start to sunset. One Flame canvas (the
 // isometric town, or the building site) with the town's chrome laid over
@@ -32,6 +37,7 @@ class TownScreen extends StatefulWidget {
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
     this.dayFor,
+    this.helpsFor,
     this.tryCheck,
     this.now,
     this.visitOf,
@@ -69,6 +75,10 @@ class TownScreen extends StatefulWidget {
   /// answering, says instead (the grown-up's setting for this child).
   final Duration dayLength;
   final Future<Duration> Function()? dayFor;
+
+  /// The grown-up's settings for how the town speaks and looks; null: it
+  /// reads everything aloud, at the usual sizes.
+  final Future<TownHelps> Function()? helpsFor;
 
   /// For trying a site check out: carts, pegs or planks.
   final String? tryCheck;
@@ -127,7 +137,21 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
           await widget.childAge!().timeout(const Duration(seconds: 3)),
         );
       } on Object {
-        // not known just now: the middle band
+        // not known just now: below
+      }
+    }
+    // not known (no internet): what it was last time, else the middle one
+    band ??= TownSkills.startOf(kept?['skills']) ?? 'B';
+    if (!visiting && widget.helpsFor != null) {
+      try {
+        final h = await widget.helpsFor!().timeout(const Duration(seconds: 5));
+        ui
+          ..readAloud = h.readAloud
+          ..biggerKeys = h.biggerKeys
+          ..barPatterns = h.barPatterns;
+      } on Object {
+        // not known just now: quiet until asked, as Settings starts
+        ui.readAloud = false;
       }
     }
     var day = widget.dayLength;
@@ -144,7 +168,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       game: game,
       ui: ui,
       content: content,
-      band: band ?? 'B',
+      band: band,
       dayLength: day,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
@@ -578,6 +602,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                                     ),
                                     view: view,
                                     compact: compact,
+                                    patterns: ui.barPatterns,
                                   ),
                                 ),
                               ),

@@ -24,9 +24,30 @@ Widget _prop(
 // ── which cart holds more ──
 
 class CartsModel extends ChangeNotifier {
-  CartsModel(this.a, this.b);
-  final int a, b;
+  CartsModel(this.carts);
+  final List<int> carts;
   int? chosen, rolled;
+
+  /// The carts given a place so far, first place first (ordering only).
+  final order = <int>[];
+
+  /// Gives cart [v] the next place, or takes its place back.
+  void place(int v) {
+    order.contains(v) ? order.remove(v) : order.add(v);
+    notifyListeners();
+  }
+
+  void show(List<int> right) {
+    order
+      ..clear()
+      ..addAll(right);
+    notifyListeners();
+  }
+
+  void clear() {
+    order.clear();
+    notifyListeners();
+  }
 
   void choose(int? v) {
     chosen = v;
@@ -52,10 +73,16 @@ class CartsScene extends StatelessWidget {
 
   Widget _cart(int n) {
     final key = sprites.has('cart-$n') ? 'cart-$n' : 'cart-empty';
+    final at = model.order.indexOf(n);
     return Flexible(
+      // each cart has room by how long it is, so all are drawn at one
+      // scale: more bricks never look like fewer
+      flex: (sprites.meta(key)?.w ?? 1).round(),
       child: Semantics(
         button: true,
-        label: 'The cart with $n bricks',
+        label: at < 0
+            ? 'The cart with $n bricks'
+            : 'The cart with $n bricks, number ${at + 1}',
         child: GestureDetector(
           onTap: () => onPick(n),
           child: AnimatedSlide(
@@ -63,62 +90,60 @@ class CartsScene extends StatelessWidget {
             curve: Curves.easeOutBack,
             offset: Offset(
               model.rolled == n ? 0.08 : 0,
-              model.chosen == n ? -0.04 : 0,
+              model.chosen == n || at >= 0 ? -0.04 : 0,
             ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 190),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 62,
-                    child: Stack(
-                      alignment: Alignment.topCenter,
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          top: 46,
-                          child: Container(
-                            width: 8,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF93683F),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 80,
-                          height: 48,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 62,
+                  child: Stack(
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        top: 46,
+                        child: Container(
+                          width: 8,
+                          height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF6E6),
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0xFFD8C7A8),
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '$n',
-                            style: Tk.text(
-                              26,
-                              weight: FontWeight.w900,
-                              color: const Color(0xFF3B2F25),
-                            ),
+                            color: const Color(0xFF93683F),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      Container(
+                        width: 80,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF6E6),
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0xFFD8C7A8),
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '$n',
+                          style: Tk.text(
+                            26,
+                            weight: FontWeight.w900,
+                            color: const Color(0xFF3B2F25),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 150),
-                    child: _prop(sprites, key),
-                  ),
-                ],
-              ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  child: _prop(sprites, key),
+                ),
+                if (model.carts.length > 2) _place(at),
+              ],
             ),
           ),
         ),
@@ -126,25 +151,65 @@ class CartsScene extends StatelessWidget {
     );
   }
 
+  /// The place a cart has been given: a number that grows in under it.
+  Widget _place(int at) => SizedBox(
+    height: 44,
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      transitionBuilder: (child, t) => ScaleTransition(
+        scale: t,
+        child: FadeTransition(opacity: t, child: child),
+      ),
+      child: at < 0
+          ? const SizedBox.shrink()
+          : Container(
+              key: ValueKey(at),
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: Tk.blue,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '${at + 1}',
+                style: Tk.text(
+                  22,
+                  weight: FontWeight.w900,
+                  color: Colors.white,
+                  height: 1.1,
+                ),
+              ),
+            ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: model,
     builder: (context, _) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xE0FFFFFF),
-            borderRadius: BorderRadius.circular(14),
+        // (an empty cart has no stacks to speak of)
+        if (model.carts.every((n) => sprites.has('cart-$n')))
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xE0FFFFFF),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text('Each stack is 10 bricks.', style: Tk.text(18)),
           ),
-          child: Text('Each stack is 10 bricks.', style: Tk.text(18)),
-        ),
         const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
-          children: [_cart(model.a), const SizedBox(width: 12), _cart(model.b)],
+          children: [
+            for (final (k, n) in model.carts.indexed) ...[
+              if (k > 0) const SizedBox(width: 12),
+              _cart(n),
+            ],
+          ],
         ),
       ],
     ),

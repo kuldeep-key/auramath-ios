@@ -28,15 +28,19 @@ const double maxZoom = 2.6;
 
 /// A region of the valley, with its sign.
 class Region {
-  const Region(this.id, this.name, this.ai, this.aj);
+  const Region(this.id, this.name, this.ai, this.aj, [this.land]);
   final String id, name;
+
+  /// The land of the catalogue this sign stands for (R1 to R3); null for
+  /// one with nothing to build yet.
+  final String? land;
   final int ai, aj;
 }
 
 const regions = [
-  Region('meadow', 'Meadow Fields', 5, 12),
-  Region('river', 'Riverbank', 24, 13),
-  Region('fair', 'Fairground Field', 21, 20),
+  Region('meadow', 'Meadow Fields', 5, 12, 'R1'),
+  Region('river', 'Riverbank', 24, 13, 'R2'),
+  Region('fair', 'Fairground Field', 21, 20, 'R3'),
   Region('hill', 'Hilltop', 3, 3),
   Region('sea', 'Seaside', 16, 4),
 ];
@@ -415,6 +419,15 @@ class TownWorld {
   bool fogVisible = true;
   final _clouds = <List<double>>[]; // x, y, size
   late final List<_Badge> _badges = [for (final r in regions) _Badge(r)];
+
+  /// The signs of [lands] say they are open; each changes slowly, unless
+  /// the town is only now being shown.
+  void openSigns(Set<String> lands, {bool animate = true}) {
+    for (final b in _badges) {
+      b.open = lands.contains(b.region.land);
+      if (!animate) b.opened = b.open ? 1 : 0;
+    }
+  }
 
   /// The top of the helper card on screen, so signs fade under it.
   double? helperTop;
@@ -1162,6 +1175,8 @@ class TownWorld {
       final o = r < 96 ? math.max(0.0, (r - 40) / 56) : 1.0;
       final s = ((math.min(top, h) - a) / 40).clamp(0.0, 1.0);
       b.alpha = math.min(o, s);
+      final to = b.open ? 1.0 : 0.0;
+      b.opened += (to - b.opened).clamp(-dt / 0.6, dt / 0.6);
     }
     if (_celebrateT != null) _celebrateT = _celebrateT! + dt;
     if (cropsGrow) {
@@ -2011,24 +2026,30 @@ class _Badge {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    _sub = TextPainter(
-      text: const TextSpan(
-        text: 'Not explored yet',
+    TextPainter sub(String text, Color color) => TextPainter(
+      text: TextSpan(
+        text: text,
         style: TextStyle(
           fontFamily: 'Nunito',
           fontWeight: FontWeight.w800,
           fontSize: 11,
           height: 1.2,
-          color: Color(0xFF6B5A45),
+          color: color,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    _sub = sub('Not explored yet', const Color(0xFF6B5A45));
+    _subOpen = sub('Open!', const Color(0xFF2F6B2A));
     _w = [96.0, _name.width + 26, _sub.width + 26].reduce(math.max);
   }
 
+  /// The land is open; [opened] goes from 0 to 1 as the sign changes.
+  bool open = false;
+  double opened = 0;
+
   final Region region;
-  late final TextPainter _name, _sub;
+  late final TextPainter _name, _sub, _subOpen;
   late final double _w;
   double alpha = 1;
 
@@ -2061,11 +2082,29 @@ class _Badge {
     );
     canvas.drawRRect(
       plate.shift(const Offset(0, 2.5)),
-      flat(const Color(0xFFDDBE8C)),
+      flat(
+        Color.lerp(const Color(0xFFDDBE8C), const Color(0xFF9CC98A), opened)!,
+      ),
     );
-    canvas.drawRRect(plate, flat(const Color(0xFFFCE9C9)));
+    canvas.drawRRect(
+      plate,
+      flat(
+        Color.lerp(const Color(0xFFFCE9C9), const Color(0xFFDFF3D2), opened)!,
+      ),
+    );
     _name.paint(canvas, Offset(p.dx - _name.width / 2, p.dy - 71));
-    _sub.paint(canvas, Offset(p.dx - _sub.width / 2, p.dy - 71 + _name.height));
+    for (final (t, k) in [(_sub, 1 - opened), (_subOpen, opened)]) {
+      if (k <= 0.01) continue;
+      final at = Offset(p.dx - t.width / 2, p.dy - 71 + _name.height);
+      if (k < 1) {
+        canvas.saveLayer(
+          at & t.size,
+          Paint()..color = Color.fromRGBO(0, 0, 0, k),
+        );
+      }
+      t.paint(canvas, at);
+      if (k < 1) canvas.restore();
+    }
     if (layer) canvas.restore();
   }
 }

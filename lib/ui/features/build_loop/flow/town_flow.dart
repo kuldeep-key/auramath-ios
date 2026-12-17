@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../data/repositories/town_repository.dart';
 import '../data/town_content.dart';
+import '../data/town_skill.dart';
 import '../game/build_site.dart';
 import '../game/gfx.dart';
 import '../game/house_sprite.dart';
@@ -57,8 +58,9 @@ class TownFlow {
   final TownUi ui;
   final TownContent content;
 
-  /// The child's band, A–D: which number sets are served, and whether
-  /// answers are cards (A–B) or typed (C–D).
+  /// The band the child's age gives, A–D: where their questions start
+  /// ([skills] moves them from there), and whether answers are cards (A–B)
+  /// or typed (C–D).
   final String band;
   final VoidCallback onLeaveTown;
 
@@ -100,6 +102,10 @@ class TownFlow {
 
   final session = TownSession();
   final state = TownState();
+
+  /// How hard each kind of question is for this child. Kept with the town;
+  /// told to nobody.
+  late final skills = TownSkills(band);
   double safeTop = 0, safeBottom = 0;
 
   bool get tiles => band == 'A' || band == 'B';
@@ -224,6 +230,7 @@ class TownFlow {
         for (final b in _builds) {'id': b.id, 'at': b.at},
       ],
       'explored': state.explored.toList(),
+      if (skills.any) 'skills': skills.toJson(),
       'visits': [for (final v in visits) _ymd(v)],
       'day': {
         'date': _day ?? _ymd(_now()),
@@ -293,6 +300,7 @@ class TownFlow {
       }
     }
     state.buildsDone = _builds.length;
+    skills.restore(j['skills']);
     final house = at<Map>(j['house']);
     if (house != null) {
       final spec = HouseSpec(
@@ -434,12 +442,68 @@ class TownFlow {
   Future<void> _tapSign(Region r) async {
     if (!_signsTalk) return;
     _signsTalk = false;
-    await ui.ask(
-      'That’s ${r.name}! Nobody has explored it yet. Let’s build the mayor’s house first.',
-      const [HelperBtn('OK', BtnKind.yellow)],
-    );
+    await ui.ask(_signLine(r), const [HelperBtn('OK', BtnKind.yellow)]);
     ui.hideHelper();
     _signsTalk = true;
+  }
+
+  String _signLine(Region r) {
+    final land = r.land;
+    if (land == null) {
+      return 'That’s ${r.name}! Nobody has explored it yet.';
+    }
+    if (state.explored.contains(land)) {
+      return 'That’s ${r.name}! ${_canBuild(land)}';
+    }
+    final next = firstBefore(land);
+    return next == null
+        ? 'That’s ${r.name}! Nobody has explored it yet.'
+        : 'That’s ${r.name}! Finish the ${next.toLowerCase()} first. Then we can explore.';
+  }
+
+  /// "Now you can build the barn and the orchard."
+  String _canBuild(String land) {
+    final names = [
+      for (final e in content.catalog)
+        if (e.region == land) 'the ${e.name.toLowerCase()}',
+    ];
+    final list = names.length < 2
+        ? names.join()
+        : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+    return 'Now you can build $list.';
+  }
+
+  /// The first build still to finish before [land] opens, by name.
+  String? firstBefore(String land) {
+    for (final l in TownContent.lands) {
+      if (l == land) break;
+      for (final e in content.catalog) {
+        if (e.region == l && !state.built.contains(e.id)) {
+          return e.id == 'B01' ? 'mayor’s house' : e.name;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// A land whose turn has come opens: the camera goes to its sign, the
+  /// sign changes, and the fox says what can be built now.
+  Future<void> _openLands() async {
+    final fresh = content.openLands(state.built).difference(state.explored);
+    if (fresh.isEmpty) return;
+    state.explored.addAll(fresh);
+    save();
+    for (final land in fresh) {
+      final r = regions.where((r) => r.land == land).firstOrNull;
+      if (r == null) continue;
+      await town.lookAt(r.ai, r.aj, 1, 1, toScale: 1.4, fy: 0.45, ms: 900);
+      town.openSigns(state.explored);
+      await wait(700);
+      final line = '${r.name} is open! ${_canBuild(land)}';
+      ui.say(line);
+      await ui.ask(line, const [HelperBtn('Yay!', BtnKind.yellow)]);
+      ui.hideHelper();
+    }
   }
 
   /// Every frame: what chrome shows depends on where the story is.
@@ -527,6 +591,9 @@ class TownFlow {
         debugPrint('town not restored: $e');
       }
     }
+    // a town from before the lands opened catches up with what stands
+    if (!visiting) state.explored.addAll(content.openLands(state.built));
+    town.openSigns(state.explored, animate: false);
     if (visiting) {
       // no counts for a grown-up: the signs keep their hammers only
       town.tagCounts = false;
@@ -951,6 +1018,8 @@ class TownFlow {
       for (final t in defs) {
         final prev = e.isEmpty ? null : e.last;
         e.add(
+          // (the house is one drawing, so all three pieces are in the
+          // age's own band and one unit)
           makeProblem(
             t,
             band,
@@ -1062,6 +1131,15 @@ class TownFlow {
     await _houseDone();
   }
 
+  /// A question is done: what it says about how hard the next should be.
+  void _learned(Problem e, PieceLog log) => skills.record(
+    e.def,
+    e.band,
+    outcome: log.outcome ?? 'taught',
+    hints: log.hintsAsked,
+    day: _ymd(_now()),
+  );
+
   Future<void> _wholeOrPartStep(Problem e) async {
     final parts = (e.parts[0].value, e.parts[1].value);
     ui
@@ -1096,7 +1174,7 @@ class TownFlow {
         'hopped': 'Hopping on from the bigger part is quick!',
         'bond': 'The bond shows the parts and the whole. Smart!',
         'knew': 'You just knew it! That makes building fast.',
-        'counted': 'Counting got you there. Well done!',
+        'counted': 'You counted every step, and it fits!',
       }[e]!;
       ui
         ..coachSay(t)
@@ -1239,6 +1317,7 @@ class TownFlow {
       if (right || offPiece) await site.place(key, i.toDouble());
       if (right) {
         session.finishPiece(r, false);
+        _learned(e, r);
         await ui.ask(
           misses > 0
               ? 'You spotted it and fixed it! The ${e.wholeLabel} is $i ${e.unit}.'
@@ -1273,6 +1352,7 @@ class TownFlow {
         layoutSite();
         await site.place(key, e.answer.toDouble());
         session.finishPiece(r, true);
+        _learned(e, r);
         return (taught: true, rung: 3, clean: false);
       }
       final short = i < e.answer;
@@ -1760,6 +1840,7 @@ class TownFlow {
       ui.hideHelper();
       await after();
       town.fogVisible = true;
+      await _openLands();
     } else {
       final line =
           'The ${t.name.toLowerCase()} will wait for you. Tap it to keep building.';
@@ -1894,7 +1975,13 @@ class TownFlow {
           session.checks.add(await _g(_siteCheck(check, firstCheck)));
           firstCheck = false;
         }
-        final u = makeProblem(defs[r], band, rnd: _random);
+        final at = skills.next(defs[r]);
+        final u = makeProblem(
+          defs[r],
+          at.band,
+          gentle: at.gentle,
+          rnd: _random,
+        );
         final d = modelFor(u);
         ui.step(title, r, c);
         final log = session.start(u);
@@ -1955,6 +2042,7 @@ class TownFlow {
         }
         ui.setPlate(ModelPlate(d.plate(u.answer), u.unit));
         session.finishPiece(log, taught);
+        _learned(u, log);
         if (!picking) {
           final stageArt = _art(l, defs[r].id);
           await _setArt(
@@ -2093,6 +2181,8 @@ class TownFlow {
     final log = SiteCheckLog(e.id, e.format);
     try {
       switch (e.format) {
+        case 'F13' when set.inOrder != null:
+          await _orderCarts(set, log);
         case 'F13':
           await _compareCarts(set, log);
         case 'F15':
@@ -2137,7 +2227,7 @@ class TownFlow {
   Future<void> _compareCarts(SiteCheckSet e, SiteCheckLog log) async {
     final pair = e.options ?? e.givens;
     final i = pair[0], a = pair[1];
-    final model = CartsModel(i, a);
+    final model = CartsModel([i, a]);
     _showCheck(
       (_) => CartsScene(
         model: model,
@@ -2145,12 +2235,7 @@ class TownFlow {
         onPick: (v) => ui.pickHook?.call(v),
       ),
     );
-    int tens(int v) => v ~/ 10;
-    int ones(int v) => v % 10;
-    final p = math.max(i, a), m = math.min(i, a);
-    final why = tens(p) == tens(m)
-        ? 'Compare tens: both have ${tens(p)} tens. Then ones: ${ones(p)} is more than ${ones(m)}, so $p is more than $m.'
-        : 'Compare tens: ${tens(p)} tens is more than ${tens(m)} tens, so $p is more than $m.';
+    final why = compareWhy(i, a);
     for (;;) {
       final t = await ui.askTiles(
         e.text,
@@ -2171,8 +2256,7 @@ class TownFlow {
       await wait(350);
       model.choose(null);
       final again = await _reflect(
-        e.reflect[e.errorFor(t) ?? 'picked_smaller'] ??
-            'Look at the tens. Which cart holds more?',
+        compareHint(i, a),
         'Let’s look together. $why',
         log,
       );
@@ -2180,6 +2264,61 @@ class TownFlow {
         model.roll(t == i ? a : i);
         return;
       }
+    }
+  }
+
+  /// Three carts to put in order: the child taps them smallest first, and
+  /// each gets its place (1, 2, 3). Tapped again, it gives it back.
+  Future<void> _orderCarts(SiteCheckSet e, SiteCheckLog log) async {
+    final right = e.inOrder!;
+    final model = CartsModel(e.options ?? e.givens);
+    _showCheck(
+      (_) => CartsScene(
+        model: model,
+        sprites: game.sprites,
+        onPick: (v) => ui.pickHook?.call(v),
+      ),
+    );
+    for (;;) {
+      final done = Completer<void>();
+      ui.showLine(e.text, const ['order'], 'Tap the carts, smallest first.');
+      ui.pickHook = (v) {
+        if (done.isCompleted) return;
+        model.place(v);
+        if (model.order.length == right.length) {
+          ui.pickHook = null;
+          ui.hush();
+          done.complete();
+        }
+      };
+      await done.future;
+      // a moment to see the last cart take its place
+      await wait(450);
+      ui.closePanel();
+      final got = [...model.order];
+      final k = [
+        for (var n = 0; n < right.length; n++) n,
+      ].where((n) => got[n] != right[n]).firstOrNull;
+      log.tries.add(got[k ?? 0]);
+      if (k == null) {
+        if (log.tries.length > 1) log.outcome = 'fixed';
+        await ui.ask('Yes! ${right.join(', ')}. Smallest to biggest.', const [
+          HelperBtn('Next', BtnKind.yellow),
+        ]);
+        ui.hideHelper();
+        return;
+      }
+      final again = await _reflect(
+        'Look at ${got[k]} and ${right[k]}. ${compareHint(got[k], right[k])}',
+        'Let’s look together. ${compareWhy(got[k], right[k])} The order is ${right.join(', ')}.',
+        log,
+      );
+      if (!again) {
+        model.show(right);
+        await wait(900);
+        return;
+      }
+      model.clear();
     }
   }
 

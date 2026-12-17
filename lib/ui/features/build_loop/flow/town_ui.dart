@@ -154,9 +154,18 @@ class TownUi extends ChangeNotifier {
   void Function(String text)? speaker;
   VoidCallback? silencer;
 
-  /// Reads [text] aloud (the demo's `B`).
-  void say(String text) {
-    if (text.trim().isEmpty) return;
+  /// The grown-up's Read aloud for this child: with it off the town is
+  /// quiet, and reads only what the child asks for (a tap on a speaker).
+  bool readAloud = true;
+
+  /// This phone's own settings: bigger answers to tap, and stripes and
+  /// dots on the bars as well as colours.
+  bool biggerKeys = false, barPatterns = false;
+
+  /// Reads [text] aloud (the demo's `B`): by itself only with Read aloud
+  /// on; always when [asked] for.
+  void say(String text, {bool asked = false}) {
+    if (text.trim().isEmpty || !(readAloud || asked)) return;
     speaker?.call(text);
   }
 

@@ -1240,11 +1240,23 @@ abstract class AppLocalizations {
   /// **'Time each day'**
   String get guSetTime;
 
-  /// DRAFT, dev build_loop slice: Settings row for how long the child may play in the town a day.
+  /// DRAFT, dev build_loop slice: under Read aloud in Settings, with the town on.
   ///
   /// In en, this message translates to:
-  /// **'Town time each day'**
-  String get guSetTownTime;
+  /// **'The town reads to your child. Off, it reads only when they tap the speaker'**
+  String get guSetTownReadAloudDetail;
+
+  /// DRAFT, dev build_loop slice: Settings switch for bigger answer cards and answer box in the town.
+  ///
+  /// In en, this message translates to:
+  /// **'Bigger answers'**
+  String get guSetTownBigKeys;
+
+  /// DRAFT, dev build_loop slice: under Bigger answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility: the answers to tap grow'**
+  String get guSetTownBigKeysDetail;
 
   /// No description provided for @guSetTownTimeSheetBody.
   ///

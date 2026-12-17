@@ -1,0 +1,180 @@
+import 'town_content.dart';
+
+// How hard the town's questions are, for one child. The age says where a
+// child starts (a band, A to D); from there their own answers move each
+// kind of question by itself, so a child quick at adding is not held back
+// by comparing. The child is never told, and no grown-up's screen shows
+// it: nothing here is a score to look at (SKL-02, PAR-03).
+//
+// PROVISIONAL, for Julia: the numbers below are Key's proposal. They
+// follow the lesson's own rule in spirit (scoring.yaml move_up: several
+// clean solves, over more than one sitting), shortened for the town's
+// smaller questions.
+
+const bandOrder = ['A', 'B', 'C', 'D'];
+
+/// Moving up: this many of the last [window] right first time with no
+/// help asked, the latest among them, over at least [daysNeeded] days.
+const window = 5, cleanNeeded = 4, daysNeeded = 2;
+
+/// Worked through together this many times in a day: the next question of
+/// that kind comes from the band below, once, then back.
+const taughtToEase = 2;
+
+/// After moving up, this many clean answers among the new band's smaller
+/// numbers first: the step between two bands can be a big one.
+const gentleFor = 2;
+
+/// The kind of question a family of bar models practises.
+String skillOf(String family) => switch (family) {
+  'PW' => 'add',
+  'PM' => 'take',
+  'CTm' || 'CTl' => 'two-step',
+  _ => 'compare',
+};
+
+String _higher(String a, String b) =>
+    bandOrder.indexOf(a) >= bandOrder.indexOf(b) ? a : b;
+
+class _Skill {
+  _Skill(this.band);
+  String band;
+  final recent = <({bool clean, String day})>[];
+  int taught = 0;
+  String taughtDay = '';
+  bool ease = false;
+  int gentle = 0;
+}
+
+class TownSkills {
+  TownSkills(this.start);
+
+  /// The band the child's age gives. A child is never served below it
+  /// but for a single easier question.
+  final String start;
+  final _skills = <String, _Skill>{};
+
+  /// The age's band [kept] skills were worked out from: for a visit when
+  /// the child's age can't be read.
+  static String? startOf(Object? kept) {
+    if (kept is! List) return null;
+    for (final j in kept.whereType<Map>()) {
+      if (bandOrder.contains(j['from'])) return j['from'] as String;
+    }
+    return null;
+  }
+
+  String _skill(PieceDef def) => skillOf(def.band(start).family ?? def.family);
+
+  String _bandOf(_Skill? s) => s == null ? start : _higher(s.band, start);
+
+  /// The band [def]'s next question comes from; [gentle]: from its
+  /// smaller numbers.
+  ({String band, bool gentle}) next(PieceDef def) {
+    final s = _skills[_skill(def)];
+    final band = _bandOf(s);
+    if (s != null && s.ease) {
+      final i = bandOrder.indexOf(band);
+      if (i > 0) return (band: bandOrder[i - 1], gentle: false);
+    }
+    return (band: band, gentle: (s?.gentle ?? 0) > 0);
+  }
+
+  /// [def]'s question, served from [band], is done. [outcome] as the
+  /// session log has it: clean, fixed or taught.
+  void record(
+    PieceDef def,
+    String band, {
+    required String outcome,
+    required int hints,
+    required String day,
+  }) {
+    final s = _skills.putIfAbsent(_skill(def), () => _Skill(start));
+    s.band = _bandOf(s);
+    if (band != s.band) {
+      // the one easier question: it says nothing about the child's own
+      // band, and the next is back there
+      s.ease = false;
+      return;
+    }
+    final clean = outcome == 'clean' && hints == 0;
+    s.recent.add((clean: clean, day: day));
+    if (s.recent.length > window) s.recent.removeAt(0);
+    if (clean && s.gentle > 0) s.gentle--;
+    if (outcome == 'taught') {
+      s
+        ..taught = s.taughtDay == day ? s.taught + 1 : 1
+        ..taughtDay = day;
+      if (s.taught >= taughtToEase) {
+        s
+          ..ease = s.band != bandOrder.first
+          ..taught = 0;
+      }
+    }
+    final i = bandOrder.indexOf(s.band);
+    if (clean &&
+        i < bandOrder.length - 1 &&
+        s.recent.length == window &&
+        s.recent.where((r) => r.clean).length >= cleanNeeded &&
+        {for (final r in s.recent) r.day}.length >= daysNeeded) {
+      s
+        ..band = bandOrder[i + 1]
+        ..recent.clear()
+        ..taught = 0
+        ..ease = false
+        ..gentle = gentleFor;
+    }
+  }
+
+  /// Anything is known of this child yet.
+  bool get any => _skills.isNotEmpty;
+
+  /// To keep with the town: ids, counts and dates only.
+  List<Map<String, Object?>> toJson() => [
+    for (final MapEntry(:key, value: s) in _skills.entries)
+      {
+        'id': key,
+        'from': start,
+        'band': s.band,
+        'recent': [
+          for (final r in s.recent) {'clean': r.clean, 'day': r.day},
+        ],
+        'taught': s.taught,
+        'taughtDay': s.taughtDay.isEmpty ? null : s.taughtDay,
+        'ease': s.ease,
+        'gentle': s.gentle,
+      },
+  ];
+
+  /// Puts back what [toJson] kept; anything that does not read is left
+  /// out, and so is what was worked out from an older age than the child's
+  /// (the grown-up has put the age right since).
+  void restore(Object? json) {
+    if (json is! List) return;
+    for (final j in json.whereType<Map>()) {
+      final id = j['id'], band = j['band'];
+      if (id is! String || !bandOrder.contains(band)) continue;
+      if (bandOrder.indexOf('${j['from']}') > bandOrder.indexOf(start)) {
+        continue;
+      }
+      final s = _Skill(band as String);
+      final recent = j['recent'];
+      for (final r in recent is List ? recent.whereType<Map>() : <Map>[]) {
+        final clean = r['clean'], day = r['day'];
+        if (clean is bool && day is String) {
+          s.recent.add((clean: clean, day: day));
+        }
+      }
+      while (s.recent.length > window) {
+        s.recent.removeAt(0);
+      }
+      int count(Object? v) => v is num ? v.toInt().clamp(0, 9) : 0;
+      s
+        ..taught = count(j['taught'])
+        ..taughtDay = j['taughtDay'] is String ? j['taughtDay'] as String : ''
+        ..ease = j['ease'] == true
+        ..gentle = count(j['gentle']);
+      _skills[id] = s;
+    }
+  }
+}

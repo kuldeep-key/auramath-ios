@@ -44,7 +44,8 @@ class SettingsScreen extends StatelessWidget {
   final ReportEmailRepository email;
   final ChildSettingsRepository settings;
 
-  /// The town is on (flag `build_loop`): each child's town time shows.
+  /// The town is on (flag `build_loop`): one time each day, the town's, and
+  /// only the settings the town obeys.
   final bool town;
 
   Future<_SettingsData> _load() async {
@@ -106,7 +107,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
               ],
               PartLabel(l.guSetThisPhone),
-              _PadCard(initial: data.prefs, save: repo.savePrefs),
+              _PadCard(initial: data.prefs, save: repo.savePrefs, town: town),
               const SizedBox(height: 12),
               ReportEmailCard(email: email),
               const SizedBox(height: 12),
@@ -139,7 +140,7 @@ class ChildSettingsCard extends StatefulWidget {
   final ChildSettings initial;
   final ChildSettingsRepository repo;
 
-  /// Show the town's time each day (flag `build_loop`).
+  /// The town is on (flag `build_loop`): the one time each day is its.
   final bool town;
 
   @override
@@ -209,17 +210,23 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
     townMinutesIsDefault: setTown ? false : _s.townMinutesIsDefault,
   );
 
-  /// The town's time each day: the same sheet, its own lengths.
-  Future<void> _pickTownMinutes() async {
+  /// With the town on: one time each day, whatever the child does in the
+  /// app. Both lengths the server keeps are set to it, so neither can cut
+  /// the day short behind the other.
+  Future<void> _pickPlayMinutes() async {
     final l = AppLocalizations.of(context)!;
-    final now = _s.townMinutes ?? _noLimit;
+    final now = _s.playMinutes ?? _noLimit;
+    final lengths = {
+      ...ChildSettings.townMinuteChoices,
+      if (now != _noLimit) now,
+    }.toList()..sort();
     final picked = await showAuraSheet<int>(
       context,
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SheetHeading(title: l.guSetTownTime, body: l.guSetTownTimeSheetBody),
-          for (final m in [...ChildSettings.townMinuteChoices, _noLimit]) ...[
+          SheetHeading(title: l.guSetTime, body: l.guSetTownTimeSheetBody),
+          for (final m in [...lengths, _noLimit]) ...[
             ChoiceTile(
               label: m == _noLimit ? l.guSetNoLimit : l.guSetMinutesLong(m),
               selected: m == now,
@@ -233,8 +240,12 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
     if (picked == null || !mounted || picked == now) return;
     final minutes = picked == _noLimit ? null : picked;
     await _save(
-      _with(town: minutes, setTown: true),
-      () => widget.repo.save(_s.childId, townMinutes: minutes),
+      _with(minutes: minutes, setMinutes: true, town: minutes, setTown: true),
+      () => widget.repo.save(
+        _s.childId,
+        dailyLimitMinutes: minutes,
+        townMinutes: minutes,
+      ),
     );
   }
 
@@ -270,7 +281,7 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final minutes = _s.dailyLimitMinutes;
+    final minutes = widget.town ? _s.playMinutes : _s.dailyLimitMinutes;
     return GuCard(
       child: Column(
         children: [
@@ -279,22 +290,17 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
             value: minutes == null ? l.guSetNoLimit : l.guSetMinutes(minutes),
             chevron: true,
             hint: l.guSetChangeHint,
-            onTap: _saving ? null : _pickMinutes,
+            onTap: _saving
+                ? null
+                : widget.town
+                ? _pickPlayMinutes
+                : _pickMinutes,
           ),
-          if (widget.town)
-            KvRow(
-              key: const Key('townTime'),
-              label: l.guSetTownTime,
-              value: _s.townMinutes == null
-                  ? l.guSetNoLimit
-                  : l.guSetMinutes(_s.townMinutes!),
-              chevron: true,
-              hint: l.guSetChangeHint,
-              onTap: _saving ? null : _pickTownMinutes,
-            ),
           SwitchRow(
             label: l.guSetReadAloud,
-            detail: l.guSetReadAloudDetail,
+            detail: widget.town
+                ? l.guSetTownReadAloudDetail
+                : l.guSetReadAloudDetail,
             value: _s.readAloud,
             divider: false,
             onChanged: _saving
@@ -313,10 +319,18 @@ class _ChildSettingsCardState extends State<ChildSettingsCard> {
 /// This phone's lesson switches, each saved at once on the phone: the
 /// bigger pad, patterns on the bars, and the left-handed tray.
 class _PadCard extends StatefulWidget {
-  const _PadCard({required this.initial, required this.save});
+  const _PadCard({
+    required this.initial,
+    required this.save,
+    required this.town,
+  });
 
   final LessonPrefs initial;
   final Future<void> Function(LessonPrefs) save;
+
+  /// With the town on there is no tray to mirror, so no left-handed
+  /// switch; and the keys that grow are the town's answers.
+  final bool town;
 
   @override
   State<_PadCard> createState() => _PadCardState();
@@ -338,8 +352,10 @@ class _PadCardState extends State<_PadCard> {
       child: Column(
         children: [
           SwitchRow(
-            label: l.guSetBigPad,
-            detail: l.guSetBigPadDetail,
+            label: widget.town ? l.guSetTownBigKeys : l.guSetBigPad,
+            detail: widget.town
+                ? l.guSetTownBigKeysDetail
+                : l.guSetBigPadDetail,
             value: _p.biggerPad,
             onChanged: (v) => _set(_p.copyWith(biggerPad: v)),
           ),
@@ -347,15 +363,17 @@ class _PadCardState extends State<_PadCard> {
             label: l.guSetBarPatterns,
             detail: l.guSetBarPatternsDetail,
             value: _p.barPatterns,
+            divider: !widget.town,
             onChanged: (v) => _set(_p.copyWith(barPatterns: v)),
           ),
-          SwitchRow(
-            label: l.guSetLeftHand,
-            detail: l.guSetLeftHandDetail,
-            value: _p.leftHand,
-            divider: false,
-            onChanged: (v) => _set(_p.copyWith(leftHand: v)),
-          ),
+          if (!widget.town)
+            SwitchRow(
+              label: l.guSetLeftHand,
+              detail: l.guSetLeftHandDetail,
+              value: _p.leftHand,
+              divider: false,
+              onChanged: (v) => _set(_p.copyWith(leftHand: v)),
+            ),
         ],
       ),
     );

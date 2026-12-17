@@ -136,6 +136,8 @@ void main() {
     expect(find.text('Goodnight, Mayor!'), findsOneWidget);
     expect(find.textContaining('Family area'), findsOneWidget);
     expect(find.textContaining('Home'), findsNothing);
+    // one way for a grown-up, not two
+    expect(find.textContaining('Grown-ups'), findsNothing);
     await h.shot('goodnight');
     await h.close();
   });

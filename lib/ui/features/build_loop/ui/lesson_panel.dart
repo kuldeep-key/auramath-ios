@@ -181,6 +181,34 @@ Widget _qm({double top = 0}) => Transform.translate(
   ),
 );
 
+/// This phone's "Patterns on the bars": the first bar striped and the
+/// second dotted, as well as their colours, as the lesson's bars are.
+class _Pattern extends CustomPainter {
+  const _Pattern(this.dots);
+  final bool dots;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    final p = Paint()..color = const Color(0x40233A6B);
+    if (dots) {
+      for (var y = 5.0, row = 0; y < size.height + 4; y += 8, row++) {
+        for (var x = row.isEven ? 4.0 : 9.0; x < size.width + 4; x += 10) {
+          canvas.drawCircle(Offset(x, y), 1.9, p);
+        }
+      }
+      return;
+    }
+    p.strokeWidth = 3;
+    for (var x = -size.height; x < size.width + size.height; x += 10) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Pattern old) => old.dots != dots;
+}
+
 class _Stripes extends CustomPainter {
   const _Stripes();
   @override
@@ -203,9 +231,26 @@ class _Stripes extends CustomPainter {
 }
 
 class BarPlate extends StatelessWidget {
-  const BarPlate({super.key, required this.view, required this.compact});
+  const BarPlate({
+    super.key,
+    required this.view,
+    required this.compact,
+    this.patterns = false,
+  });
   final PlateView view;
   final bool compact;
+
+  /// Stripes on the first bar and dots on the second, as well as colours.
+  final bool patterns;
+
+  /// The pattern over a bar of class [cls], if it has one.
+  CustomPainter? _over(String cls) => !patterns
+      ? null
+      : cls == 'a'
+      ? const _Pattern(false)
+      : cls.startsWith('b')
+      ? const _Pattern(true)
+      : null;
 
   /// The height the tallest bar may reach.
   static const double _barH = 132;
@@ -253,6 +298,7 @@ class BarPlate extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(4),
             ),
+            child: CustomPaint(painter: _over(k.cls)),
           ),
           // the label has all the room the value leaves
           Expanded(
@@ -347,8 +393,11 @@ class BarPlate extends StatelessWidget {
               borderRadius: radius,
               boxShadow: _gloss,
             ),
-            alignment: Alignment.center,
-            child: fits(h) ? _barLabel('${p.value} $a') : null,
+            clipBehavior: Clip.antiAlias,
+            child: CustomPaint(
+              painter: _over(identical(p, n) ? 'a' : 'b'),
+              child: Center(child: fits(h) ? _barLabel('${p.value} $a') : null),
+            ),
           ),
           if (!fits(h))
             Positioned(
@@ -480,19 +529,22 @@ class BarPlate extends StatelessWidget {
           : e.label ?? (h >= 26 ? '${e.v} ${v.unit}' : '');
       Widget box = ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: e.cls == 'b same' && !e.open
+        child: e.cls == 'b same' && !e.open && !patterns
             ? const CustomPaint(painter: _Stripes(), child: SizedBox.expand())
             : ColoredBox(
                 color: e.open
                     ? const Color(0x99FFFFFF)
                     : switch (e.cls) {
                         'a' => _barA,
-                        'b' => _barB,
+                        'b' || 'b same' => _barB,
                         'w' => _barW,
                         'd' => _barD,
                         _ => const Color(0x66C9B2F2),
                       },
-                child: const SizedBox.expand(),
+                child: CustomPaint(
+                  painter: e.open ? null : _over(e.cls),
+                  child: const SizedBox.expand(),
+                ),
               ),
       );
       if (dashed != null) {
@@ -771,7 +823,7 @@ class _LessonPanelState extends State<LessonPanel> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: _Coach(
                             ui.coach,
-                            () => ui.say(ui.coach),
+                            () => ui.say(ui.coach, asked: true),
                             small,
                           ),
                         ),
@@ -969,13 +1021,22 @@ class _StripState extends State<_Strip> {
     if (_seq == widget.ui.readSeq) return;
     _seq = widget.ui.readSeq;
     _timer?.cancel();
+    // Read aloud off: the question waits to be asked for
+    if (!widget.ui.readAloud) {
+      if (_lit != null || _waiting) {
+        _waiting = false;
+        _inStep = false;
+        _lit = null;
+      }
+      return;
+    }
     _timer = Timer(const Duration(milliseconds: 250), _read);
   }
 
   void _read() {
     if (!mounted) return;
     _timer?.cancel();
-    widget.ui.say(widget.ui.stripText);
+    widget.ui.say(widget.ui.stripText, asked: true);
     if (_reading == null) {
       // no voice that can say when it starts: a steady pace, from now
       _inStep = false;
@@ -1127,10 +1188,14 @@ class _Tile extends StatefulWidget {
     required this.last,
     required this.onPick,
     required this.small,
+    this.big = false,
   });
   final int value;
   final String unit;
   final bool last, small;
+
+  /// This phone's bigger keys.
+  final bool big;
   final VoidCallback onPick;
 
   @override
@@ -1163,7 +1228,7 @@ class _TileState extends State<_Tile> {
         child: Transform.translate(
           offset: Offset(0, pressed ? 4 : 0),
           child: Container(
-            height: widget.small ? 60 : 72,
+            height: (widget.small ? 60.0 : 72.0) + (widget.big ? 16 : 0),
             margin: const EdgeInsets.only(bottom: 5),
             decoration: BoxDecoration(
               color: Colors.white,
@@ -1200,7 +1265,7 @@ class _TileState extends State<_Tile> {
                     ],
                   ),
                   style: Tk.text(
-                    widget.small ? 26 : 28,
+                    (widget.small ? 26.0 : 28.0) + (widget.big ? 8 : 0),
                     weight: FontWeight.w900,
                     height: 1,
                   ),
@@ -1258,6 +1323,7 @@ class _Controls extends StatelessWidget {
             unit: unit,
             last: values[i] == last,
             small: small,
+            big: ui.biggerKeys,
             onPick: () => on(values[i]),
           ),
         ),
@@ -1288,7 +1354,7 @@ class _Controls extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Slot(c),
+            _Slot(c, ui.biggerKeys),
             const SizedBox(height: 1),
             _Quiet('✋ Help me', c.onHelp),
           ],
@@ -1423,8 +1489,9 @@ class _MiniBond extends CustomPainter {
 
 /// Bands C–D type the answer: a number box, the unit, and Build.
 class _Slot extends StatefulWidget {
-  const _Slot(this.c);
+  const _Slot(this.c, this.big);
   final SlotCtrls c;
+  final bool big;
 
   @override
   State<_Slot> createState() => _SlotState();
@@ -1448,7 +1515,7 @@ class _SlotState extends State<_Slot> {
       children: [
         Expanded(
           child: Container(
-            height: 72,
+            height: widget.big ? 88 : 72,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: Colors.white,
@@ -1467,7 +1534,10 @@ class _SlotState extends State<_Slot> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(4),
                       ],
-                      style: Tk.text(30, weight: FontWeight.w900),
+                      style: Tk.text(
+                        widget.big ? 38 : 30,
+                        weight: FontWeight.w900,
+                      ),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
                         isCollapsed: true,
@@ -1489,7 +1559,7 @@ class _SlotState extends State<_Slot> {
           opacity: has ? 1 : 0.55,
           child: TownBtn(
             widget.c.go,
-            minHeight: 72,
+            minHeight: widget.big ? 88 : 72,
             onTap: has ? () => widget.c.onBuild(int.parse(_text.text)) : null,
           ),
         ),

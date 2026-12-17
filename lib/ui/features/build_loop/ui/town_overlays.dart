@@ -544,7 +544,7 @@ class _HelperHostState extends State<HelperHost> {
         : _HelperCard(
             key: widget.cardKey,
             state: s,
-            onSpeak: () => ui.say(s.text),
+            onSpeak: () => ui.say(s.text, asked: true),
             small: widget.small,
           );
     return Positioned(
@@ -1247,14 +1247,20 @@ class Goodnight extends StatefulWidget {
 
 class _GoodnightState extends State<Goodnight>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _hold =
-      AnimationController(vsync: this, duration: const Duration(seconds: 3))
-        ..addStatusListener((s) {
-          if (s == AnimationStatus.completed) {
-            _hold.value = 0;
-            widget.onHold();
-          }
-        });
+  late final AnimationController _hold;
+
+  @override
+  void initState() {
+    super.initState();
+    _hold =
+        AnimationController(vsync: this, duration: const Duration(seconds: 3))
+          ..addStatusListener((s) {
+            if (s == AnimationStatus.completed) {
+              _hold.value = 0;
+              widget.onHold();
+            }
+          });
+  }
 
   @override
   void dispose() {
@@ -1307,50 +1313,56 @@ class _GoodnightState extends State<Goodnight>
                 ),
               ),
             ),
-            Positioned(
-              top: widget.safeTop + 12,
-              right: 16,
-              child: Semantics(
-                button: true,
-                label: 'For grown-ups: press and hold for 3 seconds',
-                child: GestureDetector(
-                  onTapDown: (_) => _hold.forward(from: 0),
-                  onTapUp: (_) => _hold.value = 0,
-                  onTapCancel: () => _hold.value = 0,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: AnimatedBuilder(
-                      animation: _hold,
-                      builder: (context, child) => Stack(
-                        children: [
-                          const Positioned.fill(
-                            child: ColoredBox(color: Color(0x2EFFFFFF)),
-                          ),
-                          Positioned.fill(
-                            child: FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: _hold.value,
-                              child: const ColoredBox(color: Color(0x59FFFFFF)),
+            // With the town as home one key is enough at night: the Family
+            // area, behind the passcode. Two grown-up keys on one screen
+            // only left families asking which was which.
+            if (!widget.isHome)
+              Positioned(
+                top: widget.safeTop + 12,
+                right: 16,
+                child: Semantics(
+                  button: true,
+                  label: 'For grown-ups: press and hold for 3 seconds',
+                  child: GestureDetector(
+                    onTapDown: (_) => _hold.forward(from: 0),
+                    onTapUp: (_) => _hold.value = 0,
+                    onTapCancel: () => _hold.value = 0,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: AnimatedBuilder(
+                        animation: _hold,
+                        builder: (context, child) => Stack(
+                          children: [
+                            const Positioned.fill(
+                              child: ColoredBox(color: Color(0x2EFFFFFF)),
                             ),
-                          ),
-                          child!,
-                        ],
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
+                            Positioned.fill(
+                              child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: _hold.value,
+                                child: const ColoredBox(
+                                  color: Color(0x59FFFFFF),
+                                ),
+                              ),
+                            ),
+                            child!,
+                          ],
                         ),
-                        child: Text(
-                          'Grown-ups: hold 3 s',
-                          style: Tk.text(15, color: Colors.white),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                          child: Text(
+                            'Grown-ups: hold 3 s',
+                            style: Tk.text(15, color: Colors.white),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
             Positioned(
               left: 0,
               right: 0,

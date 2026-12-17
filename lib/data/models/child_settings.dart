@@ -90,6 +90,15 @@ class ChildSettings {
   final int? townMinutes;
   final bool townMinutesIsDefault;
 
+  /// With the town on there is one time each day: the smaller of the two
+  /// a grown-up may have set (the lesson's, from before the town, and the
+  /// town's). Null: no limit on either.
+  int? get playMinutes {
+    final a = dailyLimitMinutes, b = townMinutes;
+    if (a == null || b == null) return a ?? b;
+    return a < b ? a : b;
+  }
+
   /// What is left of the day when it was read; never cached (it is
   /// stale the moment the child plays).
   final DailyTime? today;

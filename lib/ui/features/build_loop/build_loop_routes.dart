@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../data/models/child_settings.dart';
 import '../../../data/repositories/account_repository.dart' show Role;
 import '../../../data/repositories/child_settings_repository.dart';
+import '../../../data/repositories/grown_up_repository.dart';
 import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
@@ -28,6 +29,19 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
   // one for the app's life: a save still on its way outlives the screen
   final town = TownRepository(deps.client, deps.store);
   final settings = ChildSettingsRepository(deps.client, deps.store);
+  final phone = GrownUpRepository(deps.client, deps.store);
+
+  /// The child's settings now; as last read on this phone when the server
+  /// does not answer; null when never read.
+  Future<ChildSettings?> settingsNow() async {
+    final id = deps.account.childId;
+    if (id == null) return null;
+    try {
+      return await settings.load(id).timeout(const Duration(seconds: 3));
+    } on Object {
+      return settings.cached(id);
+    }
+  }
 
   String? guard(BuildContext context, GoRouterState state) =>
       deps.flags.on('build_loop') ? null : Paths.home;
@@ -64,25 +78,25 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             dayFor: day != null
                 ? null
                 : () async {
-                    final id = deps.account.childId;
-                    ChildSettings? s;
-                    if (id != null) {
-                      try {
-                        s = await settings
-                            .load(id)
-                            .timeout(const Duration(seconds: 3));
-                      } on Object {
-                        s = await settings.cached(id);
-                      }
-                    }
+                    final s = await settingsNow();
                     final m = s == null
                         ? ChildSettings.defaultTownMinutes
-                        : s.townMinutes;
+                        : s.playMinutes;
                     // no limit: night never falls
                     return m == null
                         ? const Duration(days: 365)
                         : Duration(minutes: m);
                   },
+            // Read aloud is the child's (the server has the flag and the
+            // default folded in); the other two are this phone's
+            helpsFor: () async {
+              final (s, p) = await (settingsNow(), phone.loadPrefs()).wait;
+              return (
+                readAloud: s?.readAloud ?? false,
+                biggerKeys: p.biggerPad,
+                barPatterns: p.barPatterns,
+              );
+            },
             isHome: true,
             // as the old Home's lock did: a child's own phone has a
             // grown-up sign in; a grown-up's goes to the passcode

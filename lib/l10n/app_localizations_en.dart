@@ -676,7 +676,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guSetTime => 'Time each day';
 
   @override
-  String get guSetTownTime => 'Town time each day';
+  String get guSetTownReadAloudDetail =>
+      'The town reads to your child. Off, it reads only when they tap the speaker';
+
+  @override
+  String get guSetTownBigKeys => 'Bigger answers';
+
+  @override
+  String get guSetTownBigKeysDetail => 'Accessibility: the answers to tap grow';
 
   @override
   String get guSetTownTimeSheetBody =>

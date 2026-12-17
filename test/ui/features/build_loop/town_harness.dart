@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/l10n/app_localizations.dart';
+import 'package:auramath/ui/core/parts/speak_button.dart';
 import 'package:auramath/ui/features/build_loop/flow/town_flow.dart';
 import 'package:auramath/ui/features/build_loop/game/town_game.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
@@ -39,6 +40,9 @@ class TownHarness {
     Size size = const Size(393, 852),
     EdgeInsets padding = const EdgeInsets.only(top: 50, bottom: 26),
     bool isHome = false,
+    TownHelps? helps,
+    void Function(String)? said,
+    Future<int?> Function()? childAge,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -48,26 +52,31 @@ class TownHarness {
     rootBundle.clear();
     await tester.runAsync(loadNunito);
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: MediaQuery(
-          data: MediaQueryData(size: size, padding: padding),
-          child: RepaintBoundary(
-            key: _boundary,
-            child: TownScreen(
-              key: _screen = GlobalKey<TownScreenState>(),
-              band: band,
-              startInTown: startInTown,
-              dayLength: dayLength,
-              tryCheck: tryCheck,
-              repository: repository,
-              childId: childId,
-              now: now,
-              visitOf: visitOf,
-              onHome: onHome ?? () {},
-              isHome: isHome,
+      ReadAloud(
+        say: said ?? (_) {},
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: MediaQueryData(size: size, padding: padding),
+            child: RepaintBoundary(
+              key: _boundary,
+              child: TownScreen(
+                key: _screen = GlobalKey<TownScreenState>(),
+                band: childAge == null ? band : null,
+                childAge: childAge,
+                helpsFor: helps == null ? null : () async => helps,
+                startInTown: startInTown,
+                dayLength: dayLength,
+                tryCheck: tryCheck,
+                repository: repository,
+                childId: childId,
+                now: now,
+                visitOf: visitOf,
+                onHome: onHome ?? () {},
+                isHome: isHome,
+              ),
             ),
           ),
         ),

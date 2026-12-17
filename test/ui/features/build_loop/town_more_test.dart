@@ -1,3 +1,4 @@
+import 'package:auramath/ui/features/build_loop/data/town_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,7 +49,7 @@ void main() {
     await h.shot('carts-wrong');
     await h.tap('Fix it');
     await h.tile(big);
-    expect(find.textContaining('Yes! Compare tens'), findsOneWidget);
+    expect(find.text('Yes! ${compareWhy(big, small)}'), findsOneWidget);
     await h.tap('Next');
     await h.settle(500, 4);
 

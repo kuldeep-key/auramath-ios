@@ -179,6 +179,16 @@ class TownRepository {
     if (identical(_sending, done)) _sending = null;
   }
 
+  /// [state] with no word of how hard the questions are, for a server
+  /// from before that was kept; null if it has none to leave out.
+  static Map<String, Object?>? _withoutSkills(Map<String, Object?> state) =>
+      !state.containsKey('skills')
+      ? null
+      : _earlier({
+          for (final e in state.entries)
+            if (e.key != 'skills') e.key: e.value,
+        });
+
   /// [state] with no word of crops, for a server from before they grew;
   /// null if it has none to leave out.
   static Map<String, Object?>? _withoutCrops(Map<String, Object?> state) {
@@ -186,11 +196,8 @@ class TownRepository {
     if (placed is! List || !placed.any((p) => p is Map && p['crop'] != null)) {
       return null;
     }
-    return {
+    return _earlier({
       ...state,
-      // a moment earlier than this phone's copy, which has the crops and
-      // so must stay the later one when the town is next opened here
-      'savedAt': math.max(0, _savedAt(state) - 1),
       'placed': [
         for (final p in placed)
           if (p is Map)
@@ -201,14 +208,17 @@ class TownRepository {
           else
             p,
       ],
-    };
+    });
   }
 
-  Future<void> _send(
-    String childId,
-    Map<String, Object?> state, {
-    bool again = false,
-  }) async {
+  /// A moment earlier than this phone's copy, which has everything and so
+  /// must stay the later one when the town is next opened here.
+  static Map<String, Object?> _earlier(Map<String, Object?> state) => {
+    ...state,
+    'savedAt': math.max(0, _savedAt(state) - 1),
+  };
+
+  Future<void> _send(String childId, Map<String, Object?> state) async {
     try {
       final j = await _client.put(_path(childId), {'state': state});
       paused.value = false;
@@ -217,11 +227,14 @@ class TownRepository {
         await _store.write(_valleyKey(childId), jsonEncode(valley.toJson()));
       }
     } on ApiException catch (e) {
-      // A server from before crops grew refuses the whole town for them.
-      // It is sent again without, so the rest is still kept there; the
-      // crops stay on this phone, which is the later copy either way.
-      final bare = e.status == 400 && !again ? _withoutCrops(state) : null;
-      if (bare != null) return _send(childId, bare, again: true);
+      // An older server refuses the whole town for what it does not know.
+      // It is sent again without the newest part, then without the one
+      // before, so the rest is still kept there; what was left out stays
+      // on this phone, which is the later copy either way.
+      final bare = e.status == 400
+          ? _withoutSkills(state) ?? _withoutCrops(state)
+          : null;
+      if (bare != null) return _send(childId, bare);
       debugPrint('town not saved to the server: $e');
       // consent withdrawn: nothing more may be kept there (ACC-03)
       if (e.status == 403) paused.value = true;

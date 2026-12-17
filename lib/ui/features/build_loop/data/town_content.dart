@@ -42,9 +42,16 @@ class BandDef {
         for (final s in j['sets'] as List) (s as Map).cast<String, int>(),
       ],
       bars = (j['bars'] as Map?)?.cast<String, String>(),
-      family = j['family'] as String?;
+      family = j['family'] as String?,
+      unit = RegExp(
+        r'\} (cm|m)\b',
+      ).firstMatch(j['template'] as String)?.group(1);
 
   final String template;
+
+  /// The unit this band's words use, where it is not the piece's own: the
+  /// older bands measure some pieces in cm.
+  final String? unit;
   final Map<String, int> firstPlay;
   final List<Map<String, int>> sets;
   final Map<String, String>? bars;
@@ -251,13 +258,24 @@ class SiteCheckSet {
           : j['answer'] is int
           ? j['answer'] as int
           : 0,
+      inOrder = j['answer'] is List && (j['answer'] as List).length > 1
+          ? (j['answer'] as List).cast<int>().toList()
+          : null,
       step = (j['accept'] as Map?)?['step'] as int?,
-      errorMap = (j['error_map'] as Map?)?.cast<String, int>() ?? const {},
+      // (an ordering's mistakes are whole orders, not one number)
+      errorMap = {
+        for (final e in ((j['error_map'] as Map?) ?? const {}).entries)
+          if (e.value is int) e.key as String: e.value as int,
+      },
       reflect = (j['reflect'] as Map?)?.cast<String, String>() ?? const {};
   final String text;
   final List<int> givens;
   final List<int>? options;
   final int answer;
+
+  /// The whole answer where the question is to put things in order,
+  /// smallest first; null for every other question.
+  final List<int>? inOrder;
   final int? step;
   final Map<String, int> errorMap;
   final Map<String, String> reflect;
@@ -269,6 +287,38 @@ class SiteCheckSet {
     }
     return null;
   }
+}
+
+/// What to look at to tell which of two numbers is more: the first place
+/// where they differ, and for two small numbers the counting order.
+String compareHint(int x, int y) {
+  if (x < 10 && y < 10) return 'Count up. Which number do you say later?';
+  if (x ~/ 100 != y ~/ 100) {
+    return 'Look at the hundreds. Which has more hundreds?';
+  }
+  final hundreds = x >= 100;
+  if (x ~/ 10 != y ~/ 10) {
+    return hundreds
+        ? 'The hundreds are the same. Look at the tens.'
+        : 'Look at the tens. Which has more tens?';
+  }
+  return hundreds
+      ? 'The hundreds and the tens are the same. Look at the ones.'
+      : 'The tens are the same. Look at the ones.';
+}
+
+/// Why the bigger of two numbers is more, in the same words.
+String compareWhy(int x, int y) {
+  final p = math.max(x, y), m = math.min(x, y);
+  String so(int a, int b, String place) =>
+      '$a $place is more than $b $place, so $p is more than $m.';
+  if (p < 10) return 'When you count up, $p comes after $m. So $p is more.';
+  if (p ~/ 100 != m ~/ 100) return so(p ~/ 100, m ~/ 100, 'hundreds');
+  final a = p ~/ 10 % 10, b = m ~/ 10 % 10;
+  if (a != b) {
+    return '${p >= 100 ? 'The hundreds are the same. ' : ''}${so(a, b, 'tens')}';
+  }
+  return 'The tens are the same. ${so(p % 10, m % 10, 'ones')}';
 }
 
 class TownContent {
@@ -371,6 +421,23 @@ class TownContent {
       problems.where((p) => p.build == build).toList()
         ..sort((a, b) => a.order.compareTo(b.order));
 
+  /// The lands in the order they open, the town's own first.
+  static const lands = ['R0', 'R1', 'R2', 'R3'];
+
+  /// The lands a child may build in with [built] finished: each opens once
+  /// everything in the one before it stands.
+  Set<String> openLands(Set<String> built) {
+    final open = {lands.first};
+    for (var i = 1; i < lands.length; i++) {
+      final before = _builds.where(
+        (b) => b['kind'] == 'build' && b['region'] == lands[i - 1],
+      );
+      if (!before.every((b) => built.contains(b['id']))) break;
+      open.add(lands[i]);
+    }
+    return open;
+  }
+
   CatalogItem item(String id) => catalog.firstWhere((c) => c.id == id);
 
   /// "Barn: Hay loft" — a piece's name for the grown-ups' report.
@@ -448,7 +515,7 @@ class Problem {
   late final Map<String, String> bars;
   late final List<Part> parts;
 
-  String get unit => def.unit;
+  String get unit => def.band(band).unit ?? def.unit;
   String get wholeLabel => bars['whole'] ?? 'whole';
 }
 
@@ -457,13 +524,15 @@ bool _sameSlots(Map<String, int> a, Map<String, int> b) =>
 
 /// Picks a number set for [def] in [band] (the demo's `da`): never one
 /// whose answer equals a given number (the child could copy it); the
-/// first-play set on a first play; otherwise at random.
+/// first-play set on a first play; otherwise at random, [gentle] among
+/// the half with the smaller numbers.
 Problem makeProblem(
   PieceDef def,
   String band, {
   bool firstPlay = false,
   Map<String, int>? prefer,
   Map<String, int>? avoid,
+  bool gentle = false,
   math.Random? rnd,
 }) {
   final r = def.band(band);
@@ -486,6 +555,14 @@ Problem makeProblem(
   } else if (firstPlay && ok(r.firstPlay)) {
     slots = r.firstPlay;
   } else {
+    if (gentle && pool.length > 1) {
+      int size(Map<String, int> t) =>
+          [...t.values, answerFor(family, t)].reduce(math.max);
+      pool = (pool..sort((a, b) => size(a).compareTo(size(b)))).sublist(
+        0,
+        (pool.length / 2).ceil(),
+      );
+    }
     slots = pool.isEmpty ? r.firstPlay : pool[random.nextInt(pool.length)];
   }
   return Problem(def, band, slots);
@@ -587,7 +664,7 @@ class ProblemModel {
 
 ProblemModel modelFor(Problem e) {
   final t = e.def;
-  final n = t.unit;
+  final n = e.unit;
   final r = e.slots;
   final i = e.answer;
   final a = e.bars;
@@ -857,12 +934,15 @@ List<String> houseHints(Problem e) {
 List<String> houseSteps(Problem e) {
   final t = e.parts[0], n = e.parts[1];
   final r = math.max(t.value, n.value), i = math.min(t.value, n.value);
-  final count = [for (var k = 0; k < i; k++) r + k + 1].join(', ');
+  // a short hop is counted out; nobody counts 128 steps one by one
+  final count = [for (var k = 0; k < i && i <= 10; k++) r + k + 1].join(', ');
   final f = houseFrame(e);
   return [
     'The bond: ? on top, ${t.value} and ${n.value} below. The ${t.label} and the ${n.label} are the parts.',
     'Start at the bigger part, $r.',
-    'Count on $i ${i == 1 ? 'step' : 'steps'}: $count.',
+    i <= 10
+        ? 'Count on $i ${i == 1 ? 'step' : 'steps'}: $count.'
+        : 'Now add the other part, $i.',
     '${t.value} + ${n.value} = ${e.answer}. ${f.$1} ${e.answer} ${f.$2}',
   ];
 }

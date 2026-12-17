@@ -867,7 +867,7 @@ class LearnSheet extends StatelessWidget {
         Row(
           children: [
             Expanded(child: SheetTitle(e.name, bottom: 0)),
-            SpeakKey(onTap: () => flow.ui.say(line)),
+            SpeakKey(onTap: () => flow.ui.say(line, asked: true)),
           ],
         ),
         const SizedBox(height: 10),
@@ -929,7 +929,9 @@ class LearnSheet extends StatelessWidget {
                     ? 'It’s on the map'
                     : can
                     ? 'Place it'
-                    : 'Explore ${regionNames[e.region]} first',
+                    : flow.firstBefore(e.region) == null
+                    ? 'Not open yet'
+                    : 'Finish the ${flow.firstBefore(e.region)!.toLowerCase()} first',
                 onTap: can ? onPlace : () {},
                 kind: can ? BtnKind.yellow : BtnKind.grey,
                 padding: const EdgeInsets.symmetric(horizontal: 14),

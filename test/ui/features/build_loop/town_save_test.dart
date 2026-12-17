@@ -153,6 +153,55 @@ void main() {
     expect(here['savedAt'], 9);
   });
 
+  test(
+    'a server that knows neither crops nor skills still keeps the rest',
+    () async {
+      final sent = <Map<String, Object?>>[];
+      final client = ApiClient(
+        baseUrl: 'http://test',
+        bearer: () => 'token',
+        client: MockClient((req) async {
+          final state = ((jsonDecode(req.body) as Map)['state'] as Map)
+              .cast<String, Object?>();
+          sent.add(state);
+          final old =
+              state.containsKey('skills') ||
+              (state['placed']! as List).any((p) => (p as Map)['crop'] != null);
+          return http.Response(
+            jsonEncode(old ? {'error': 'no'} : {'childId': 'c1', 'rev': 1}),
+            old ? 400 : 200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final store = MemoryKeyStore();
+      final repo = TownRepository(client, store, sendAfter: Duration.zero);
+      await repo.save('c1', {
+        'savedAt': 9,
+        'seeds': 15,
+        'skills': [
+          {'id': 'add', 'from': 'B', 'band': 'C'},
+        ],
+        'placed': [
+          {'id': 'B03', 'i': 6, 'j': 9, 'crop': 1500, 'picked': 1},
+        ],
+      });
+      await repo.flush();
+      expect(sent, hasLength(3));
+      expect(sent.last, {
+        'savedAt': 7,
+        'seeds': 15,
+        'placed': [
+          {'id': 'B03', 'i': 6, 'j': 9},
+        ],
+      });
+      // this phone's copy has it all, and is the later one
+      final here = jsonDecode((await store.read('town.c1'))!) as Map;
+      expect(here['skills'], isNotEmpty);
+      expect(here['savedAt'], 9);
+    },
+  );
+
   testWidgets('the town is there again: a house, a build half done, seeds', (
     tester,
   ) async {
