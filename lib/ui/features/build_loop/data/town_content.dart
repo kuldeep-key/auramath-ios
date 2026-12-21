@@ -20,6 +20,7 @@ class PieceDef {
       upright = j['bar_orientation'] == 'upright',
       bars = (j['bars'] as Map).cast<String, String>(),
       decidePrompt = j['decide_prompt'] as String? ?? '',
+      realSize = (j['real_size_m'] as List?)?.cast<num>(),
       bands = {
         for (final e in (j['bands'] as Map).entries)
           e.key as String: BandDef(e.value as Map<String, dynamic>),
@@ -28,6 +29,10 @@ class PieceDef {
   final String id, build, piece, family, unit, decidePrompt;
   final int order;
   final bool upright;
+
+  /// How small and how big the real thing could be, in metres (the
+  /// content evals check every number against it).
+  final List<num>? realSize;
   final Map<String, String> bars;
   final Map<String, BandDef> bands;
 
@@ -235,6 +240,7 @@ class SiteCheck {
       band = j['band'] as String,
       format = j['format'] as String,
       before = j['before'] as String?,
+      materials = j['materials'] as String? ?? 'planks',
       enabled = j['enabled'] as bool? ?? true,
       firstPlay = SiteCheckSet(j['first_play'] as Map<String, dynamic>),
       sets = [
@@ -243,6 +249,9 @@ class SiteCheck {
       ];
   final String id, build, band, format;
   final String? before;
+
+  /// What the check readies, in the content's words ("planks", "bolts").
+  final String materials;
   final bool enabled;
   final SiteCheckSet firstPlay;
   final List<SiteCheckSet> sets;
@@ -262,6 +271,8 @@ class SiteCheckSet {
           ? (j['answer'] as List).cast<int>().toList()
           : null,
       step = (j['accept'] as Map?)?['step'] as int?,
+      _sequence = ((j['accept'] as Map?)?['sequence'] as List?)?.cast<int>(),
+      _gaps = ((j['accept'] as Map?)?['gaps'] as List?)?.cast<int>(),
       // (an ordering's mistakes are whole orders, not one number)
       errorMap = {
         for (final e in ((j['error_map'] as Map?) ?? const {}).entries)
@@ -277,8 +288,73 @@ class SiteCheckSet {
   /// smallest first; null for every other question.
   final List<int>? inOrder;
   final int? step;
+  final List<int>? _sequence, _gaps;
   final Map<String, int> errorMap;
   final Map<String, String> reflect;
+
+  // ── pegs ──
+
+  bool get _pattern =>
+      _sequence != null &&
+      _gaps != null &&
+      _gaps.isNotEmpty &&
+      _gaps.every((g) => g >= 0 && g < _sequence.length);
+
+  /// The pegs as the child sees them, in their places: a number, or null
+  /// for an empty peg (one at the end, or two along the row).
+  List<int?> get pegs => _pattern
+      ? [
+          for (var k = 0; k < _sequence!.length; k++)
+            _gaps!.contains(k) ? null : _sequence[k],
+        ]
+      : [...givens, null];
+
+  /// What goes on each empty peg, first empty peg first.
+  List<int> get pegAnswers =>
+      _pattern ? [for (final g in _gaps!) _sequence![g]] : [answer];
+
+  /// How much each peg goes up by (less than nought: down by).
+  int get pegStep => step ?? givens[1] - givens[0];
+
+  /// The whole row once every peg is in, said in order.
+  String get pegDoneLine {
+    final row = _pattern ? _sequence! : [...givens, answer];
+    final s = pegStep;
+    return '${row.join(', ')}. Each peg goes ${s < 0 ? 'down' : 'up'} by '
+        '${s.abs()}. ${pegAnswers.length > 1 ? 'The pegs are in!' : 'The peg is in!'}';
+  }
+
+  // ── planks ──
+
+  /// What is in the cart: boxes of 100, bundles of ten and loose ones.
+  /// Counts given (bundles to a number) are taken as they are; one number
+  /// given is split into its places.
+  ({int hundreds, int tens, int ones}) get planks {
+    if (givens.length >= 3) {
+      return (hundreds: givens[0], tens: givens[1], ones: givens[2]);
+    }
+    if (givens.length == 2) {
+      return (hundreds: 0, tens: givens[0], ones: givens[1]);
+    }
+    final n = givens.first;
+    return (hundreds: n ~/ 100, tens: n ~/ 10 % 10, ones: n % 10);
+  }
+
+  int get planksTotal {
+    final p = planks;
+    return p.hundreds * 100 + p.tens * 10 + p.ones;
+  }
+
+  /// The cart said in places: "5 hundreds, 2 tens and 0 ones",
+  /// "1 ten and 5 ones".
+  String get planksSaid {
+    final p = planks;
+    final big = [
+      if (p.hundreds > 0) placeCount(p.hundreds, 'hundreds'),
+      placeCount(p.tens, 'tens'),
+    ].join(', ');
+    return '$big and ${placeCount(p.ones, 'ones')}';
+  }
 
   /// The misconception a wrong answer points at, if the content names it.
   String? errorFor(int v) {
@@ -307,11 +383,16 @@ String compareHint(int x, int y) {
       : 'The tens are the same. Look at the ones.';
 }
 
+/// "1 ten", "4 tens", "1 one", "0 ones": a count of a place, said right.
+String placeCount(int n, String places) =>
+    '$n ${n == 1 ? places.substring(0, places.length - 1) : places}';
+
 /// Why the bigger of two numbers is more, in the same words.
 String compareWhy(int x, int y) {
   final p = math.max(x, y), m = math.min(x, y);
   String so(int a, int b, String place) =>
-      '$a $place is more than $b $place, so $p is more than $m.';
+      '${placeCount(a, place)} ${a == 1 ? 'is' : 'are'} more than '
+      '${placeCount(b, place)}, so $p is more than $m.';
   if (p < 10) return 'When you count up, $p comes after $m. So $p is more.';
   if (p ~/ 100 != m ~/ 100) return so(p ~/ 100, m ~/ 100, 'hundreds');
   final a = p ~/ 10 % 10, b = m ~/ 10 % 10;
@@ -568,43 +649,84 @@ Problem makeProblem(
   return Problem(def, band, slots);
 }
 
-List<int> _fill(Set<int> seen, Iterable<int> more) {
-  for (final n in more) {
-    if (seen.length >= 4) break;
-    if (n >= 1) seen.add(n);
+/// Four answer cards: [answer], the child's last try, then [more] in turn,
+/// with the answer spread evenly over the four places. A child must not
+/// learn that it is never the biggest card, or never the smallest.
+List<int> _cards(int answer, int? last, Iterable<int> more) {
+  final pool = <int>[];
+  for (final n in [
+    ...more,
+    for (var k = 1; k <= 12; k++) ...[answer + k, answer - k],
+  ]) {
+    if (n >= 1 && n != answer && n != last && !pool.contains(n)) pool.add(n);
   }
-  return seen.toList()..sort();
+  final kept = <int>{answer};
+  if (last != null && last > 0 && last != answer) kept.add(last);
+  // how many cards sit above the answer: one of 0 to 3, by the numbers
+  // (the same question always gets the same cards)
+  final below = pool.where((n) => n < answer).length + (kept.length - 1);
+  var above = (answer * 7 + more.fold(0, (s, n) => s + n)) % 4;
+  above = math.max(above, 3 - math.min(3, below));
+  int count(bool up) =>
+      kept.where((n) => n != answer && (n > answer) == up).length;
+  for (final n in pool) {
+    if (kept.length >= 4) break;
+    final up = n > answer;
+    if (up ? count(true) < above : count(false) < 3 - above) kept.add(n);
+  }
+  for (final n in pool) {
+    if (kept.length >= 4) break;
+    kept.add(n);
+  }
+  return kept.toList()..sort();
 }
 
 /// The four answer cards for the mayor's house (the demo's `Ba`): the
 /// answer, the last wrong try, and near misses.
 List<int> houseChoices(Problem e, int? last) {
   final n = e.parts[0].value, r = e.parts[1].value, i = e.answer;
-  final o = {i};
-  if (last != null && last != i && last > 0) o.add(last);
-  return _fill(o, [
-    (n - r).abs(),
-    i + 1,
-    i - 1,
-    i + 2,
-    math.max(n, r),
-    i - 2,
-    i + 3,
-  ]);
+  return _cards(i, last, [(n - r).abs(), math.max(n, r)]);
 }
 
-List<int> _choices(int answer, List<int> lures, int? last) {
-  final r = {answer};
-  if (last != null && last > 0 && last != answer) r.add(last);
-  return _fill(r, [
-    ...lures,
-    answer + 1,
-    answer - 1,
-    answer + 2,
-    answer - 2,
-    answer + 3,
-  ]);
-}
+// ── words the lines are made of ──
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// "is" or "are" for a bar's name: "the walls are", "both rows are",
+/// "the walls and roof are", "all the fence is".
+String isAre(String s) =>
+    !s.startsWith('all ') &&
+        (s.contains(' and ') ||
+            s.startsWith('both ') ||
+            (s.endsWith('s') && !s.endsWith('grass')))
+    ? 'are'
+    : 'is';
+
+/// A bar's name with "the" in front, unless it has its own word for it.
+String _the(String s) => RegExp(r'^(all|both) ').hasMatch(s) ? s : 'the $s';
+
+/// The whole, said once: "the whole wall", "the whole path" (its name
+/// already says whole), "both rows", "all the fence".
+String _theWhole(String s) =>
+    RegExp(r'^(all|both|whole) ').hasMatch(s) ? _the(s) : 'the whole $s';
+
+/// A long hop in jumps a child can make, a place at a time: "1 hundred,
+/// then 4 tens, then 8 ones".
+String _jumps(int n) => [
+  if (n >= 100) placeCount(n ~/ 100, 'hundreds'),
+  if (n % 100 >= 10) placeCount(n % 100 ~/ 10, 'tens'),
+  if (n % 10 > 0) placeCount(n % 10, 'ones'),
+].join(', then ');
+
+/// How to count on [by] from [from]: in ones for a short hop, in jumps of
+/// hundreds, tens and ones for a long one. Nobody counts 148 steps.
+String countOn(int from, int by) => by <= 10
+    ? 'Start at $from. Count on $by.'
+    : 'Start at $from. Jump on ${_jumps(by)}.';
+
+String countBack(int from, int by) => by <= 10
+    ? 'Start at $from. Count back $by.'
+    : 'Start at $from. Jump back ${_jumps(by)}.';
 
 // ── the bar picture for a problem (the demo's `Mp`) ──
 
@@ -654,12 +776,17 @@ class ProblemModel {
     required this.plate,
     required this.hints,
     required this.steps,
+    required this.tooSmall,
+    required this.tooBig,
   });
   final String unknown;
   final (String, String) frame;
   final List<int> Function(int? last) choices;
   final Plate Function(int? value) plate;
   final List<String> hints, steps;
+
+  /// What the fox says after an answer that is too small, or too big.
+  final String tooSmall, tooBig;
 }
 
 ProblemModel modelFor(Problem e) {
@@ -669,18 +796,18 @@ ProblemModel modelFor(Problem e) {
   final i = e.answer;
   final a = e.bars;
   final o = t.upright ? 'tall' : 'long';
-  String verb(String s) =>
-      (RegExp(r' and |s$').hasMatch(s) && !RegExp(r'grass$').hasMatch(s))
-      ? 'are'
-      : 'is';
-  (String, String) frame(String s) => (
-    '${RegExp(r'^(all|both) ').hasMatch(s) ? s[0].toUpperCase() + s.substring(1) : 'The $s'} ${verb(s)}',
-    '$n $o.',
-  );
+  // a pile, a tree or a wheel is taller; a row, a rope or a path longer
+  final more = t.upright ? 'taller' : 'longer';
+  (String, String) frame(String s) =>
+      ('${_cap(_the(s))} ${isAre(s)}', '$n $o.');
   String val(int? v) => v == null ? '?' : '$v $n';
   String? lab(int? v) => v == null ? null : '$v $n';
   // the plate only ever shows the right answer filled in
   int? shown(int? v) => v == i ? v : null;
+  final tooSmall = 'Hmm, that looks too short. Look at the bars again.';
+  final tooBig =
+      'Hmm, that looks too ${t.upright ? 'tall' : 'long'}. '
+      'Look at the bars again.';
 
   switch (e.family) {
     case 'PM':
@@ -688,11 +815,12 @@ ProblemModel modelFor(Problem e) {
       final pa = r['a']!;
       final miss = a['missing'] ?? a['b'] ?? 'missing part';
       final wl = a['w'] ?? a['whole'] ?? 'whole';
+      final part = a['a'] ?? 'part';
       String sent(int? v) => '$w − $pa = ${v ?? '___'}';
       return ProblemModel(
         unknown: miss,
         frame: frame(miss),
-        choices: (last) => _choices(i, [w + pa, w, pa], last),
+        choices: (last) => _cards(i, last, [w + pa, w, pa]),
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -704,7 +832,7 @@ ProblemModel modelFor(Problem e) {
               [Seg(w, 'w')],
             ],
             [
-              PlateKey('a', a['a'] ?? '', '$pa $n'),
+              PlateKey('a', part, '$pa $n'),
               PlateKey('b', miss, val(v)),
               PlateKey('w', wl, '$w $n'),
             ],
@@ -714,33 +842,42 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Look at the bars. The whole $wl is $w $n. The ${a['a']} is part of it. Which part is missing?',
-          'Take the ${a['a']} away from the whole. What is left?',
-          '$w take away $pa. Count back $pa from $w.',
+          'Look at the bars. ${_cap(_theWhole(wl))} ${isAre(wl)} $w $n. '
+              '${_cap(_the(part))} ${isAre(part)} part of it. Which part is missing?',
+          'Take ${_the(part)} away from the whole. What is left?',
+          // a long way back to a small answer: count up the short gap
+          pa > 10 && i <= 10
+              ? '$w take away $pa. Start at $pa. Count on until you reach $w.'
+              : '$w take away $pa. ${countBack(w, pa)}',
         ],
         steps: [
-          'The whole $wl is $w $n.',
-          'The ${a['a']} is $pa $n. That is one part.',
-          'Count back $pa from $w: $w − $pa = $i.',
+          '${_cap(_theWhole(wl))} ${isAre(wl)} $w $n.',
+          '${_cap(_the(part))} ${isAre(part)} $pa $n. That is one part.',
+          pa <= 10
+              ? 'Count back $pa from $w: $w − $pa = $i.'
+              : 'Take $pa away from $w: $w − $pa = $i.',
           '${frame(miss).$1} $i ${frame(miss).$2}',
         ],
+        tooSmall: tooSmall,
+        tooBig: tooBig,
       );
     case 'CMm':
     case 'CMl':
       final pa = r['a']!, d = r['d']!;
-      final more = e.family == 'CMm';
+      final plus = e.family == 'CMm';
       final u = a['b'] ?? '';
-      String sent(int? v) => '$pa ${more ? '+' : '−'} $d = ${v ?? '___'}';
+      final ref = a['a'] ?? '';
+      String sent(int? v) => '$pa ${plus ? '+' : '−'} $d = ${v ?? '___'}';
       return ProblemModel(
         unknown: u,
         frame: frame(u),
-        choices: (last) => _choices(i, [more ? pa - d : pa + d, pa, d], last),
+        choices: (last) => _cards(i, last, [plus ? pa - d : pa + d, pa, d]),
         plate: (raw) {
           final v = shown(raw);
           return Plate(
             [
               [Seg(pa, 'a')],
-              more
+              plus
                   ? [
                       Seg(pa, 'b same', open: v == null, label: lab(v)),
                       Seg(d, 'd', label: '+$d'),
@@ -756,37 +893,45 @@ ProblemModel modelFor(Problem e) {
                     ],
             ],
             [
-              PlateKey('a', a['a'] ?? '', '$pa $n'),
+              PlateKey('a', ref, '$pa $n'),
               PlateKey('b', u, val(v)),
-              PlateKey('d', more ? 'more' : 'less', '$d $n'),
+              PlateKey('d', plus ? 'more' : 'less', '$d $n'),
             ],
             sent(v),
             v == i,
-            more ? pa + d : pa,
+            plus ? pa + d : pa,
           );
         },
         hints: [
-          'Look at the two bars. Is the $u longer or shorter than the ${a['a']}?',
-          more
-              ? 'The $u is as long as the ${a['a']}, and $d $n more.'
-              : 'The $u is the ${a['a']} with $d $n taken off.',
-          more ? 'Start at $pa. Count on $d.' : 'Start at $pa. Count back $d.',
+          'Look at the two bars. ${_cap(isAre(u))} ${_the(u)} $more or shorter '
+              'than ${_the(ref)}?',
+          plus
+              ? '${_cap(_the(u))} ${isAre(u)} as $o as ${_the(ref)}, and $d $n more.'
+              : '${_cap(_the(u))} ${isAre(u)} ${_the(ref)} with $d $n taken off.',
+          plus
+              ? countOn(pa, d)
+              : d > 10 && i <= 10
+              ? 'Start at $d. Count on until you reach $pa.'
+              : countBack(pa, d),
         ],
         steps: [
-          'The ${a['a']} is $pa $n.',
-          'The $u is $d $n ${more ? 'more' : 'less'}.',
-          '$pa ${more ? '+' : '−'} $d = $i.',
+          '${_cap(_the(ref))} ${isAre(ref)} $pa $n.',
+          '${_cap(_the(u))} ${isAre(u)} $d $n ${plus ? 'more' : 'less'}.',
+          '$pa ${plus ? '+' : '−'} $d = $i.',
           '${frame(u).$1} $i ${frame(u).$2}',
         ],
+        tooSmall: tooSmall,
+        tooBig: tooBig,
       );
     case 'CE':
       final pa = r['a']!, pb = r['b']!;
       final add = a['add'] ?? 'the bit to add';
+      final big = a['a'] ?? '', small = a['b'] ?? '';
       String sent(int? v) => '$pa − $pb = ${v ?? '___'}';
       return ProblemModel(
         unknown: add,
         frame: ('We add', '$n so they match.'),
-        choices: (last) => _choices(i, [pa + pb, pa, pb], last),
+        choices: (last) => _cards(i, last, [pa + pb, pa, pb]),
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -803,8 +948,8 @@ ProblemModel modelFor(Problem e) {
               ],
             ],
             [
-              PlateKey('a', a['a'] ?? '', '$pa $n'),
-              PlateKey('b', a['b'] ?? '', '$pb $n'),
+              PlateKey('a', big, '$pa $n'),
+              PlateKey('b', small, '$pb $n'),
               PlateKey('d', add, val(v)),
             ],
             sent(v),
@@ -814,41 +959,52 @@ ProblemModel modelFor(Problem e) {
         },
         hints: [
           'Look at the two bars. Which one is shorter?',
-          'How much more does the ${a['b']} need to reach the ${a['a']}?',
-          'Start at $pb. Count on until you reach $pa.',
+          'How much more ${isAre(small) == 'are' ? 'do' : 'does'} ${_the(small)} '
+              'need to reach ${_the(big)}?',
+          pa - pb <= 10
+              ? 'Start at $pb. Count on until you reach $pa.'
+              : 'Start at $pb. Jump on in tens, then in ones, until you reach $pa.',
         ],
         steps: [
-          'The ${a['a']} is $pa $n. The ${a['b']} is $pb $n.',
+          '${_cap(_the(big))} ${isAre(big)} $pa $n. '
+              '${_cap(_the(small))} ${isAre(small)} $pb $n.',
           'The gap is from $pb up to $pa.',
           '$pa − $pb = $i.',
           'We add $i $n so they match.',
         ],
+        tooSmall: tooSmall,
+        tooBig: tooBig,
       );
     case 'CTm':
     case 'CTl':
       final pa = r['a']!, d = r['d']!;
-      final more = e.family == 'CTm';
-      final u = more ? pa + d : pa - d;
+      final plus = e.family == 'CTm';
+      final u = plus ? pa + d : pa - d;
+      final op = plus ? '+' : '−';
       final wl = a['whole'] ?? 'whole';
-      String sent(int? v) => '$pa + $u = ${v ?? '___'}';
+      final first = a['a'] ?? '', second = a['b'] ?? '';
+      // the first step stays the child's to work out: the line shows how
+      // to get it, not what it is
+      String sent(int? v) =>
+          v == null ? '$pa + ($pa $op $d) = ___' : '$pa + $u = $v';
       return ProblemModel(
         unknown: wl,
         frame: frame(wl),
         choices: (last) =>
-            _choices(i, [pa + d, u, more ? pa + d + 1 : pa - d + 1], last),
+            _cards(i, last, [pa + d, u, plus ? pa + d + 1 : pa - d + 1]),
         plate: (raw) {
           final v = shown(raw);
           return Plate(
             [
               [Seg(pa, 'a')],
-              more
+              plus
                   ? [Seg(pa, 'b same', blank: true), Seg(d, 'd', label: '+$d')]
                   : [Seg(u, 'b', blank: true), Seg(d, 'd dgap', label: '−$d')],
               [Seg(i, 'w', open: v == null, label: lab(v))],
             ],
             [
-              PlateKey('a', a['a'] ?? '', '$pa $n'),
-              PlateKey('b', a['b'] ?? '', '${more ? '+' : '−'}$d $n'),
+              PlateKey('a', first, '$pa $n'),
+              PlateKey('b', second, '$op$d $n'),
               PlateKey('w', wl, val(v)),
             ],
             sent(v),
@@ -857,26 +1013,31 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Two steps! First, how long is the ${a['b']}?',
-          'The ${a['b']} is $pa ${more ? '+' : '−'} $d = $u $n. Now put both together.',
-          '$pa + $u. Start at ${math.max(pa, u)} and count on.',
+          'Two steps! First, how $o ${isAre(second)} ${_the(second)}?',
+          '${_cap(_the(second))} ${isAre(second)} $pa $op $d. Work that out, '
+              'then put both together.',
+          '$pa + $u. ${countOn(math.max(pa, u), math.min(pa, u))}',
         ],
         steps: [
-          'The ${a['a']} is $pa $n.',
-          'The ${a['b']} is $d $n ${more ? 'more' : 'less'}: $pa ${more ? '+' : '−'} $d = $u.',
+          '${_cap(_the(first))} ${isAre(first)} $pa $n.',
+          '${_cap(_the(second))} ${isAre(second)} $d $n ${plus ? 'more' : 'less'}: '
+              '$pa $op $d = $u.',
           'Both together: $pa + $u = $i.',
           '${frame(wl).$1} $i ${frame(wl).$2}',
         ],
+        tooSmall: tooSmall,
+        tooBig: tooBig,
       );
     default:
       final pa = r['a']!, pb = r['b']!;
       final wl = a['whole'] ?? 'whole';
+      final one = a['a'] ?? '', two = a['b'] ?? '';
       String sent(int? v) => '$pa + $pb = ${v ?? '___'}';
+      final big = math.max(pa, pb), small = math.min(pa, pb);
       return ProblemModel(
         unknown: wl,
         frame: frame(wl),
-        choices: (last) =>
-            _choices(i, [(pa - pb).abs(), math.max(pa, pb)], last),
+        choices: (last) => _cards(i, last, [(pa - pb).abs(), big]),
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -885,8 +1046,8 @@ ProblemModel modelFor(Problem e) {
               [Seg(i, 'w', open: v == null, label: lab(v))],
             ],
             [
-              PlateKey('a', a['a'] ?? '', '$pa $n'),
-              PlateKey('b', a['b'] ?? '', '$pb $n'),
+              PlateKey('a', one, '$pa $n'),
+              PlateKey('b', two, '$pb $n'),
               PlateKey('w', wl, val(v)),
             ],
             sent(v),
@@ -895,26 +1056,29 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Look at the two bars, the ${a['a']} and the ${a['b']}. Which bar is still missing?',
-          'Put the ${a['a']} and the ${a['b']} end to end.',
-          'Start at the bigger one, ${math.max(pa, pb)}. Count on ${math.min(pa, pb)}.',
+          'Look at the two bars, ${_the(one)} and ${_the(two)}. '
+              'Which bar shows ${_theWhole(wl)}?',
+          'Put ${_the(one)} and ${_the(two)} end to end.',
+          small <= 10
+              ? 'Start at the bigger one, $big. Count on $small.'
+              : 'Start at the bigger one, $big. Jump on ${_jumps(small)}.',
         ],
         steps: [
-          'The ${a['a']} and the ${a['b']} are the parts.',
-          'Start at the bigger part, ${math.max(pa, pb)}.',
+          '${_cap(_the(one))} and ${_the(two)} are the parts.',
+          'Start at the bigger part, $big.',
           '$pa + $pb = $i.',
           '${frame(wl).$1} $i ${frame(wl).$2}',
         ],
+        tooSmall: tooSmall,
+        tooBig: tooBig,
       );
   }
 }
 
 // ── the mayor's house lines (the demo's `pa`, `ha`, `ga`, `_a`) ──
 
-String _isAre(String s) => s.contains(' and ') ? 'are' : 'is';
-
 (String, String) houseFrame(Problem e) =>
-    ('The ${e.wholeLabel} ${_isAre(e.wholeLabel)}', '${e.unit} tall.');
+    ('The ${e.wholeLabel} ${isAre(e.wholeLabel)}', '${e.unit} tall.');
 
 String houseSentence(Problem e, int? v) =>
     '${e.parts[0].value} + ${e.parts[1].value} = ${v ?? '___'}';
@@ -925,7 +1089,7 @@ String wholeOrPart(Problem e) =>
 List<String> houseHints(Problem e) {
   final t = e.parts[0], n = e.parts[1];
   return [
-    'Look at the two bars, the ${t.label} and the ${n.label}. Which bar is still missing?',
+    'Look at the two bars, the ${t.label} and the ${n.label}. Which bar shows ${_theWhole(e.wholeLabel)}?',
     'In the bond, ${t.value} and ${n.value} are the parts. What goes in the top circle for the ${e.wholeLabel}?',
     'Put the ${t.label} and the ${n.label} end to end. How tall is that?',
   ];

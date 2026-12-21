@@ -58,18 +58,16 @@ Map<String, Object?> _piece(
   } else {
     final m = modelFor(e);
     choices = m.choices(null);
+    // (a build asks no "which is it?" first: only the mayor's house does)
     texts = {
       'question': e.text,
-      'decide_prompt': def.decidePrompt,
       'frame': '${m.frame.$1} ___ ${m.frame.$2}',
       'sentence': m.plate(null).sentence,
       'hints': m.hints,
       'steps': m.steps,
-      // town_flow, after a wrong card: the unknown "looks short/long"
-      'wrong_low':
-          'Hmm, that ${m.unknown} looks short. Look at the bars again.',
-      'wrong_high':
-          'Hmm, that ${m.unknown} looks long. Look at the bars again.',
+      // town_flow, after a wrong card
+      'wrong_low': m.tooSmall,
+      'wrong_high': m.tooBig,
     };
   }
   return {
@@ -84,6 +82,7 @@ Map<String, Object?> _piece(
     'family': family,
     'unit': e.unit,
     'upright': def.upright,
+    if (def.realSize != null) 'real_size_m': def.realSize,
     'bars': e.bars,
     'slots': slots,
     'answer': e.answer,
@@ -126,16 +125,26 @@ Map<String, Object?> _check(
     'error_map': s.errorMap,
     'first_play': firstPlay,
     'served': c.enabled,
-    // the carts are drawn from art made for some numbers only; any other
-    // number gets an empty cart with its number on a sign
+    // the carts are drawn from art made for some numbers; any other number
+    // is drawn as its things (CartsScene._few), up to 999
     if (c.format == 'F13')
-      'pictures': {for (final n in numbers) '$n': sprites.contains('cart-$n')},
+      'pictures': {
+        for (final n in numbers) '$n': n <= 999 || sprites.contains('cart-$n'),
+      },
     'texts': {
       'question': s.text,
-      'reflect': s.reflect,
+      // the pegs use the content's own nudges; carts and planks have the
+      // app's (compareHint, and the planks' lines below)
+      if (c.format == 'F15') 'reflect': s.reflect,
       if (c.format == 'F13' && numbers.length == 2) ...{
         'compare_hint': compareHint(numbers[0], numbers[1]),
         'compare_why': compareWhy(numbers[0], numbers[1]),
+      },
+      if (c.format == 'F15') 'done_line': s.pegDoneLine,
+      if (c.format != 'F13' && c.format != 'F15') ...{
+        'total_question': '${s.planksSaid}. How many ${c.materials} is that?',
+        'done_line':
+            '${s.planksSaid} make ${s.planksTotal}. The ${c.materials} are ready!',
       },
     },
   };
@@ -151,18 +160,18 @@ Map<String, Object?> _appTask(SiteCheck c, SiteCheckSet s) {
         : {'task': 'compare', 'answer': s.answer};
   }
   if (c.format == 'F15') {
-    final step = s.step ?? s.givens[1] - s.givens[0];
-    return {
-      'task': 'next_peg',
-      'pegs_shown': s.givens,
-      'answer': s.answer,
-      // town_flow _nextPeg, once the peg is in
-      'done_line':
-          '${s.givens.join(', ')}, ${s.answer}. Each peg goes up by $step. The peg is in!',
-    };
+    // town_flow _nextPeg: each empty peg in turn
+    return {'task': 'pegs', 'pegs': s.pegs, 'answers': s.pegAnswers};
   }
-  // every other format: bundle the first given number into tens and ones
-  return {'task': 'bundle', 'number': s.givens.first};
+  // every other format: sort the cart into its places, then say the total
+  final p = s.planks;
+  return {
+    'task': 'bundle',
+    'hundreds': p.hundreds,
+    'tens': p.tens,
+    'ones': p.ones,
+    'number': s.planksTotal,
+  };
 }
 
 void main() {

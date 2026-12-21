@@ -66,13 +66,73 @@ class CartsScene extends StatelessWidget {
     required this.model,
     required this.sprites,
     required this.onPick,
+    this.things = 'bricks',
   });
   final CartsModel model;
   final TownSprites sprites;
   final void Function(int) onPick;
 
+  /// What the carts hold, as the question says it. The cart art is bricks;
+  /// anything else (the seed packets) is drawn by [_few].
+  final String things;
+  bool get _bricks => things.contains('brick');
+  bool _drawn(int n) => _bricks && sprites.has('cart-$n');
+
+  /// A number with no cart drawn for it: its things, so there is still
+  /// something to count and compare. Up to 20 one by one; a bigger number
+  /// as blocks of a hundred, sticks of ten and single ones.
+  Widget _few(int n) {
+    // seeds are pale, like pumpkin seeds; bricks are brick brown
+    final brown = _bricks ? const Color(0xFF8A5A2B) : const Color(0xFFE9C46A);
+    Widget block(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: brown,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(
+          color: _bricks ? const Color(0xFF5E3B1A) : const Color(0xFFB08A2E),
+        ),
+      ),
+    );
+    final small = n <= 20;
+    return Container(
+      width: 92,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3DDB3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFC9A46A), width: 3),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: small ? 5 : 3,
+        runSpacing: small ? 5 : 3,
+        children: small
+            ? [
+                for (var k = 0; k < n; k++)
+                  Container(
+                    width: 13,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      color: brown,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+              ]
+            : [
+                for (var k = 0; k < n ~/ 100; k++) block(22, 22),
+                for (var k = 0; k < n ~/ 10 % 10; k++) block(5, 22),
+                for (var k = 0; k < n % 10; k++) block(5, 5),
+              ],
+      ),
+    );
+  }
+
   Widget _cart(int n) {
-    final key = sprites.has('cart-$n') ? 'cart-$n' : 'cart-empty';
+    final drawn = _drawn(n);
+    final key = drawn ? 'cart-$n' : 'cart-empty';
     final at = model.order.indexOf(n);
     return Flexible(
       // each cart has room by how long it is, so all are drawn at one
@@ -81,8 +141,8 @@ class CartsScene extends StatelessWidget {
       child: Semantics(
         button: true,
         label: at < 0
-            ? 'The cart with $n bricks'
-            : 'The cart with $n bricks, number ${at + 1}',
+            ? 'The ${_bricks ? 'cart' : 'packet'} with $n ${_bricks ? 'bricks' : 'seeds'}'
+            : 'The ${_bricks ? 'cart' : 'packet'} with $n ${_bricks ? 'bricks' : 'seeds'}, number ${at + 1}',
         child: GestureDetector(
           onTap: () => onPick(n),
           child: AnimatedSlide(
@@ -140,7 +200,7 @@ class CartsScene extends StatelessWidget {
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 150),
-                  child: _prop(sprites, key),
+                  child: drawn ? _prop(sprites, key) : _few(n),
                 ),
                 if (model.carts.length > 2) _place(at),
               ],
@@ -191,7 +251,7 @@ class CartsScene extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // (an empty cart has no stacks to speak of)
-        if (model.carts.every((n) => sprites.has('cart-$n')))
+        if (model.carts.every(_drawn))
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
@@ -219,14 +279,37 @@ class CartsScene extends StatelessWidget {
 // ── the next planting peg ──
 
 class PegsModel extends ChangeNotifier {
-  PegsModel(this.givens);
-  final List<int> givens;
+  PegsModel(this.pegs);
+
+  /// The row as it starts: a number, or null for an empty peg.
+  final List<int?> pegs;
+
+  /// The empty pegs set so far, by place.
+  final filled = <int, int>{};
+
+  /// A number on its way into the next empty peg: in it ([good]), or
+  /// leaning out of it.
   int? dropped;
   bool good = false;
 
+  /// The place of the next empty peg, if any is left.
+  int? get next {
+    for (var k = 0; k < pegs.length; k++) {
+      if (pegs[k] == null && !filled.containsKey(k)) return k;
+    }
+    return null;
+  }
+
   void drop(int v, {required bool good}) {
-    dropped = v;
-    this.good = good;
+    if (good) {
+      final at = next;
+      if (at != null) filled[at] = v;
+      dropped = null;
+      this.good = false;
+    } else {
+      dropped = v;
+      this.good = false;
+    }
     notifyListeners();
   }
 
@@ -247,9 +330,10 @@ class PegsScene extends StatelessWidget {
     listenable: model,
     builder: (context, _) => LayoutBuilder(
       builder: (context, box) {
-        final w = (box.maxWidth * 0.19).clamp(0.0, 84.0);
+        final count = model.pegs.length;
+        final w = (box.maxWidth * 0.95 / count).clamp(0.0, 84.0);
         final h = w * 150 / 84;
-        final font = (box.maxWidth * 0.054).clamp(17.0, 24.0);
+        final font = (w * 0.29).clamp(15.0, 24.0);
         Widget number(String s) => Positioned(
           top: h * 0.37,
           left: 0,
@@ -265,75 +349,77 @@ class PegsScene extends StatelessWidget {
             ),
           ),
         );
-        final d = model.dropped;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final g in model.givens)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: SizedBox(
-                  width: w,
-                  height: h,
-                  child: Stack(
-                    children: [
-                      _prop(sprites, 'peg', width: w),
-                      number('$g'),
-                    ],
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.easeOutBack,
-                offset: Offset(0, model.good ? 8 / h : 0),
-                child: SizedBox(
-                  width: w,
-                  height: h,
-                  child: Stack(
-                    children: [
-                      _prop(sprites, 'peg-blank', width: w),
-                      Positioned(
-                        top: h * 0.37,
-                        left: w * 0.16,
-                        right: w * 0.16,
-                        child: AnimatedSlide(
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeOutBack,
-                          offset: Offset(0, d == null ? -1 : 0),
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 200),
-                            opacity: d == null ? 0 : 1,
-                            child: Transform.rotate(
-                              angle: d != null && !model.good ? -0.21 : 0,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF6E6),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  d == null ? '' : '$d',
-                                  style: Tk.text(
-                                    font,
-                                    weight: FontWeight.w900,
-                                    color: const Color(0xFF3B2F25),
-                                    height: 1.1,
-                                  ),
-                                ),
+        final at = model.next;
+        Widget peg(int k) {
+          final g = model.pegs[k];
+          if (g != null) {
+            return Stack(
+              children: [
+                _prop(sprites, 'peg', width: w),
+                number('$g'),
+              ],
+            );
+          }
+          final set = model.filled[k];
+          // a peg set by the child sinks in a little, like the others
+          final d = set ?? (k == at ? model.dropped : null);
+          return AnimatedSlide(
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOutBack,
+            offset: Offset(0, set != null ? 8 / h : 0),
+            child: Stack(
+              children: [
+                _prop(sprites, 'peg-blank', width: w),
+                Positioned(
+                  top: h * 0.37,
+                  left: w * 0.16,
+                  right: w * 0.16,
+                  child: AnimatedSlide(
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutBack,
+                    offset: Offset(0, d == null ? -1 : 0),
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: d == null ? 0 : 1,
+                      child: Transform.rotate(
+                        angle: d != null && set == null ? -0.21 : 0,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF6E6),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          alignment: Alignment.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              d == null ? '' : '$d',
+                              style: Tk.text(
+                                font,
+                                weight: FontWeight.w900,
+                                color: const Color(0xFF3B2F25),
+                                height: 1.1,
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
+          );
+        }
+
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var k = 0; k < count; k++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: SizedBox(width: w, height: h, child: peg(k)),
+              ),
           ],
         );
       },
@@ -344,17 +430,21 @@ class PegsScene extends StatelessWidget {
 // ── planks into tens and ones ──
 
 class PlankItem {
-  PlankItem(this.ten);
-  final bool ten;
+  PlankItem(this.place);
+
+  /// 100 (a box), 10 (a bundle) or 1 (a loose plank).
+  final int place;
+  bool get ten => place == 10;
   bool placed = false;
   int nope = 0;
 }
 
 class PlanksModel extends ChangeNotifier {
-  PlanksModel(int tens, int ones, this._onSorted, this._say)
+  PlanksModel(int hundreds, int tens, int ones, this._onSorted, this._say)
     : items = [
-        for (var i = 0; i < tens; i++) PlankItem(true),
-        for (var i = 0; i < ones; i++) PlankItem(false),
+        for (var i = 0; i < hundreds; i++) PlankItem(100),
+        for (var i = 0; i < tens; i++) PlankItem(10),
+        for (var i = 0; i < ones; i++) PlankItem(1),
       ];
   final List<PlankItem> items;
   final VoidCallback _onSorted;
@@ -366,13 +456,13 @@ class PlanksModel extends ChangeNotifier {
   int? totalShown;
   bool totalDone = false;
 
-  int get tens => items.where((e) => e.ten).length;
-  int get ones => items.where((e) => !e.ten).length;
-  int get tensPlaced => items.where((e) => e.ten && e.placed).length;
-  int get onesPlaced => items.where((e) => !e.ten && e.placed).length;
+  int count(int place) => items.where((e) => e.place == place).length;
+  int placed(int place) =>
+      items.where((e) => e.place == place && e.placed).length;
+  bool get hasHundreds => count(100) > 0;
 
-  void _drop(PlankItem it, bool onTens) {
-    if (it.ten == onTens) {
+  void _drop(PlankItem it, int zone) {
+    if (it.place == zone) {
       it.placed = true;
       notifyListeners();
       if (items.every((e) => e.placed)) _onSorted();
@@ -381,11 +471,11 @@ class PlanksModel extends ChangeNotifier {
       notifyListeners();
       if (!_told) {
         _told = true;
-        _say(
-          it.ten
-              ? 'That is a bundle of ten. It goes in Tens.'
-              : 'That is one plank. It goes in Ones.',
-        );
+        _say(switch (it.place) {
+          100 => 'That is a box of 100. It goes in Hundreds.',
+          10 => 'That is a bundle of ten. It goes in Tens.',
+          _ => 'That is one on its own. It goes in Ones.',
+        });
       }
     }
   }
@@ -403,16 +493,25 @@ class PlanksModel extends ChangeNotifier {
 }
 
 class PlanksScene extends StatefulWidget {
-  const PlanksScene({super.key, required this.model, required this.sprites});
+  const PlanksScene({
+    super.key,
+    required this.model,
+    required this.sprites,
+    this.things = 'planks',
+  });
   final PlanksModel model;
   final TownSprites sprites;
+
+  /// What is being counted: planks, bolts.
+  final String things;
 
   @override
   State<PlanksScene> createState() => _PlanksSceneState();
 }
 
 class _PlanksSceneState extends State<PlanksScene> {
-  final _tensKey = GlobalKey(), _onesKey = GlobalKey();
+  final _hundredsKey = GlobalKey(), _tensKey = GlobalKey();
+  final _onesKey = GlobalKey();
 
   bool _inside(GlobalKey k, Offset global) {
     final box = k.currentContext?.findRenderObject() as RenderBox?;
@@ -421,10 +520,12 @@ class _PlanksSceneState extends State<PlanksScene> {
   }
 
   void _dropped(PlankItem it, Offset global) {
-    if (_inside(_tensKey, global)) {
-      widget.model._drop(it, true);
+    if (_inside(_hundredsKey, global)) {
+      widget.model._drop(it, 100);
+    } else if (_inside(_tensKey, global)) {
+      widget.model._drop(it, 10);
     } else if (_inside(_onesKey, global)) {
-      widget.model._drop(it, false);
+      widget.model._drop(it, 1);
     }
   }
 
@@ -445,13 +546,33 @@ class _PlanksSceneState extends State<PlanksScene> {
     child: Text(s, style: Tk.text(20, weight: FontWeight.w900, height: 1)),
   );
 
-  Widget _zone(GlobalKey key, String title, bool tens) {
+  /// A box of 100: no picture for it yet, so a crate with its number.
+  Widget _box(double w) => Container(
+    width: w,
+    height: w * 0.62,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: const Color(0xFFC98E52),
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: const Color(0xFF93683F), width: 3),
+    ),
+    child: Text(
+      '100',
+      style: Tk.text(w * 0.3, weight: FontWeight.w900, color: Colors.white),
+    ),
+  );
+
+  Widget _thing(int place, double w) => place == 100
+      ? _box(w)
+      : _prop(widget.sprites, place == 10 ? 'bundle10' : 'plank', width: w);
+
+  Widget _zone(GlobalKey key, String title, int place) {
     final m = widget.model;
-    final n = tens ? m.tensPlaced : m.onesPlaced;
+    final n = m.placed(place);
     return Flexible(
       child: Container(
         key: key,
-        width: 164,
+        width: m.hasHundreds ? 120 : 164,
         constraints: const BoxConstraints(minHeight: 70),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
@@ -469,12 +590,7 @@ class _PlanksSceneState extends State<PlanksScene> {
               spacing: 2,
               runSpacing: 2,
               children: [
-                for (var i = 0; i < n; i++)
-                  _prop(
-                    widget.sprites,
-                    tens ? 'bundle10' : 'plank',
-                    width: tens ? 58 : 46,
-                  ),
+                for (var i = 0; i < n; i++) _thing(place, place == 1 ? 40 : 52),
               ],
             ),
           ],
@@ -499,9 +615,13 @@ class _PlanksSceneState extends State<PlanksScene> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _zone(_tensKey, 'Tens', true),
-              const SizedBox(width: 12),
-              _zone(_onesKey, 'Ones', false),
+              if (m.hasHundreds) ...[
+                _zone(_hundredsKey, 'Hundreds', 100),
+                const SizedBox(width: 8),
+              ],
+              _zone(_tensKey, 'Tens', 10),
+              SizedBox(width: m.hasHundreds ? 8 : 12),
+              _zone(_onesKey, 'Ones', 1),
             ],
           ),
           const SizedBox(height: 10),
@@ -515,24 +635,33 @@ class _PlanksSceneState extends State<PlanksScene> {
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: m.asking
-                    ? [
-                        _blank('${m.tens}', done: true),
-                        Text('tens and', style: style),
-                        _blank('${m.ones}', done: true),
-                        Text('ones is', style: style),
-                        _blank(
-                          m.totalShown == null ? '?' : '${m.totalShown}',
-                          done: m.totalDone,
-                        ),
-                        Text('planks', style: style),
-                      ]
-                    : [
-                        _blank('${m.tensPlaced}'),
-                        Text('tens and', style: style),
-                        _blank('${m.onesPlaced}'),
-                        Text('ones', style: style),
-                      ],
+                children: [
+                  if (m.hasHundreds) ...[
+                    _blank(
+                      '${m.asking ? m.count(100) : m.placed(100)}',
+                      done: m.asking,
+                    ),
+                    Text('hundreds,', style: style),
+                  ],
+                  _blank(
+                    '${m.asking ? m.count(10) : m.placed(10)}',
+                    done: m.asking,
+                  ),
+                  Text('tens and', style: style),
+                  _blank(
+                    '${m.asking ? m.count(1) : m.placed(1)}',
+                    done: m.asking,
+                  ),
+                  if (m.asking) ...[
+                    Text('ones is', style: style),
+                    _blank(
+                      m.totalShown == null ? '?' : '${m.totalShown}',
+                      done: m.totalDone,
+                    ),
+                    Text(widget.things, style: style),
+                  ] else
+                    Text('ones', style: style),
+                ],
               ),
             ),
           ),
@@ -563,14 +692,20 @@ class _PlanksSceneState extends State<PlanksScene> {
                           if (!it.placed)
                             _Draggable(
                               key: ValueKey(
-                                'plank-${it.ten ? 'ten' : 'one'}-${m.items.indexOf(it)}',
+                                'plank-${switch (it.place) {
+                                  100 => 'hundred',
+                                  10 => 'ten',
+                                  _ => 'one',
+                                }}-${m.items.indexOf(it)}',
                               ),
                               nope: it.nope,
                               onDrop: (g) => _dropped(it, g),
-                              child: _prop(
-                                widget.sprites,
-                                it.ten ? 'bundle10' : 'plank',
-                                width: it.ten ? 66 : 54,
+                              // many loose ones are drawn smaller, to fit
+                              child: _thing(
+                                it.place,
+                                it.place == 1
+                                    ? (m.count(1) > 10 ? 40 : 54)
+                                    : 66,
                               ),
                             ),
                       ],

@@ -2028,15 +2028,10 @@ class TownFlow {
             break;
           }
           final pick = await _g(
-            ui.ask(
-              o == 'short'
-                  ? 'Hmm, that ${d.unknown} looks short. Look at the bars again.'
-                  : 'Hmm, that ${d.unknown} looks long. Look at the bars again.',
-              const [
-                HelperBtn('🔧 Fix it', BtnKind.yellow),
-                HelperBtn('✋ Show me', BtnKind.small),
-              ],
-            ),
+            ui.ask(o == 'short' ? d.tooSmall : d.tooBig, const [
+              HelperBtn('🔧 Fix it', BtnKind.yellow),
+              HelperBtn('✋ Show me', BtnKind.small),
+            ]),
           );
           ui.hideHelper();
           if (pick == 1) {
@@ -2191,13 +2186,13 @@ class TownFlow {
     try {
       switch (e.format) {
         case 'F13' when set.inOrder != null:
-          await _orderCarts(set, log);
+          await _orderCarts(set, log, e.materials);
         case 'F13':
-          await _compareCarts(set, log);
+          await _compareCarts(set, log, e.materials);
         case 'F15':
           await _nextPeg(set, log);
         default:
-          await _bundlePlanks(set, log);
+          await _bundlePlanks(set, log, e.materials);
       }
     } finally {
       ui
@@ -2221,8 +2216,13 @@ class TownFlow {
 
   /// After a miss: a nudge and "Fix it" (true), or, on the second miss,
   /// the answer shown (false).
-  Future<bool> _reflect(String nudge, String shown, SiteCheckLog log) async {
-    if (log.tries.length >= 2) {
+  Future<bool> _reflect(
+    String nudge,
+    String shown,
+    SiteCheckLog log, {
+    int? tries,
+  }) async {
+    if ((tries ?? log.tries.length) >= 2) {
       log.outcome = 'shown';
       await ui.ask(shown, const [HelperBtn('OK', BtnKind.yellow)]);
       ui.hideHelper();
@@ -2233,7 +2233,11 @@ class TownFlow {
     return true;
   }
 
-  Future<void> _compareCarts(SiteCheckSet e, SiteCheckLog log) async {
+  Future<void> _compareCarts(
+    SiteCheckSet e,
+    SiteCheckLog log,
+    String things,
+  ) async {
     final pair = e.options ?? e.givens;
     final i = pair[0], a = pair[1];
     final model = CartsModel([i, a]);
@@ -2242,6 +2246,7 @@ class TownFlow {
         model: model,
         sprites: game.sprites,
         onPick: (v) => ui.pickHook?.call(v),
+        things: things,
       ),
     );
     final why = compareWhy(i, a);
@@ -2278,7 +2283,11 @@ class TownFlow {
 
   /// Three carts to put in order: the child taps them smallest first, and
   /// each gets its place (1, 2, 3). Tapped again, it gives it back.
-  Future<void> _orderCarts(SiteCheckSet e, SiteCheckLog log) async {
+  Future<void> _orderCarts(
+    SiteCheckSet e,
+    SiteCheckLog log,
+    String things,
+  ) async {
     final right = e.inOrder!;
     final model = CartsModel(e.options ?? e.givens);
     _showCheck(
@@ -2286,6 +2295,7 @@ class TownFlow {
         model: model,
         sprites: game.sprites,
         onPick: (v) => ui.pickHook?.call(v),
+        things: things,
       ),
     );
     for (;;) {
@@ -2331,74 +2341,105 @@ class TownFlow {
     }
   }
 
+  /// The pegs in a row, one empty or two: the child sets each empty peg
+  /// in turn, first empty peg first.
   Future<void> _nextPeg(SiteCheckSet e, SiteCheckLog log) async {
-    final i = e.givens;
-    final a = e.answer;
-    final model = PegsModel(i);
+    final model = PegsModel(e.pegs);
     _showCheck((_) => PegsScene(model: model, sprites: game.sprites));
-    final l = e.step ?? i[1] - i[0];
-    final u = {a, ...e.errorMap.values};
-    for (final v in [a + 1, a - 1, a + l]) {
-      if (u.length >= 4) break;
-      if (v > 0) u.add(v);
-    }
-    final d = (u.take(4).toList()..sort());
-    for (;;) {
-      final t = await ui.askTiles(
-        e.text,
-        const ['empty peg'],
-        d,
-        last: log.tries.isEmpty ? null : log.tries.last,
-      );
-      log.tries.add(t);
-      ui.closePanel();
-      if (t == a) {
-        model.drop(t, good: true);
-        if (log.tries.length > 1) log.outcome = 'fixed';
-        await ui.ask(
-          '${i.join(', ')}, $a. Each peg goes up by $l. The peg is in!',
-          const [HelperBtn('Next', BtnKind.yellow)],
+    final l = e.pegStep;
+    final way = l < 0 ? 'down' : 'up';
+    final answers = e.pegAnswers;
+    for (var k = 0; k < answers.length; k++) {
+      final a = answers[k];
+      final at = model.next!;
+      final before = e.pegs.take(at).whereType<int>().lastOrNull ?? a - l;
+      final u = {a, if (k == 0) ...e.errorMap.values};
+      for (final v in [a + 1, a - 1, a + l, before]) {
+        if (u.length >= 4) break;
+        if (v > 0) u.add(v);
+      }
+      final d = (u.take(4).toList()..sort());
+      final tries = log.tries.length;
+      for (;;) {
+        final t = await ui.askTiles(
+          e.text,
+          const ['empty peg'],
+          d,
+          last: log.tries.length > tries ? log.tries.last : null,
         );
-        ui.hideHelper();
-        return;
+        log.tries.add(t);
+        ui.closePanel();
+        if (t == a) {
+          model.drop(t, good: true);
+          if (log.tries.length - tries > 1) log.outcome = 'fixed';
+          break;
+        }
+        model.drop(t, good: false);
+        final again = await _reflect(
+          e.reflect[e.errorFor(t) ?? ''] ??
+              'How much does each peg go $way by?',
+          'Each peg goes $way by ${l.abs()}. After $before comes $a.',
+          log,
+          tries: log.tries.length - tries,
+        );
+        model.clear();
+        if (!again) {
+          model.drop(a, good: true);
+          await wait(600);
+          break;
+        }
       }
-      model.drop(t, good: false);
-      final again = await _reflect(
-        e.reflect[e.errorFor(t) ?? ''] ?? 'How much does each peg go up by?',
-        'Each peg goes up by $l. After ${i.last} comes $a.',
-        log,
-      );
-      model.clear();
-      if (!again) {
-        model.drop(a, good: true);
-        await wait(600);
-        return;
-      }
+      if (k + 1 < answers.length) await wait(400);
     }
+    await ui.ask(e.pegDoneLine, const [HelperBtn('Next', BtnKind.yellow)]);
+    ui.hideHelper();
   }
 
-  Future<void> _bundlePlanks(SiteCheckSet e, SiteCheckLog log) async {
-    final i = e.givens[0];
-    final a = i ~/ 10, o = i % 10;
+  /// Planks (or bolts) to sort into boxes of 100, bundles of ten and loose
+  /// ones, then: how many is that?
+  Future<void> _bundlePlanks(
+    SiteCheckSet e,
+    SiteCheckLog log,
+    String things,
+  ) async {
+    final p = e.planks;
+    final h = p.hundreds, a = p.tens, o = p.ones;
+    final i = e.planksTotal;
     final sorted = Completer<void>();
-    final model = PlanksModel(a, o, () {
+    final model = PlanksModel(h, a, o, () {
       if (!sorted.isCompleted) sorted.complete();
     }, ui.say);
-    _showCheck((_) => PlanksScene(model: model, sprites: game.sprites));
+    _showCheck(
+      (_) => PlanksScene(model: model, sprites: game.sprites, things: things),
+    );
     ui.showLine(e.text, const ['bundles']);
     await sorted.future;
     ui.closePanel();
     await wait(250);
+    final whole = e.planksSaid;
+    final reversal = h > 0 ? o * 100 + a * 10 + h : o * 10 + a;
+    final digits = h + a + o;
     final seen = {i};
-    for (final v in [o * 10 + a, a + o, a * 100 + o, i + 10, i - 1]) {
+    for (final v in [
+      reversal,
+      digits,
+      if (h == 0) a * 100 + o else h * 10 + a,
+      i + 10,
+      i - 1,
+      i + 100,
+    ]) {
       if (seen.length >= 4) break;
       if (v > 0 && v != i) seen.add(v);
     }
     final options = seen.toList()..sort();
     model.askTotal();
+    final tensAndMore = h > 0
+        ? '${placeCount(h, 'hundreds')} is ${h * 100}, and '
+              '${placeCount(a, 'tens')} is ${a * 10}'
+        : '${placeCount(a, 'tens')} is ${a * 10}';
     for (;;) {
       final v = await ui.askTiles(
-        '$a tens and $o ones. How many planks is that?',
+        '$whole. How many $things is that?',
         const ['tens', 'ones'],
         options,
         last: log.tries.isEmpty ? null : log.tries.last,
@@ -2408,21 +2449,20 @@ class TownFlow {
       if (v == i) {
         model.total(v, done: true);
         if (log.tries.length > 1) log.outcome = 'fixed';
-        await ui.ask(
-          '$a tens and $o ones make $i. The planks are ready!',
-          const [HelperBtn('Next', BtnKind.yellow)],
-        );
+        await ui.ask('$whole make $i. The $things are ready!', const [
+          HelperBtn('Next', BtnKind.yellow),
+        ]);
         ui.hideHelper();
         return;
       }
       model.total(v, done: false);
       final again = await _reflect(
-        v == a + o
+        v == digits
             ? 'Is each bundle one, or ten?'
-            : v == o * 10 + a
-            ? 'Which number tells the tens? It goes first.'
-            : '$a tens is ${a * 10}. Then add the $o ones.',
-        '$a tens is ${a * 10}, and $o more ones make $i.',
+            : v == reversal
+            ? 'Which number tells the tens? Say the biggest place first.'
+            : '$tensAndMore. Then add the ones.',
+        '$tensAndMore, and ${placeCount(o, 'ones')} more make $i.',
         log,
       );
       model.total(null, done: false);

@@ -40,7 +40,9 @@ void main() {
 
     // the site check before piece 2: which holds more
     expect(find.text('Site check'), findsOneWidget);
-    expect(find.text('Each stack is 10 bricks.'), findsOneWidget);
+    // seed packets are drawn as seeds, not as the brick carts
+    expect(find.text('Each stack is 10 bricks.'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('The packet with')), findsNWidgets(2));
     await h.shot('carts');
     final pair = h.flow.content.checkBefore('B03-P2', 'B')!.firstPlay.options!;
     final big = pair.reduce((a, b) => a > b ? a : b);
@@ -316,6 +318,90 @@ void main() {
     await h.tile(set.answer);
     expect(find.textContaining('The peg is in!'), findsOneWidget);
     await h.shot('peg-in');
+    await h.tap('Next');
+    await h.close();
+  });
+
+  Future<void> typedWalls(TownHarness h, WidgetTester tester) async {
+    await h.settle(500, 3);
+    await h.tap('Hello!');
+    await h.tap('Show me');
+    await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
+    await h.settle();
+    await h.tap('Mayor\'s house');
+    await h.settle(500, 3);
+    await h.tap('Let’s build');
+    await h.settle(600, 5);
+    await h.tap('A part');
+    await h.settle(800, 5);
+    await tester.enterText(
+      find.byType(TextField),
+      '${h.game.site.truth.walls.round()}',
+    );
+    await h.settle(200, 1);
+    await h.tap('Build', exact: true);
+    await h.settle(600, 8);
+    if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
+    await h.settle(500, 3);
+  }
+
+  testWidgets('two empty pegs, set one after the other', (tester) async {
+    final h = TownHarness(tester, 'pegs2');
+    await h.open(band: 'C', tryCheck: 'pegs');
+    await typedWalls(h, tester);
+    final set = h.flow.content.checkToTry('pegs', 'C')!.firstPlay;
+    expect(set.pegAnswers, hasLength(2));
+    expect(find.textContaining('empty pegs'), findsOneWidget);
+    await h.shot('pegs-two');
+    await h.tile(set.pegAnswers[0]);
+    await h.settle(500, 3);
+    await h.tile(set.pegAnswers[1]);
+    expect(find.textContaining('The pegs are in!'), findsOneWidget);
+    // the row said in order, every peg in its place
+    expect(
+      find.textContaining(set.pegDoneLine.split('.').first),
+      findsOneWidget,
+    );
+    await h.tap('Next');
+    await h.close();
+  });
+
+  testWidgets('band D sorts boxes of 100 too', (tester) async {
+    final h = TownHarness(tester, 'hundreds');
+    await h.open(band: 'D', tryCheck: 'planks');
+    await typedWalls(h, tester);
+    expect(find.text('Hundreds'), findsOneWidget);
+    await h.shot('planks-hundreds');
+    for (var guard = 0; guard < 60; guard++) {
+      final items = find.byWidgetPredicate(
+        (w) => '${w.key}'.contains('plank-'),
+      );
+      if (items.evaluate().isEmpty) break;
+      final key = '${tester.widget(items.first).key}';
+      final from = tester.getCenter(items.first);
+      final to =
+          tester.getCenter(
+            find.text(
+              key.contains('plank-hundred')
+                  ? 'Hundreds'
+                  : key.contains('plank-ten')
+                  ? 'Tens'
+                  : 'Ones',
+            ),
+          ) +
+          const Offset(0, 30);
+      final gesture = await tester.startGesture(from);
+      await gesture.moveTo(from + (to - from) / 2);
+      await gesture.moveTo(to);
+      await gesture.up();
+      await h.settle(100, 1);
+    }
+    await h.settle(400, 3);
+    final set = h.flow.content.checkToTry('planks', 'D')!.firstPlay;
+    expect(set.planks.hundreds, greaterThan(0));
+    expect(find.textContaining('How many planks is that?'), findsOneWidget);
+    await h.tile(set.planksTotal);
+    expect(find.textContaining('The planks are ready!'), findsOneWidget);
     await h.tap('Next');
     await h.close();
   });

@@ -193,7 +193,146 @@ void main() {
       expect(compareHint(529, 575), contains('Look at the tens'));
       expect(compareHint(529, 875), contains('more hundreds'));
       expect(compareHint(521, 529), contains('Look at the ones'));
-      expect(compareWhy(42, 47), contains('7 ones is more than 2 ones'));
+      expect(compareWhy(42, 47), contains('7 ones are more than 2 ones'));
+    });
+
+    test('every size could be real, and each band asks more', () {
+      for (final p in [
+        ...content.problems,
+        for (final c in content.crops) ...c.problems,
+      ]) {
+        final real = p.realSize!;
+        num? before;
+        for (final band in ['A', 'B', 'C', 'D']) {
+          final b = p.bands[band]!;
+          final sizes = <num>[];
+          for (final t in b.sets) {
+            final e = Problem(p, band, t);
+            final scale = e.unit == 'cm' ? 100 : 1;
+            final biggest = [...t.values, e.answer].reduce(math.max) / scale;
+            expect(
+              biggest,
+              lessThanOrEqualTo(real[1]),
+              reason: '${p.id} $band $t',
+            );
+            expect(
+              biggest,
+              greaterThanOrEqualTo(real[0] - 1),
+              reason: '${p.id} $band $t',
+            );
+            sizes.add([...t.values, e.answer].reduce(math.max));
+          }
+          sizes.sort();
+          final mid = sizes[sizes.length ~/ 2];
+          // a band in cm counts in bigger numbers; D carries where C does not
+          if (before != null && band != 'D') {
+            expect(mid, greaterThan(before), reason: '${p.id} $band');
+          }
+          before = mid;
+        }
+      }
+    });
+
+    test('the lines say the whole once, and is or are as they should', () {
+      for (final p in content.problems.where((p) => p.build != 'B01')) {
+        for (final band in p.bands.keys) {
+          final m = modelFor(makeProblem(p, band, firstPlay: true));
+          for (final line in [...m.hints, ...m.steps, m.frame.$1]) {
+            expect(line, isNot(contains('whole whole')), reason: p.id);
+            expect(
+              line,
+              isNot(matches(RegExp(r'whole (both|all) '))),
+              reason: p.id,
+            );
+            expect(
+              line,
+              isNot(matches(RegExp(r'\b\w+s is part'))),
+              reason: p.id,
+            );
+            expect(
+              line,
+              isNot(
+                matches(RegExp(r'[Cc]ount (on|back) (1[1-9]|[2-9]\d|\d{3})\b')),
+              ),
+              reason: '${p.id}: $line',
+            );
+            if (p.upright) {
+              expect(line, isNot(contains('longer')), reason: '${p.id}: $line');
+            }
+          }
+        }
+      }
+    });
+
+    test('the cards put the answer anywhere, not never the biggest', () {
+      final at = <String, int>{};
+      for (final p in content.problems.where((p) => p.build != 'B01')) {
+        for (final band in p.bands.keys) {
+          for (final t in p.bands[band]!.sets) {
+            final e = Problem(p, band, t);
+            final cards = modelFor(e).choices(null);
+            expect(cards, hasLength(4));
+            expect(cards, contains(e.answer));
+            final k = e.answer == cards.first
+                ? 'smallest'
+                : e.answer == cards.last
+                ? 'biggest'
+                : 'between';
+            at[k] = (at[k] ?? 0) + 1;
+          }
+        }
+      }
+      final n = at.values.reduce((a, b) => a + b);
+      expect(at['biggest']! / n, greaterThan(0.15));
+      expect(at['smallest']! / n, greaterThan(0.15));
+    });
+
+    test('pegs: the empty ones, and the row said in order', () {
+      final two = content.siteChecks
+          .firstWhere((c) => c.id == 'B08-S-D')
+          .firstPlay;
+      expect(two.pegs, [718, 708, null, 688, null]);
+      expect(two.pegAnswers, [698, 678]);
+      expect(
+        two.pegDoneLine,
+        '718, 708, 698, 688, 678. Each peg goes down by 10. The pegs are in!',
+      );
+      final one = content.siteChecks
+          .firstWhere((c) => c.id == 'B05-S-A')
+          .firstPlay;
+      expect(one.pegs.last, isNull);
+      expect(
+        one.pegDoneLine,
+        endsWith('Each peg goes up by 2. The peg is in!'),
+      );
+    });
+
+    test('planks: what is in the cart is what the question says', () {
+      for (final c in content.siteChecks.where((c) => c.format == 'F11')) {
+        for (final e in [c.firstPlay, ...c.sets]) {
+          final p = e.planks;
+          // a question about a number has that number in the cart
+          final said = RegExp(
+            r'\d+',
+          ).allMatches(e.text).map((m) => int.parse(m[0]!));
+          if (e.givens.length == 1) {
+            expect(e.planksTotal, e.givens.first, reason: c.id);
+          } else {
+            expect(
+              said,
+              containsAll(e.givens.where((g) => g > 0)),
+              reason: c.id,
+            );
+          }
+          expect(
+            p.tens,
+            lessThan(10),
+            reason: '${c.id}: a ten is a bundle, ten bundles a box',
+          );
+        }
+      }
+      expect(placeCount(1, 'tens'), '1 ten');
+      expect(compareWhy(17, 23), contains('2 tens are more than 1 ten'));
     });
 
     test('the town says nothing the voice rules ban', () {
