@@ -715,10 +715,14 @@ class BuildMenuSheet extends StatefulWidget {
     required this.flow,
     required this.tab,
     required this.onPick,
+    this.onRoad,
   });
   final TownFlow flow;
   final String tab;
   final void Function(MenuPick?) onPick;
+
+  /// 🛤️ Draw a road: free, and always there.
+  final VoidCallback? onRoad;
 
   @override
   State<BuildMenuSheet> createState() => _BuildMenuSheetState();
@@ -757,6 +761,16 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
             CloseKey(onTap: () => widget.onPick(null)),
           ],
         ),
+        if (widget.onRoad != null) ...[
+          const SizedBox(height: 12),
+          TownBtn(
+            '🛤️ Draw a road',
+            key: const ValueKey('menu-road'),
+            kind: BtnKind.white,
+            wide: true,
+            onTap: widget.onRoad,
+          ),
+        ],
         const SizedBox(height: 14),
         Row(
           children: [

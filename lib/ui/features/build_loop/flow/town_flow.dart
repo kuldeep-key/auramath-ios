@@ -294,6 +294,7 @@ class TownFlow {
             'j': p.j,
             'stage': p.stage,
             'done': p.done,
+            if (p.size > 1) 'size': p.size,
             // a crop: how far grown, in thousandths of a stage (2000 is
             // ready), and how many times picked
             if (p.crop != null) ...{
@@ -307,6 +308,10 @@ class TownFlow {
       ],
       'explored': state.explored.toList(),
       if (deeds.isNotEmpty) 'deeds': deeds.toList(),
+      if (town.roads.isNotEmpty)
+        'roads': [
+          for (final (i, j) in town.roads) [i, j],
+        ],
       if (skills.any) 'skills': skills.toJson(),
       'visits': [for (final v in visits) _ymd(v)],
       'day': {
@@ -413,6 +418,7 @@ class TownFlow {
       placed
         ..stage = at<num>(p['stage'])?.toInt() ?? 0
         ..done = p['done'] == true
+        ..size = (at<num>(p['size'])?.toInt() ?? 1).clamp(1, 3)
         ..pieces = pieces.length;
       final stageArt = placed.stage > 0 && placed.stage <= pieces.length
           ? _art(item.art, pieces[placed.stage - 1].id)
@@ -443,6 +449,11 @@ class TownFlow {
     // any earlier, it could take the place of a build that was never in
     // the way.
     final moved = <(Map, CatalogItem, ({int i, int j}))>[];
+    for (final r in (at<List>(j['roads']) ?? const []).whereType<List>()) {
+      if (r case [final num i, final num j]) {
+        town.roads.add((i.toInt(), j.toInt()));
+      }
+    }
     for (final p in (at<List>(j['placed']) ?? const []).whereType<Map>()) {
       final id = p['id'], i = p['i'], jj = p['j'];
       if (id is! String || i is! num || jj is! num) continue;
@@ -1093,6 +1104,184 @@ class TownFlow {
       ..change();
     save();
     await _countSeeds(5);
+  }
+
+  // ── drawing a road (the demo's 🛤️, free) ──
+
+  /// The strokes drawn since Draw a road, for Undo; null when not drawing.
+  List<List<(int, int)>>? _road;
+
+  /// Draw a road: a finger across the town lays it, a tile at a time.
+  Future<void> drawRoad() async {
+    _road = [];
+    final done = Completer<void>();
+    town.dragEnabled = false;
+    void tip(String t) {
+      ui
+        ..placeBar = true
+        ..placeButtons = true
+        ..placeFits = true
+        ..placeTip = t
+        ..placeBackLabel = 'Undo'
+        ..placeHereLabel = '✓ Done'
+        ..onPlaceBack = _undoRoad
+        ..onPlaceHere = () {
+          if (!done.isCompleted) done.complete();
+        }
+        ..change();
+    }
+
+    _roadTip = tip;
+    const line = 'Drag your finger across the town to draw a road.';
+    tip(line);
+    ui.say(line);
+    await done.future;
+    _road = null;
+    _roadTip = null;
+    town.dragEnabled = true;
+    ui
+      ..placeBar = false
+      ..placeBackLabel = 'Put back'
+      ..placeHereLabel = 'Place here'
+      ..onPlaceBack = null
+      ..onPlaceHere = null
+      ..change();
+    save();
+  }
+
+  void Function(String)? _roadTip;
+  String? _roadSaid;
+
+  /// Ends a road being drawn (for tests).
+  @visibleForTesting
+  void finishRoad() => ui.onPlaceHere?.call();
+
+  /// A finger on the map while drawing a road, at screen point [p].
+  @visibleForTesting
+  void roadAt(Offset p, {bool start = false}) => _roadAt(p, start: start);
+
+  void _roadAt(Offset p, {bool start = false}) {
+    final strokes = _road;
+    if (strokes == null) return;
+    if (start || strokes.isEmpty) strokes.add([]);
+    final n = town.tileAt(p);
+    final tile = (n.i, n.j);
+    if (town.roads.contains(tile)) return;
+    final problem = town.roadProblem(n.i, n.j);
+    if (problem != null) {
+      if (_roadSaid != problem) {
+        _roadSaid = problem;
+        _roadTip?.call(problem);
+        ui.say(problem);
+      }
+      return;
+    }
+    town.roads.add(tile);
+    strokes.last.add(tile);
+    AuraHaptics.tap();
+  }
+
+  void _roadUp() {
+    final strokes = _road;
+    if (strokes == null || strokes.isEmpty || strokes.last.isEmpty) return;
+    _roadSaid = null;
+    _roadTip?.call('Nice road! Draw more, or tap Done.');
+    ui.say('Nice road!');
+  }
+
+  void _undoRoad() {
+    final strokes = _road;
+    if (strokes == null) return;
+    while (strokes.isNotEmpty && strokes.last.isEmpty) {
+      strokes.removeLast();
+    }
+    if (strokes.isEmpty) return;
+    town.roads.removeAll(strokes.removeLast());
+    _roadTip?.call('Drag your finger across the town to draw a road.');
+  }
+
+  // ── making a build bigger (the demo's ⬆ Make it bigger) ──
+
+  static String sizeStars(int size) => '${'★' * size}${'☆' * (3 - size)}';
+
+  /// A finished build's card: its size, About, and Make it bigger.
+  Future<void> _buildCard(Placed e, CatalogItem t) async {
+    final name = t.name.toLowerCase();
+    if (e.size >= 3) {
+      final line = 'The $name is as big as it gets! ${sizeStars(3)}';
+      ui.say('The $name is as big as it gets!');
+      final a = await ui.ask(line, const [
+        HelperBtn('About', BtnKind.white),
+        HelperBtn('OK', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      if (a == 0) await _learn(t);
+      return;
+    }
+    final line = 'The $name. Size ${sizeStars(e.size)}';
+    ui.say('The $name. Want to make it bigger?');
+    final a = await ui.ask(line, const [
+      HelperBtn('About', BtnKind.white),
+      HelperBtn('⬆ Make it bigger', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    if (a == 0) {
+      await _learn(t);
+      return;
+    }
+    await makeBigger(e, t);
+  }
+
+  /// Two of Benny's building questions, then the build grows a size.
+  Future<void> makeBigger(Placed e, CatalogItem t) async {
+    const job = TownJob(
+      id: 'bigger',
+      icon: '⬆',
+      title: 'Make it bigger',
+      place: 'With Benny the builder',
+      fromDay: 1,
+      who: 'Benny',
+      whoPic: '🧔',
+      questions: 2,
+    );
+    final qs = lastRound = jobRound(job, band, _random);
+    final done = Completer<JobRoundResult>();
+    ui.openSheet(
+      (_) => JobRoundSheet(
+        job: job,
+        questions: qs,
+        say: ui.say,
+        onDone: (r) {
+          if (!done.isCompleted) done.complete(r);
+        },
+      ),
+      tall: true,
+    );
+    final r = await done.future;
+    await ui.closeSheet();
+    if (r.left) {
+      const l = 'The building will wait. Tap it any time.';
+      ui.ask(l);
+      ui.say(l);
+      return;
+    }
+    e
+      ..size = math.min(3, e.size + 1)
+      ..grow = 0;
+    save();
+    await town.lookAt(e.i, e.j, e.w, e.h, toScale: 1.5, fy: 0.55, ms: 700);
+    await game.tweens.run(900, (k) => e.grow = Curves.easeOutBack.transform(k));
+    e.grow = 1;
+    _cheer();
+    ui
+      ..confetti += 1
+      ..change();
+    final line = e.size >= 3
+        ? 'Now the ${t.name.toLowerCase()} is as big as it gets!'
+        : 'The ${t.name.toLowerCase()} got bigger!';
+    ui.say(line);
+    await ui.ask(line, const [HelperBtn('Hooray!', BtnKind.yellow)]);
+    ui.hideHelper();
   }
 
   /// What the coins are for, when the child taps the coins plate.
@@ -2176,6 +2365,7 @@ class TownFlow {
   Future<void> _buildMenu() async {
     for (;;) {
       final pick = Completer<MenuPick?>();
+      var road = false;
       ui.openSheet(
         (_) => BuildMenuSheet(
           flow: this,
@@ -2183,11 +2373,16 @@ class TownFlow {
           onPick: (p) {
             if (!pick.isCompleted) pick.complete(p);
           },
+          onRoad: () {
+            road = true;
+            if (!pick.isCompleted) pick.complete(null);
+          },
         ),
         tall: true,
       );
       final e = await pick.future;
       await ui.closeSheet();
+      if (road) return drawRoad();
       if (e == null) return;
       _menuTab = e.tab;
       if (e.learn && !(await _learn(e.item))) continue;
@@ -2257,7 +2452,7 @@ class TownFlow {
     if (e.done) {
       final crop = content.cropOf(e.id);
       if (crop == null) {
-        await _learn(t);
+        await _buildCard(e, t);
       } else if (e.ready) {
         await _pick(e, t, crop);
       } else {
@@ -2370,6 +2565,7 @@ class TownFlow {
 
   /// A finger went down on the map while a building is being placed.
   void placePointerDown(Offset p) {
+    if (_road != null) return _roadAt(p, start: true);
     final g = town.placing;
     if (g == null || _placeDone == null) return;
     final n = town.tileAt(p);
@@ -2384,6 +2580,7 @@ class TownFlow {
   }
 
   void placePointerMove(Offset p) {
+    if (_road != null) return _roadAt(p);
     final g = town.placing, grab = _grab;
     if (g == null || grab == null) return;
     final n = town.tileAt(p);
@@ -2397,6 +2594,7 @@ class TownFlow {
   }
 
   void placePointerUp() {
+    if (_road != null) return _roadUp();
     if (_grab == null || town.placing == null) return;
     _grab = null;
     town.dragEnabled = true;

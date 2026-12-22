@@ -355,6 +355,12 @@ class Placed {
   /// 0..1 as the beds first take the place of the finished picture.
   double beds = 1;
 
+  /// How big it has been made (the demo's Make it bigger): 1 to 3.
+  int size = 1;
+
+  /// 0..1 as it grows to its new size.
+  double grow = 1;
+
   bool get ready => done && (crop ?? 0) >= 2;
 
   Offset get origin => iso(i * 4.0, j * 4.0);
@@ -420,6 +426,39 @@ class TownWorld {
   final List<_Prop> _props = [];
   bool _dressed = false;
   final List<Placed> placed = [];
+
+  /// The roads the child has drawn, by tile.
+  final roads = <(int, int)>{};
+
+  /// Why a road can't go on tile (i, j); null when it can.
+  String? roadProblem(int i, int j) {
+    if (!_onIsland(i, j) || _isRiver(i, j) || _isLake(i, j)) {
+      return 'Roads can’t go on water.';
+    }
+    if (_isBeach(i, j)) return 'Roads can’t go on the sand.';
+    if (_isPlot(i, j) ||
+        placed.any(
+          (t) => i >= t.i && i < t.i + t.w && j >= t.j && j < t.j + t.h,
+        )) {
+      return 'There’s a building there.';
+    }
+    if (_isLane(i, j)) return 'There’s a lane there already.';
+    return null;
+  }
+
+  void _renderRoads(Canvas canvas) {
+    if (roads.isEmpty) return;
+    final fill = flat(TownColors.path);
+    for (final (i, j) in roads) {
+      final a0 = i * 4.0 - 0.15, b0 = j * 4.0 - 0.15;
+      final a1 = a0 + 4.3, b1 = b0 + 4.3;
+      canvas.drawPath(
+        roundPoly([iso(a0, b0), iso(a1, b0), iso(a1, b1), iso(a0, b1)], 2),
+        fill,
+      );
+    }
+  }
+
   final List<_Construction> _sites = [];
   HouseSpec? _houseSpec;
 
@@ -842,6 +881,7 @@ class TownWorld {
             _isRiver(a, b) ||
             _isLake(a, b) ||
             _nearPlot(a, b) ||
+            roads.contains((a, b)) ||
             placed.any(
               (t) => a >= t.i && a < t.i + t.w && b >= t.j && b < t.j + t.h,
             )) {
@@ -1297,6 +1337,7 @@ class TownWorld {
     canvas.scale(scale);
 
     canvas.drawPicture(_ground);
+    _renderRoads(canvas);
     _renderRipples(canvas);
     final c = _calm == null ? 0.0 : _calmT;
     // the rest of the town: all there, fading, or gone while a build is on
@@ -1669,7 +1710,28 @@ class TownWorld {
     if (p.sprite.isEmpty) return;
     final crop = p.crop;
     if (crop == null || !p.done) {
-      sprites.draw(canvas, p.sprite, p.origin, 0.5, scaleY: p.scaleY);
+      // made bigger: taller and a little wider, and at the top size a
+      // flag on top
+      final k = p.done && p.size > 1
+          ? 1 + 0.14 * (p.size - 1 - (1 - p.grow))
+          : 1.0;
+      sprites.draw(canvas, p.sprite, p.origin, 0.5 * k, scaleY: p.scaleY);
+      if (p.done && p.size >= 3) {
+        final top = sprites.bounds(p.sprite, p.origin, 0.5 * k).topCenter;
+        final a = p.grow;
+        canvas.drawRect(
+          Rect.fromLTWH(top.dx - 0.8, top.dy - 16 * a, 1.6, 16 * a),
+          flat(TownColors.woodDk),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(top.dx + 0.8, top.dy - 16 * a)
+            ..lineTo(top.dx + 0.8 + 10 * a, top.dy - 12.5 * a)
+            ..lineTo(top.dx + 0.8, top.dy - 9 * a)
+            ..close(),
+          flat(const Color(0xFFE5574B)),
+        );
+      }
       return;
     }
     // a finished patch is its beds, as far as the crop has grown

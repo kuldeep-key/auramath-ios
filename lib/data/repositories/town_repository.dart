@@ -212,15 +212,30 @@ class TownRepository {
     });
   }
 
-  /// [state] with no town name or Level road, for a server from before
-  /// them; null if it has none to leave out.
-  static Map<String, Object?>? _withoutTown(Map<String, Object?> state) =>
-      !state.containsKey('town') && !state.containsKey('deeds')
-      ? null
-      : _earlier({
-          for (final e in state.entries)
-            if (e.key != 'town' && e.key != 'deeds') e.key: e.value,
-        });
+  /// [state] with no town name, Level road, roads or build sizes, for a
+  /// server from before them; null if it has none to leave out.
+  static Map<String, Object?>? _withoutTown(Map<String, Object?> state) {
+    const newer = {'town', 'deeds', 'roads'};
+    final placed = state['placed'];
+    final sized =
+        placed is List && placed.any((p) => p is Map && p.containsKey('size'));
+    if (!sized && !state.keys.any(newer.contains)) return null;
+    return _earlier({
+      for (final e in state.entries)
+        if (!newer.contains(e.key))
+          e.key: e.key == 'placed' && placed is List
+              ? [
+                  for (final p in placed)
+                    p is Map
+                        ? {
+                            for (final f in p.entries)
+                              if (f.key != 'size') f.key: f.value,
+                          }
+                        : p,
+                ]
+              : e.value,
+    });
+  }
 
   /// [state] with no word of today's rest or jobs, for a server from
   /// before the day had them; null if it has none to leave out.

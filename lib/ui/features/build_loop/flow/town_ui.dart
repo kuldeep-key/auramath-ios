@@ -488,6 +488,10 @@ class TownUi extends ChangeNotifier {
   int placeNudge = 0;
   VoidCallback? onPlaceBack, onPlaceHere;
 
+  /// The place bar's two buttons: Put back / Place here, or for a road
+  /// Undo / Done.
+  String placeBackLabel = 'Put back', placeHereLabel = 'Place here';
+
   // ── a build from the catalogue: where its picture and plate stand ──
   BuildStage? stage;
 

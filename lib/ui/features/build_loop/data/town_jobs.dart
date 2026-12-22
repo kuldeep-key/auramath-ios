@@ -399,6 +399,7 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
       final seq = [for (var k = 0; k < 4; k++) start + step * k];
       return _next(seq, step, 'house numbers');
     case 'land':
+    case 'bigger':
       // two steps, a little tricky (the demo's fence and tree problems)
       if (g == 4) {
         final rows = _in(r, 3, 5), each = _in(r, 4, 8), more = _in(r, 2, 9);

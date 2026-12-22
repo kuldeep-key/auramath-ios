@@ -837,7 +837,7 @@ class PlaceBar extends StatelessWidget {
               children: [
                 Expanded(
                   child: TownBtn(
-                    'Put back',
+                    ui.placeBackLabel,
                     kind: BtnKind.white,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     onTap: ui.onPlaceBack,
@@ -848,7 +848,7 @@ class PlaceBar extends StatelessWidget {
                   // "Place here" on a spot that does not fit still takes a
                   // tap: the bar nudges and the fox says why
                   child: TownBtn(
-                    'Place here',
+                    ui.placeHereLabel,
                     kind: ui.placeFits ? BtnKind.yellow : BtnKind.grey,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     onTap: ui.onPlaceHere,
