@@ -169,6 +169,15 @@ class TownFlow {
   /// land, night).
   final deeds = <String>{};
 
+  /// The deeds as the road shows them: those kept, and what the town
+  /// itself says was done (a town from before the road).
+  Set<String> get roadDeeds => {
+    ...deeds,
+    if (state.built.contains('B01')) 'house',
+    if (state.built.any((b) => b.startsWith('B02'))) 'home',
+    if (state.explored.length > 1) 'land',
+  };
+
   void _deed(String id) {
     if (deeds.add(id)) ui.change();
   }
@@ -522,7 +531,12 @@ class TownFlow {
   void tapMap(Offset p) {
     if (visiting) return;
     final hit = town.placedAt(p);
-    if (hit != null) {
+    final pin = hit == null ? town.jobPinAt(p) : null;
+    if (pin != null) {
+      // a job's pin (a build under the finger comes first)
+      final job = jobsToday.where((j) => j.id == pin).firstOrNull;
+      if (job != null) _only(() => _startJob(job));
+    } else if (hit != null) {
       _tapPlaced(hit);
     } else if (town.hitsPlot(p)) {
       final f = _onPlotTap;
@@ -628,8 +642,35 @@ class TownFlow {
     }
   }
 
+  /// The pins over today's jobs: up to four still to do, in free play.
+  void _syncPins() {
+    final show =
+        !visiting &&
+        _freePlay &&
+        !_busy &&
+        !ui.sheetOpen &&
+        !ui.building &&
+        !ui.placeBar &&
+        town.visible;
+    town.jobPinsVisible = show;
+    if (!show) return;
+    final want = [
+      for (final j in jobsToday)
+        if (!_jobsDone.contains(j.id) && j.id != 'land') j,
+    ].take(4).toList();
+    final ids = [for (final p in town.jobPins) p.id];
+    if (ids.length == want.length &&
+        [for (final j in want) j.id].every(ids.contains)) {
+      return;
+    }
+    town.jobPins = [
+      for (final j in want) (id: j.id, icon: j.icon, at: town.jobPlace(j.id)),
+    ];
+  }
+
   /// Every frame: what chrome shows depends on where the story is.
   void tick() {
+    _syncPins();
     final onTown = town.visible;
     // in free play too: the demo sent the child back to the house by way
     // of its own home screen, which the app's Home has replaced
@@ -890,7 +931,7 @@ class TownFlow {
     ui.openSheet(
       (_) => GoalsSheet(
         goals: list,
-        deeds: {...deeds},
+        deeds: roadDeeds,
         onCard: () {
           if (!done.isCompleted) done.complete(true);
         },
@@ -940,21 +981,73 @@ class TownFlow {
     if (deeds.contains('land') && buyLand) (icon: '🏆', name: 'Tricky Champ'),
   ];
 
+  /// The Scrapbook's stickers: a townsperson helped, once each.
+  List<({String pic, String who})> get stickers {
+    final seen = <String>{};
+    return [
+      for (final j in townJobs)
+        if (deeds.contains('job-${j.id}') && seen.add(j.who))
+          (pic: j.whoPic, who: j.who),
+    ];
+  }
+
+  /// The Monday that starts the week of [d].
+  static DateTime _weekOf(DateTime d) =>
+      DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+  /// This week's lanterns lit: a day in town each, up to four.
+  int get lanterns {
+    final from = _weekOf(_now());
+    final days = {
+      for (final v in visits)
+        if (!v.isBefore(from)) DateTime(v.year, v.month, v.day),
+    };
+    return math.min(4, days.length);
+  }
+
+  /// Four lanterns lit this week: a lantern festival, once a week, and 20
+  /// coins (the demo's).
+  @visibleForTesting
+  Future<void> runFestival() => _festival();
+
+  Future<void> _festival() async {
+    if (lanterns < 4) return;
+    final week = 'fest-${_ymd(_weekOf(_now()))}';
+    if (deeds.contains(week)) return;
+    deeds
+      ..removeWhere((d) => d.startsWith('fest-'))
+      ..add(week);
+    session.seeds += 20;
+    _cheer();
+    ui
+      ..confetti += 1
+      ..change();
+    save();
+    final line =
+        'All four lanterns are lit! It’s a lantern festival in $townName!';
+    ui.say(line);
+    await _countSeeds(20);
+    await ui.ask(line, const [HelperBtn('Hooray!', BtnKind.yellow)]);
+    ui.hideHelper();
+  }
+
   Future<void> mayorCard() async {
     final done = Completer<void>();
     ui.openSheet(
       (_) => MayorCardSheet(
         town: townName,
-        deeds: {...deeds},
+        deeds: roadDeeds,
         plants: plants,
         trophies: trophies,
+        stickers: stickers,
+        lanterns: lanterns,
         onOk: () {
           if (!done.isCompleted) done.complete();
         },
       ),
       tall: true,
     );
-    ui.say('${mayorTitle(deeds)}, Mayor of $townName.');
+    ui.say('${mayorTitle(roadDeeds)}, Mayor of $townName.');
     await done.future;
     await ui.closeSheet();
   }
@@ -993,6 +1086,10 @@ class TownFlow {
     final job = await picked.future;
     await ui.closeSheet();
     if (job == null) return;
+    await _startJob(job);
+  }
+
+  Future<void> _startJob(TownJob job) async {
     if (job.build) {
       await _buildMenu();
     } else if (job.id == 'land') {
@@ -1098,6 +1195,8 @@ class TownFlow {
     }
     _jobsDone.add(job.id);
     if (job.id == 'post') _deed('post');
+    // a sticker in the Scrapbook for the townsperson helped
+    _deed('job-${job.id}');
     session.seeds += 5;
     ui
       ..confetti += 1
@@ -2233,6 +2332,11 @@ class TownFlow {
       }
       _freePlay = true;
       _signsTalk = true;
+      if (!visiting) {
+        _busy = true;
+        await _festival();
+        _busy = false;
+      }
       if (morningJobs && !_briefed && _jobsDone.isEmpty) {
         _briefed = true;
         unawaited(_only(() => jobs(morning: true)));

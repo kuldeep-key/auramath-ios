@@ -120,6 +120,35 @@ void main() {
     await h.close();
   });
 
+  testWidgets('pins over today’s jobs: tap one and it starts; a done job '
+      'loses its pin', (tester) async {
+    final h = TownHarness(tester, 'jobs-pins');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    final town = h.game.town;
+    expect(town.jobPinsVisible, isTrue);
+    expect([for (final p in town.jobPins) p.id], ['home', 'post']);
+    await h.shot('pins');
+    final post = town.jobPins.firstWhere((p) => p.id == 'post');
+    final c = town.toScreen(post.at + const Offset(0, -24));
+    h.flow.tapMap(c);
+    await h.settle(500, 3);
+    expect(find.byKey(const ValueKey('job-question')), findsOneWidget);
+    expect(town.jobPinsVisible, isFalse);
+    for (var i = 0; i < 2; i++) {
+      for (final d in '${h.flow.lastRound![i].answer}'.split('')) {
+        await tester.tap(find.byKey(ValueKey('job-key-$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('job-check')));
+      await h.settle(600, 4);
+    }
+    await h.tap('Tick it off');
+    await h.settle(800, 6);
+    expect([for (final p in town.jobPins) p.id], ['home']);
+    await h.close();
+  });
+
   testWidgets('leaving a round early: the job waits', (tester) async {
     final h = await toJobs(tester, 'jobs-leave');
     await h.tap('Sort the post with Ollie');

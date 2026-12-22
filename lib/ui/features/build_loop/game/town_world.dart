@@ -427,6 +427,77 @@ class TownWorld {
   bool _dressed = false;
   final List<Placed> placed = [];
 
+  /// Today's jobs, a pin over each one's place (the demo's job pins).
+  List<({String id, String icon, Offset at})> jobPins = const [];
+  bool jobPinsVisible = false;
+  final _pinText = <String, TextPainter>{};
+
+  /// Where a job's pin stands, in world coordinates.
+  Offset jobPlace(String id) {
+    final a = (mayorPlot.i + 2) * 4.0, b = _crossLane * 4.0;
+    final square = iso(a + 2, b + 2);
+    return switch (id) {
+      'post' => plotCenter + const Offset(-26, -40),
+      'home' => square + const Offset(70, -10),
+      'bakery' => square + const Offset(-60, 6),
+      'market' => square + const Offset(-20, 34),
+      'station' => square + const Offset(40, 46),
+      'lane' => iso(a + 2, b - 14),
+      'queue' => square + const Offset(-90, 40),
+      _ => square,
+    };
+  }
+
+  /// The job whose pin is under screen point [p], if any.
+  String? jobPinAt(Offset p) {
+    if (!jobPinsVisible) return null;
+    final w = toWorld(p);
+    for (final pin in jobPins) {
+      final r = Rect.fromCenter(
+        center: pin.at + const Offset(0, -22),
+        width: 40,
+        height: 48,
+      );
+      if (_labelRect(r, pin.at).contains(w)) return pin.id;
+    }
+    return null;
+  }
+
+  void _renderPins(Canvas canvas) {
+    for (final (k, pin) in jobPins.indexed) {
+      _atLabelSize(canvas, pin.at, () {
+        final c = pin.at + Offset(0, -24 + math.sin(_t * 2.4 + k) * 3);
+        canvas.drawCircle(
+          c + const Offset(0, 2.5),
+          16,
+          flat(const Color(0xFFC98A2E)),
+        );
+        canvas.drawPath(
+          roundPoly([
+            c + const Offset(-6, 12),
+            c + const Offset(6, 12),
+            c + const Offset(0, 22),
+          ], 2),
+          flat(const Color(0xFFF4C04E)),
+        );
+        canvas.drawCircle(c, 16, flat(const Color(0xFFF4C04E)));
+        canvas.drawCircle(
+          c,
+          16,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = TownColors.white.withValues(alpha: 0.9),
+        );
+        final t = _pinText[pin.icon] ??= TextPainter(
+          text: TextSpan(text: pin.icon, style: const TextStyle(fontSize: 16)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        t.paint(canvas, c - Offset(t.width / 2, t.height / 2));
+      });
+    }
+  }
+
   /// The roads the child has drawn, by tile.
   final roads = <(int, int)>{};
 
@@ -1393,6 +1464,7 @@ class TownWorld {
         canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - c));
       }
       if (fogVisible) _renderFog(canvas);
+      if (jobPinsVisible) _renderPins(canvas);
       if (badgesVisible) {
         for (final b in _badges) {
           _atLabelSize(canvas, b.at, () => b.render(canvas));

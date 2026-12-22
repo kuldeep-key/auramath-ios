@@ -93,7 +93,16 @@ class MayorCardSheet extends StatelessWidget {
     required this.plants,
     required this.trophies,
     required this.onOk,
+    this.stickers = const [],
+    this.lanterns = 0,
   });
+
+  /// The Scrapbook: a sticker for each townsperson helped.
+  final List<({String pic, String who})> stickers;
+
+  /// This week's lanterns lit, 0 to 4: a lantern for each day in town.
+  /// Unlit ones are just waiting, never shown as missed.
+  final int lanterns;
 
   final String town;
   final Set<String> deeds;
@@ -177,6 +186,71 @@ class MayorCardSheet extends StatelessWidget {
                   '${plantPic(p.stage)} ${p.kind}',
                   style: Tk.text(15, weight: FontWeight.w800),
                 ),
+              ),
+          ],
+        ),
+      _section('This week’s lanterns'),
+      Semantics(
+        label: lanterns >= 4
+            ? 'All the lanterns are lit: a lantern festival!'
+            : 'Each day in town lights a lantern.',
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              for (var k = 0; k < 4; k++)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 300),
+                    opacity: k < lanterns ? 1 : 0.3,
+                    child: Text(
+                      '🏮',
+                      key: ValueKey('lantern-$k'),
+                      style: const TextStyle(fontSize: 28),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Text(
+                  lanterns >= 4
+                      ? 'Lantern festival!'
+                      : 'Each day in town lights one.',
+                  style: Tk.text(14, weight: FontWeight.w700, color: Tk.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      _section('My Scrapbook'),
+      if (stickers.isEmpty)
+        Text(
+          'Help someone in town to get your first sticker!',
+          style: Tk.text(15, weight: FontWeight.w700, color: Tk.muted),
+        )
+      else
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            for (final s in stickers)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Fv.butterSoft,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Fv.butterLip, width: 2),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(s.pic, style: const TextStyle(fontSize: 26)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(s.who, style: Tk.text(12, weight: FontWeight.w800)),
+                ],
               ),
           ],
         ),
