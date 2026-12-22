@@ -318,7 +318,41 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                   ),
                   wide: true,
                   onTap: _flying ? null : _go,
+                )
+              else if (info != null && info.night)
+                // who's playing: the town rests, and another child may
+                // have a turn (the demo's), switched by a grown-up
+                Container(
+                  key: const ValueKey('town-home-turn'),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: Fv.cardFace,
+                    borderRadius: BorderRadius.circular(Fv.rControl),
+                    boxShadow: Fv.cardShadow,
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Your town is resting now. Is it someone else’s turn?',
+                        textAlign: TextAlign.center,
+                        style: Fv.heading,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'A grown-up can switch players: hold Grown-ups at the '
+                        'top.',
+                        textAlign: TextAlign.center,
+                        style: Fv.small,
+                      ),
+                    ],
+                  ),
                 ),
+              const SizedBox(height: 12),
+              Text(
+                'Made with Julia’s tutoring approach',
+                textAlign: TextAlign.center,
+                style: Fv.small.copyWith(color: Colors.white),
+              ),
             ],
           ),
         ),

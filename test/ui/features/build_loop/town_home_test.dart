@@ -68,6 +68,12 @@ void main() {
     expect(find.text('Goodnight, Mayor! See you tomorrow.'), findsOneWidget);
     expect(find.textContaining('Fly down'), findsNothing);
     expect(find.textContaining('Keep going'), findsNothing);
+    // who's playing: another child may have a turn, with a grown-up
+    expect(
+      find.text('Your town is resting now. Is it someone else’s turn?'),
+      findsOneWidget,
+    );
+    expect(find.text('Made with Julia’s tutoring approach'), findsOneWidget);
   });
 
   testWidgets('the grown-ups’ key opens only on a 3 s hold', (tester) async {
