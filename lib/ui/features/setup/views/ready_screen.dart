@@ -86,13 +86,16 @@ class ReadyScreen extends StatelessWidget {
               AuraButton(
                 label: l.setupHandOver(name),
                 color: AuraButtonColor.blue,
-                onPressed: () => context.push(
-                  SetupPaths.withChild(
-                    Paths.setupLock,
-                    id: childId,
-                    name: name,
-                  ),
-                ),
+                // the town: the lock is set already, so this hands over
+                onPressed: () => town
+                    ? context.go(Paths.home)
+                    : context.push(
+                        SetupPaths.withChild(
+                          Paths.setupLock,
+                          id: childId,
+                          name: name,
+                        ),
+                      ),
               ),
               const SizedBox(height: 12),
               AuraButton(

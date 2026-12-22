@@ -49,6 +49,7 @@ class TownFlow {
     required this.onLeaveTown,
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
+    this.pickLook,
     this.restHalfway = false,
     this.morningJobs = false,
     this.buyLand = false,
@@ -79,6 +80,10 @@ class TownFlow {
   /// Family area, and is named so.
   final bool townIsHome;
   final Duration dayLength;
+
+  /// Opens the look picker and waits for it to close (the demo's mayor
+  /// maker comes after the welcome, before the town's name). Null: none.
+  final Future<void> Function()? pickLook;
 
   /// The day in two sittings (the v5 demo): halfway through, at a quiet
   /// moment, the child rests and comes back later to finish the day.
@@ -262,6 +267,11 @@ class TownFlow {
 
   static String _ymd(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// For a look round on a phone that has played today already: the day
+  /// starts again, so the town stays up.
+  @visibleForTesting
+  void startDayAfresh() => _playedBefore = 0;
 
   String _buildLabel(String id) =>
       id == 'B01' ? 'The mayor’s house' : content.item(id).name;
@@ -1499,6 +1509,10 @@ class TownFlow {
       const [HelperBtn('Let’s do it', BtnKind.yellow)],
     );
     ui.hideHelper();
+    if (pickLook case final pick?) {
+      ui.say('Every mayor looks different. Which one is you?');
+      await pick();
+    }
     await nameTown();
     await ui.ask(
       'Mayor of $townName! Every mayor needs a home. Let’s build yours.',

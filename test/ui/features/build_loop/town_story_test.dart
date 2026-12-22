@@ -171,10 +171,7 @@ void main() {
     await shot('learn');
     await tap('Place it');
     await settle(400, 4);
-    expect(
-      find.textContaining('The Lee family is moving to'),
-      findsWidgets,
-    );
+    expect(find.textContaining('The Lee family is moving to'), findsWidgets);
     expect(find.text('Place here'), findsOneWidget);
     await shot('placing');
     await tap('Place here');
@@ -202,10 +199,7 @@ void main() {
     await shot('cottage-finished');
     await settle(900, 6);
     // the new family moves in and says thank you
-    expect(
-      find.textContaining('The Lee family has moved in!'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('The Lee family has moved in!'), findsOneWidget);
     await tap('Welcome to town!');
     await settle(600, 4);
     await shot('town-with-cottage');

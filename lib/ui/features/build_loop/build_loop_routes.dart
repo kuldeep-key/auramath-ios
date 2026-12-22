@@ -110,6 +110,8 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             morningJobs: true,
             buyLand: true,
             firstDay: true,
+            // the demo's mayor maker: today's look picker, after the welcome
+            onPickLook: () => context.push(Paths.avatar),
             dayLength: day == null
                 ? const Duration(minutes: ChildSettings.defaultTownMinutes)
                 : Duration(seconds: day),

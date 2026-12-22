@@ -30,6 +30,7 @@ class TownScreen extends StatefulWidget {
   const TownScreen({
     super.key,
     required this.onHome,
+    this.onPickLook,
     this.repository,
     this.childId,
     this.band,
@@ -52,6 +53,9 @@ class TownScreen extends StatefulWidget {
   /// a grown-up looking in, back to where they came from. With [isHome],
   /// the grown-ups' way out instead: the Family area's lock.
   final VoidCallback onHome;
+
+  /// The look picker, after the welcome (null: none).
+  final Future<void> Function()? onPickLook;
 
   /// A grown-up looking at a child's town from the Family area: the
   /// child's name. The town is shown as it stands, to look round: no
@@ -225,6 +229,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
+      pickLook: widget.onPickLook,
       townIsHome: widget.isHome,
       saved: kept,
       onSave: repo == null || visiting

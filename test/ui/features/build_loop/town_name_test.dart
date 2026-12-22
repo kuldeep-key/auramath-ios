@@ -188,4 +188,25 @@ void main() {
       expect((sent.last['day']! as Map).containsKey('rested'), isFalse);
     },
   );
+
+  testWidgets('the mayor\'s look is picked after the welcome, before the '
+      'name (the demo)', (tester) async {
+    final h = TownHarness(tester, 'name-look');
+    final picked = <String>[];
+    await h.open(
+      onPickLook: () async {
+        // the welcome is over, and the town has no name yet
+        picked.add('look');
+        expect(find.text('Name your town'), findsNothing);
+      },
+    );
+    await h.settle(500, 3);
+    await h.tap('Hello!');
+    await h.tap('Me?!');
+    expect(picked, isEmpty);
+    await h.tap('Let’s do it');
+    await h.settle(500, 3);
+    expect(picked, ['look']);
+    expect(find.text('Name your town'), findsOneWidget);
+  });
 }

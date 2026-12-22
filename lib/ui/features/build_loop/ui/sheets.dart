@@ -460,11 +460,7 @@ class SunsetSheet extends StatelessWidget {
     if (built.isEmpty)
       (pic: '🏡', line: '$town had a cozy day.')
     else
-      (
-        pic: '🏠',
-        line:
-            'You built ${_and([for (final b in built) 'the ${b.toLowerCase()}'])}!',
-      ),
+      (pic: '🏠', line: 'You built ${_and([for (final b in built) _the(b)])}!'),
     (pic: '🌱', line: tomorrow),
   ];
 
@@ -1063,4 +1059,10 @@ class LearnSheet extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "the pond", and "the mayor's house" (not "the the").
+String _the(String name) {
+  final n = name.toLowerCase();
+  return n.startsWith('the ') ? n : 'the $n';
 }

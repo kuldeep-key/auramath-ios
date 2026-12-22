@@ -204,6 +204,13 @@ List<RouteBase> childRoutes(Deps deps) {
         : deps.looks.cached(id);
     for (final step in firstRunSteps) {
       if (!(look?.needsFirstRun.contains(step) ?? false)) continue;
+      // with the town on, as the v5 demo: the grown-up hands the phone
+      // straight to the town. No world, tutor or "Meet your tutor"; the
+      // look is picked in the town, after Grandpa Bramble's welcome.
+      if (deps.flags.on('build_loop')) {
+        await deps.looks.stepDone(id, step);
+        continue;
+      }
       switch (step) {
         case 'world' when !deps.journey.pickWorld:
         case 'tutor' when !deps.journey.pickTutor:

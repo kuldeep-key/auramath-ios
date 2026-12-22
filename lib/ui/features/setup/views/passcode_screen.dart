@@ -114,7 +114,17 @@ class _PasscodeScreenState extends State<PasscodeScreen> {
 
   Future<void> _handOver() async {
     await widget.deps.account.chooseChild(widget.childId);
-    if (mounted) context.go(Paths.home);
+    if (!mounted) return;
+    // the town: the lock came first, so "Pass the phone" is next
+    context.go(
+      widget.deps.flags.on('build_loop')
+          ? SetupPaths.withChild(
+              Paths.setupReady,
+              id: widget.childId,
+              name: widget.name,
+            )
+          : Paths.home,
+    );
   }
 
   @override

@@ -46,6 +46,7 @@ class TownHarness {
     bool restHalfway = false,
     bool buyLand = false,
     bool firstDay = false,
+    Future<void> Function()? onPickLook,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -82,6 +83,7 @@ class TownHarness {
                 visitOf: visitOf,
                 onHome: onHome ?? () {},
                 isHome: isHome,
+                onPickLook: onPickLook,
               ),
             ),
           ),
