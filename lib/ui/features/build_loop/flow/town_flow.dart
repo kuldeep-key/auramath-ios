@@ -17,6 +17,7 @@ import '../game/town_game.dart';
 import '../game/town_world.dart';
 import '../ui/build_stage.dart';
 import '../ui/job_round_sheet.dart';
+import '../ui/mayor_card_sheet.dart';
 import '../ui/name_town_sheet.dart';
 import '../ui/sheets.dart';
 import '../ui/site_check.dart';
@@ -164,6 +165,14 @@ class TownFlow {
   /// Today's rest has been taken (or is being taken).
   bool _rested = false;
 
+  /// The deeds on the Level road, for good (house, post, garden, home,
+  /// land, night).
+  final deeds = <String>{};
+
+  void _deed(String id) {
+    if (deeds.add(id)) ui.change();
+  }
+
   /// Today's jobs ticked off (the chief of staff's list).
   final _jobsDone = <String>{};
   bool _briefed = false;
@@ -297,6 +306,7 @@ class TownFlow {
         for (final b in _builds) {'id': b.id, 'at': b.at},
       ],
       'explored': state.explored.toList(),
+      if (deeds.isNotEmpty) 'deeds': deeds.toList(),
       if (skills.any) 'skills': skills.toJson(),
       'visits': [for (final v in visits) _ymd(v)],
       'day': {
@@ -362,6 +372,8 @@ class TownFlow {
       if (d != null) visits.add(DateTime(d.year, d.month, d.day));
     }
     state.explored.addAll((at<List>(j['explored']) ?? const []).whereType());
+    deeds.addAll((at<List>(j['deeds']) ?? const []).whereType<String>());
+
     for (final b in (at<List>(j['builds']) ?? const []).whereType<Map>()) {
       final id = b['id'], when = b['at'];
       if (id is String && when is num) {
@@ -695,6 +707,10 @@ class TownFlow {
     if (!visiting && !buyLand) {
       state.explored.addAll(content.openLands(state.built));
     }
+    // a town from before the road: what it has built says what it did
+    if (state.built.contains('B01')) deeds.add('house');
+    if (state.built.any((b) => b.startsWith('B02'))) deeds.add('home');
+    if (state.explored.length > 1) deeds.add('land');
     town.openSigns(state.explored, animate: false);
     if (visiting) {
       // no counts for a grown-up: the signs keep their hammers only
@@ -859,11 +875,75 @@ class TownFlow {
 
   Future<void> goals() async {
     final list = goalList;
-    final done = Completer<void>();
-    ui.openSheet((_) => GoalsSheet(goals: list, onOk: () => done.complete()));
+    final done = Completer<bool>();
+    ui.openSheet(
+      (_) => GoalsSheet(
+        goals: list,
+        deeds: {...deeds},
+        onCard: () {
+          if (!done.isCompleted) done.complete(true);
+        },
+        onOk: () {
+          if (!done.isCompleted) done.complete(false);
+        },
+      ),
+    );
     ui.say(
       'My goals. ${[for (final g in list) '${g.title}. ${g.line}'].join(' ')}',
     );
+    final card = await done.future;
+    await ui.closeSheet();
+    if (card) await mayorCard();
+  }
+
+  /// One plant for each kind of question the child has met: a sprout,
+  /// in flower a band up from their age's, golden two up.
+  List<Plant> get plants {
+    const names = {
+      'add': 'Adding',
+      'take': 'Taking away',
+      'two-step': 'Two steps',
+      'compare': 'Comparing',
+    };
+    final from = bandOrder.indexOf(band);
+    return [
+      for (final s in skills.toJson())
+        if (names[s['id']] case final kind?)
+          (
+            kind: kind,
+            stage: switch (bandOrder.indexOf('${s['band']}') - from) {
+              <= 0 => 'sprout',
+              1 => 'flower',
+              _ => 'golden',
+            },
+          ),
+    ];
+  }
+
+  /// Only the trophies earned: one not yet found is never shown as lost.
+  List<Trophy> get trophies => [
+    if (state.built.contains('B01')) (icon: '🧱', name: 'First Brick'),
+    if (state.built.length >= 3) (icon: '🔨', name: 'Busy Builder'),
+    if (state.explored.length > 1) (icon: '🧭', name: 'Land Explorer'),
+    if (visits.length >= 3) (icon: '🏮', name: 'Three Lanterns'),
+    if (deeds.contains('land') && buyLand) (icon: '🏆', name: 'Tricky Champ'),
+  ];
+
+  Future<void> mayorCard() async {
+    final done = Completer<void>();
+    ui.openSheet(
+      (_) => MayorCardSheet(
+        town: townName,
+        deeds: {...deeds},
+        plants: plants,
+        trophies: trophies,
+        onOk: () {
+          if (!done.isCompleted) done.complete();
+        },
+      ),
+      tall: true,
+    );
+    ui.say('${mayorTitle(deeds)}, Mayor of $townName.');
     await done.future;
     await ui.closeSheet();
   }
@@ -961,6 +1041,7 @@ class TownFlow {
     ui.seeds = session.seeds;
     state.explored.add(land);
     _jobsDone.add('land');
+    _deed('land');
     save();
     await town.lookAt(r.ai, r.aj, 1, 1, toScale: 1.4, fy: 0.45, ms: 900);
     town.openSigns(state.explored);
@@ -1005,6 +1086,7 @@ class TownFlow {
       return;
     }
     _jobsDone.add(job.id);
+    if (job.id == 'post') _deed('post');
     session.seeds += 5;
     ui
       ..confetti += 1
@@ -1866,6 +1948,8 @@ class TownFlow {
     await wait(400);
     line = 'Maria planted flowers all around your house. Welcome, Mayor!';
     ui.say(line);
+    _deed('garden');
+    save();
     await ui.ask(line, const [HelperBtn('Thank you, Maria!', BtnKind.yellow)]);
     ui.hideHelper();
 
@@ -1920,7 +2004,11 @@ class TownFlow {
   /// for good.
   void _finished(String id) {
     // a home for a new family is one of today's jobs
-    if (id.startsWith('B02')) _jobsDone.add('home');
+    if (id.startsWith('B02')) {
+      _jobsDone.add('home');
+      _deed('home');
+    }
+    if (id == 'B01') _deed('house');
     state.built.add(id);
     _builds.add((id: id, at: _now().millisecondsSinceEpoch));
     state.buildsDone = _builds.length;
@@ -2009,6 +2097,7 @@ class TownFlow {
     await done.future;
     await ui.closeSheet();
     _night = true;
+    _deed('night');
     save();
     ui
       ..goodnight = true

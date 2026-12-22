@@ -1,3 +1,4 @@
+import 'mayor_card_sheet.dart';
 import 'package:flutter/material.dart';
 
 import '../data/town_content.dart';
@@ -156,9 +157,21 @@ class BreakSheet extends StatelessWidget {
 /// My goals (the demo's Goals tab): what the town would love next, in
 /// words. No counts, no ticks to tally and no level (PAR-03, BAN-07).
 class GoalsSheet extends StatelessWidget {
-  const GoalsSheet({super.key, required this.goals, required this.onOk});
+  const GoalsSheet({
+    super.key,
+    required this.goals,
+    required this.onOk,
+    this.deeds = const {},
+    this.onCard,
+  });
   final List<({String icon, String title, String line})> goals;
   final VoidCallback onOk;
+
+  /// The Level road's lit stones.
+  final Set<String> deeds;
+
+  /// Opens the mayor card.
+  final VoidCallback? onCard;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -166,6 +179,10 @@ class GoalsSheet extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SheetTitle('My goals', bottom: 12),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: LevelRoad(deeds: deeds),
+      ),
       for (final g in goals)
         Semantics(
           container: true,
@@ -215,6 +232,16 @@ class GoalsSheet extends StatelessWidget {
           ),
         ),
       const SizedBox(height: 6),
+      if (onCard != null) ...[
+        TownBtn(
+          'My mayor card',
+          key: const ValueKey('goals-card'),
+          kind: BtnKind.white,
+          onTap: onCard,
+          wide: true,
+        ),
+        const SizedBox(height: 8),
+      ],
       TownBtn('Back to my town', onTap: onOk, wide: true),
     ],
   );

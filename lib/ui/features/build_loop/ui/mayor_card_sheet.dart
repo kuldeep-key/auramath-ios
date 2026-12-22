@@ -1,0 +1,208 @@
+import 'package:flutter/material.dart';
+
+import 'town_kit.dart';
+
+// The mayor card and the Level road (the v5 demo's goals screen), with
+// the child-safety rules over the demo: no level number, no "n of m
+// stones", no ranking, and nothing not yet earned looks like a loss.
+
+/// A deed on the Level road: each lights a stone.
+typedef Deed = ({String id, String icon, String label});
+
+const levelRoad = <Deed>[
+  (id: 'house', icon: '🏠', label: 'Your house'),
+  (id: 'post', icon: '📮', label: 'Helping Ollie'),
+  (id: 'garden', icon: '🌷', label: 'Maria’s garden'),
+  (id: 'home', icon: '🏡', label: 'A family home'),
+  (id: 'land', icon: '🧭', label: 'New land'),
+  (id: 'night', icon: '🌙', label: 'Saying goodnight'),
+];
+
+/// The mayor's title, from the deeds done: words, never a number.
+String mayorTitle(Set<String> deeds) {
+  final n = levelRoad.where((d) => deeds.contains(d.id)).length;
+  return n < 2
+      ? 'New mayor'
+      : n < 4
+      ? 'Busy mayor'
+      : n < 6
+      ? 'Builder mayor'
+      : 'Valley mayor';
+}
+
+/// A plant in the Learning Garden, one for each kind of question.
+typedef Plant = ({String kind, String stage});
+
+/// A trophy, earned.
+typedef Trophy = ({String icon, String name});
+
+/// The road: a stone for each deed, lit when done. An unlit stone is a
+/// soft dashed ring, not a grey "missing" one.
+class LevelRoad extends StatelessWidget {
+  const LevelRoad({super.key, required this.deeds});
+  final Set<String> deeds;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label:
+        'My Level road. ${[for (final d in levelRoad)
+          if (deeds.contains(d.id)) d.label].join(', ')}',
+    child: ExcludeSemantics(
+      child: Row(
+        children: [
+          for (final (i, d) in levelRoad.indexed) ...[
+            if (i > 0)
+              Expanded(
+                child: Container(
+                  height: 4,
+                  color: deeds.contains(d.id) ? Fv.butter : Fv.creamEdge,
+                ),
+              ),
+            AnimatedContainer(
+              key: ValueKey('stone-${d.id}'),
+              duration: const Duration(milliseconds: 300),
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: deeds.contains(d.id) ? Fv.butter : Fv.creamHi,
+                border: Border.all(
+                  color: deeds.contains(d.id) ? Fv.butterLip : Fv.creamEdge,
+                  width: 2.5,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 300),
+                opacity: deeds.contains(d.id) ? 1 : 0.35,
+                child: Text(d.icon, style: const TextStyle(fontSize: 20)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class MayorCardSheet extends StatelessWidget {
+  const MayorCardSheet({
+    super.key,
+    required this.town,
+    required this.deeds,
+    required this.plants,
+    required this.trophies,
+    required this.onOk,
+  });
+
+  final String town;
+  final Set<String> deeds;
+  final List<Plant> plants;
+  final List<Trophy> trophies;
+  final VoidCallback onOk;
+
+  static String plantPic(String stage) => switch (stage) {
+    'golden' => '🌻',
+    'flower' => '🌷',
+    _ => '🌱',
+  };
+
+  static String plantWord(String stage) => switch (stage) {
+    'golden' => 'golden',
+    'flower' => 'in flower',
+    _ => 'a sprout',
+  };
+
+  Widget _section(String title) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 8),
+    child: Text(title, style: Fv.label),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(
+              color: Fv.pictureWell,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Text('🙂', style: TextStyle(fontSize: 38)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(mayorTitle(deeds), style: Fv.title),
+                Text(
+                  'Mayor of $town',
+                  style: Tk.text(16, weight: FontWeight.w700, color: Tk.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      _section('My Level road'),
+      LevelRoad(deeds: deeds),
+      _section('My Learning Garden'),
+      if (plants.isEmpty)
+        Text(
+          'Your first seeds go in when you build.',
+          style: Tk.text(15, weight: FontWeight.w700, color: Tk.muted),
+        )
+      else
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final p in plants)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Fv.leafSoft,
+                  borderRadius: BorderRadius.circular(Fv.rKey),
+                ),
+                child: Text(
+                  '${plantPic(p.stage)} ${p.kind}',
+                  style: Tk.text(15, weight: FontWeight.w800),
+                ),
+              ),
+          ],
+        ),
+      _section('My trophies'),
+      if (trophies.isEmpty)
+        Text(
+          'Trophies are waiting to be found!',
+          style: Tk.text(15, weight: FontWeight.w700, color: Tk.muted),
+        )
+      else
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final t in trophies)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(t.icon, style: const TextStyle(fontSize: 32)),
+                  Text(t.name, style: Tk.text(13, weight: FontWeight.w800)),
+                ],
+              ),
+          ],
+        ),
+      const SizedBox(height: 16),
+      TownBtn('Back to my town', onTap: onOk, wide: true),
+    ],
+  );
+}

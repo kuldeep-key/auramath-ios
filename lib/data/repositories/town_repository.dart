@@ -212,14 +212,14 @@ class TownRepository {
     });
   }
 
-  /// [state] with no town name, for a server from before names; null if
-  /// it has none to leave out.
+  /// [state] with no town name or Level road, for a server from before
+  /// them; null if it has none to leave out.
   static Map<String, Object?>? _withoutTown(Map<String, Object?> state) =>
-      !state.containsKey('town')
+      !state.containsKey('town') && !state.containsKey('deeds')
       ? null
       : _earlier({
           for (final e in state.entries)
-            if (e.key != 'town') e.key: e.value,
+            if (e.key != 'town' && e.key != 'deeds') e.key: e.value,
         });
 
   /// [state] with no word of today's rest or jobs, for a server from
