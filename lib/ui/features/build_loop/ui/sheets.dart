@@ -43,11 +43,11 @@ class ChooseSheet extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 5),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF2F7FF),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Tk.blue, width: 3),
+            gradient: Fv.cardFace,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+            border: Border.all(color: Fv.leaf, width: 2.5),
             boxShadow: const [
-              BoxShadow(color: Color(0xFFC6D6FB), offset: Offset(0, 5)),
+              BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 4)),
             ],
           ),
           child: Row(
@@ -56,8 +56,8 @@ class ChooseSheet extends StatelessWidget {
                 width: 92,
                 height: 76,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDFF1D2),
-                  borderRadius: BorderRadius.circular(16),
+                  color: Fv.pictureWell,
+                  borderRadius: BorderRadius.circular(Fv.rKey),
                 ),
                 child: const CustomPaint(painter: _HouseIcon()),
               ),
@@ -177,12 +177,7 @@ class TownDaysSheet extends StatelessWidget {
         children: [
           Text(
             '$days',
-            style: Tk.text(
-              52,
-              weight: FontWeight.w900,
-              color: Tk.blue,
-              height: 1,
-            ),
+            style: Fv.display.copyWith(color: Fv.leaf, fontSize: 52, height: 1),
           ),
           const SizedBox(width: 10),
           Text(
@@ -195,35 +190,39 @@ class TownDaysSheet extends StatelessWidget {
       const SheetHeading('This week’s lanterns'),
       Semantics(
         label: '$lit of $total lanterns lit this week',
+        // the lanterns share the row: each up to 62 wide, narrower on a
+        // small phone
         child: Row(
           children: [
             for (var i = 0; i < total; i++)
-              Container(
-                width: 62,
-                height: 72,
-                margin: const EdgeInsets.only(right: 10),
-                decoration: BoxDecoration(
-                  color: i < lit
-                      ? const Color(0xFFFFF1C7)
-                      : const Color(0xFFEEF1F7),
-                  borderRadius: BorderRadius.circular(20),
-                  border: i < lit
-                      ? Border.all(color: Tk.yellow, width: 3)
-                      : null,
-                  boxShadow: i < lit
-                      ? const [
-                          BoxShadow(
-                            color: Color(0x73FFC531),
-                            blurRadius: 18,
-                            offset: Offset(0, 6),
-                          ),
-                        ]
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Opacity(
-                  opacity: i < lit ? 1 : 0.3,
-                  child: const Text('🏮', style: TextStyle(fontSize: 34)),
+              Flexible(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 62),
+                  height: 72,
+                  margin: EdgeInsets.only(right: i < total - 1 ? 10 : 0),
+                  decoration: BoxDecoration(
+                    color: i < lit ? Fv.butterSoft : Fv.creamEdge,
+                    borderRadius: BorderRadius.circular(Fv.rKey + 4),
+                    border: i < lit
+                        ? Border.all(color: Fv.butter, width: 2.5)
+                        : null,
+                    boxShadow: i < lit
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x73FFD45E),
+                              blurRadius: 18,
+                              offset: Offset(0, 6),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Opacity(
+                    opacity: i < lit ? 1 : 0.3,
+                    child: const FittedBox(
+                      child: Text('🏮', style: TextStyle(fontSize: 34)),
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -282,9 +281,9 @@ class NeighboursSheet extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: r.me ? const Color(0xFFFFF1C7) : const Color(0xFFF5F7FB),
-            borderRadius: BorderRadius.circular(18),
-            border: r.me ? Border.all(color: Tk.yellow, width: 3) : null,
+            color: r.me ? Fv.butterSoft : Fv.creamHi,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+            border: r.me ? Border.all(color: Fv.butter, width: 2.5) : null,
           ),
           child: Row(
             children: [
@@ -302,8 +301,8 @@ class NeighboursSheet extends StatelessWidget {
         margin: const EdgeInsets.only(top: 4, bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFEAF6EC),
-          borderRadius: BorderRadius.circular(18),
+          color: Fv.leafSoft,
+          borderRadius: BorderRadius.circular(Fv.rControl),
         ),
         child: Text.rich(
           TextSpan(
@@ -356,12 +355,12 @@ class SunsetSheet extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
-        color: warm ? const Color(0xFFFFF6DE) : const Color(0xFFF2F7FF),
-        borderRadius: BorderRadius.circular(20),
+        color: warm ? Fv.butterSoft : Fv.leafSoft,
+        borderRadius: BorderRadius.circular(Fv.rControl),
         boxShadow: [
           BoxShadow(
-            color: warm ? const Color(0xFFF1DFA9) : const Color(0xFFD6E2FA),
-            offset: const Offset(0, 4),
+            color: warm ? Fv.butterLip : Fv.leafRing,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -369,13 +368,8 @@ class SunsetSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title.toUpperCase(),
-            style: Tk.text(
-              14,
-              weight: FontWeight.w900,
-              color: warm ? const Color(0xFF9A6A00) : Tk.blueLip,
-              spacing: 0.7,
-            ),
+            title,
+            style: Fv.label.copyWith(color: warm ? Fv.amberLine : Fv.leafLip),
           ),
           const SizedBox(height: 8),
           Text(emoji, style: const TextStyle(fontSize: 34)),
@@ -454,20 +448,27 @@ class ReportSheet extends StatelessWidget {
     final bold = Tk.text(16, weight: FontWeight.w900, height: 1.4);
     TableRow row(List<String> cells, {bool head = false}) => TableRow(
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Tk.line)),
+        border: Border(bottom: BorderSide(color: Fv.creamLipStrong)),
       ),
       children: [
         for (final c in cells)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Text(
-              c,
-              style: Tk.text(
-                14,
-                weight: head ? FontWeight.w900 : FontWeight.w700,
-                height: 1.25,
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            // a heading is one word: it shrinks rather than breaks
+            child: head
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      c,
+                      maxLines: 1,
+                      style: Tk.text(14, weight: FontWeight.w900, height: 1.25),
+                    ),
+                  )
+                : Text(
+                    c,
+                    style: Tk.text(14, weight: FontWeight.w700, height: 1.25),
+                  ),
           ),
       ],
     );
@@ -589,7 +590,10 @@ class _Chip extends StatelessWidget {
       color: bg,
       borderRadius: BorderRadius.circular(999),
     ),
-    child: Text(text, style: Tk.text(13, color: fg, height: 1.2)),
+    child: Text(
+      text,
+      style: Fv.small.copyWith(color: fg, fontWeight: FontWeight.w800),
+    ),
   );
 }
 
@@ -616,23 +620,15 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
   Widget _chip(CatalogItem e) {
     final s = widget.flow.state;
     if (s.built.contains(e.id)) {
-      return const _Chip('✓ Built', Color(0xFF2F7D3E), Color(0xFFE3F5E6));
+      return const _Chip('✓ Built', Fv.leafLip, Fv.leafSoft);
     }
     if (s.onMap.contains(e.id)) {
-      return const _Chip('On the map', Tk.blueLip, Color(0xFFEEF3FF));
+      return const _Chip('On the map', Fv.ink2, Fv.creamEdge);
     }
     if (e.region == 'any' || s.explored.contains(e.region)) {
-      return _Chip(
-        '${e.pieces.length} pieces',
-        const Color(0xFF8A5E00),
-        const Color(0xFFFFF1C7),
-      );
+      return _Chip('${e.pieces.length} pieces', Fv.ink, Fv.butter);
     }
-    return _Chip(
-      'In ${regionNames[e.region]}',
-      Tk.muted,
-      const Color(0xFFF1F2F6),
-    );
+    return _Chip('In ${regionNames[e.region]}', Fv.ink2, Fv.creamEdge);
   }
 
   @override
@@ -666,16 +662,16 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
                       height: 48,
                       margin: const EdgeInsets.only(bottom: 3),
                       decoration: BoxDecoration(
-                        color: t.id == _tab ? Tk.blue : const Color(0xFFF2F5FB),
+                        gradient: t.id == _tab ? Fv.butterFace : Fv.cardFace,
                         borderRadius: BorderRadius.circular(999),
-                        boxShadow: t.id == _tab
-                            ? const [
-                                BoxShadow(
-                                  color: Tk.blueLip,
-                                  offset: Offset(0, 3),
-                                ),
-                              ]
-                            : null,
+                        boxShadow: [
+                          BoxShadow(
+                            color: t.id == _tab
+                                ? Fv.butterLip
+                                : Fv.creamLipStrong,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
                       alignment: Alignment.center,
                       child: FittedBox(
@@ -683,10 +679,7 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             '${t.icon} ${t.label}',
-                            style: Tk.text(
-                              16,
-                              color: t.id == _tab ? Colors.white : Tk.ink,
-                            ),
+                            style: Tk.text(16, color: Fv.ink),
                           ),
                         ),
                       ),
@@ -785,10 +778,13 @@ class _MenuCardState extends State<_MenuCard> {
           margin: const EdgeInsets.only(bottom: 4),
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F8EE),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(color: Color(0xFFDCE5CC), offset: Offset(0, 4)),
+            gradient: down ? Fv.butterFace : Fv.cardFace,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+            boxShadow: [
+              BoxShadow(
+                color: down ? Fv.butterLip : Fv.creamLipStrong,
+                offset: const Offset(0, 4),
+              ),
             ],
           ),
           child: Column(
@@ -848,7 +844,7 @@ class LearnSheet extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFDDF1FF), Color(0xFFCFEBB8)],
+              colors: [Fv.creamHi, Fv.pictureWell],
             ),
             borderRadius: BorderRadius.circular(24),
           ),

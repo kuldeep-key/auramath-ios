@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
+import 'package:auramath/ui/features/build_loop/ui/lesson_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
@@ -230,7 +231,12 @@ void main() {
     await go(false);
     await h.shot('big-and-patterned');
     expect(said, isEmpty);
-    await tester.tap(find.bySemanticsLabel('Read it to me'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(LessonPanel),
+        matching: find.bySemanticsLabel('Read it to me'),
+      ),
+    );
     await h.settle();
     expect(said, [h.flow.ui.stripText]);
     await h.close();

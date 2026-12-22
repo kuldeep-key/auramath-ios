@@ -725,7 +725,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                       child: AnimatedOpacity(
                         opacity: ui.wipe ? 1 : 0,
                         duration: const Duration(milliseconds: 160),
-                        child: const ColoredBox(color: Color(0xFFEAF4FF)),
+                        child: const ColoredBox(color: Fv.creamHi),
                       ),
                     ),
                     // the way in: the town's name, while the camera comes down

@@ -77,7 +77,7 @@ void main() {
     expect(p2.outcome, 'taught');
 
     // piece 3: take a break, then come back to it
-    await tester.tap(find.text('‹'));
+    await tester.tap(find.byKey(const ValueKey('lesson-back')));
     await h.settle();
     expect(find.text('Take a break?'), findsOneWidget);
     await h.shot('take-a-break');
@@ -192,7 +192,7 @@ void main() {
     await h.settle(700, 6);
     expect(h.flow.session.log.last.id, 'B03-H2');
     // a break leaves the carrots in the ground
-    await tester.tap(find.text('‹'));
+    await tester.tap(find.byKey(const ValueKey('lesson-back')));
     await h.settle();
     await h.tap('Back to town');
     await h.settle(600, 6);
@@ -244,12 +244,9 @@ void main() {
     await h.settle(800, 5);
 
     // walls: type the answer and Build
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byKey(const ValueKey('pad-rub')), findsOneWidget);
     await h.shot('typed-answer');
-    await tester.enterText(
-      find.byType(TextField),
-      '${h.game.site.truth.walls.round()}',
-    );
+    await _type(tester, h.game.site.truth.walls.round());
     await h.settle(200, 1);
     await h.tap('Build', exact: true);
     await h.settle(600, 8);
@@ -334,10 +331,7 @@ void main() {
     await h.settle(600, 5);
     await h.tap('A part');
     await h.settle(800, 5);
-    await tester.enterText(
-      find.byType(TextField),
-      '${h.game.site.truth.walls.round()}',
-    );
+    await _type(tester, h.game.site.truth.walls.round());
     await h.settle(200, 1);
     await h.tap('Build', exact: true);
     await h.settle(600, 8);
@@ -405,4 +399,12 @@ void main() {
     await h.tap('Next');
     await h.close();
   });
+}
+
+/// Types [n] on the lesson's number pad.
+Future<void> _type(WidgetTester tester, int n) async {
+  for (final d in '$n'.split('')) {
+    await tester.tap(find.byKey(ValueKey('pad-$d')));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }

@@ -150,13 +150,13 @@ void main() {
     await tap('Homes');
     await tap('Family cottage');
     await settle();
-    expect(find.text('You’ll work out'.toUpperCase()), findsOneWidget);
+    expect(find.text('You’ll work out'), findsOneWidget);
     await shot('learn');
     await tap('Place it');
     await settle(400, 4);
-    expect(find.text('✓ Place here'), findsOneWidget);
+    expect(find.text('Place here'), findsOneWidget);
     await shot('placing');
-    await tap('✓ Place here');
+    await tap('Place here');
     await settle(400, 3);
     expect(
       find.textContaining('Great spot for the family cottage'),

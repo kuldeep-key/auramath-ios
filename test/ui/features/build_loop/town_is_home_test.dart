@@ -182,11 +182,11 @@ void main() {
     // on the way down: high over the valley, the name over the map
     final t = h.game.town;
     expect(t.scale, lessThan(1.12));
-    expect(find.text('Sunny Meadow'), findsOneWidget);
+    expect(find.byKey(const ValueKey('town-arrival')), findsOneWidget);
     expect(find.text('Good morning, Mayor!'), findsOneWidget);
     await h.shot('arriving');
     await h.settle(500, 8);
-    expect(find.text('Sunny Meadow'), findsNothing);
+    expect(find.byKey(const ValueKey('town-arrival')), findsNothing);
     // chrome changing around it does not bring it back
     await h.tap('Town days');
     await h.settle();
@@ -359,7 +359,7 @@ void main() {
   testWidgets('a town to visit has no arrival title', (tester) async {
     final h = TownHarness(tester, 'visit-title');
     await h.open(startInTown: true);
-    expect(find.text('Sunny Meadow'), findsNothing);
+    expect(find.byKey(const ValueKey('town-arrival')), findsNothing);
     await h.close();
   });
 

@@ -1,6 +1,7 @@
 import 'package:auramath/data/services/voice.dart';
 import 'package:auramath/ui/core/parts/speak_button.dart';
 import 'package:auramath/ui/features/build_loop/flow/town_ui.dart';
+import 'package:auramath/ui/core/theme/farm_valley.dart';
 import 'package:auramath/ui/features/build_loop/ui/lesson_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const question = 'The wall is 3 m tall. How tall is the roof?';
   final words = question.split(' ');
-  const lit = Color(0xFFDCE7FF);
+  const lit = Fv.butterTop;
 
   /// The word lit now (its place in the question), or null.
   int? litWord(WidgetTester tester) {

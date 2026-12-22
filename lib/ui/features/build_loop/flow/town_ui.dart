@@ -13,7 +13,10 @@ import '../ui/build_stage.dart';
 // await the tap, open a sheet and await its close), so the story reads the
 // same here as there.
 
-enum BtnKind { yellow, white, small, grey }
+/// A button's kind in the farm valley kit: [yellow] is the main (green)
+/// button, [white] and [small] the second (cream) one, [butter] a pick,
+/// [grey] an off one. (The names are the v5 demo's.)
+enum BtnKind { yellow, white, small, grey, butter }
 
 class HelperBtn {
   const HelperBtn(this.label, [this.kind]);
