@@ -2191,7 +2191,16 @@ class TownFlow {
       if (e == null) return;
       _menuTab = e.tab;
       if (e.learn && !(await _learn(e.item))) continue;
+      if (e.item.id.startsWith('B02')) {
+        // a new family is coming: their home is the child's to place
+        final line =
+            'The ${nextFamily()} family is moving to $townName! Where should '
+            'their home go?';
+        ui.say(line);
+        _placeIntro = line;
+      }
       final t = await _place(e.item, e.from, e.drag);
+      _placeIntro = null;
       if (t == null) continue;
       final n = e.item;
       final r = town.addPlaced(n.id, n.art, t.i, t.j, n.tilesW, n.tilesH);
@@ -2212,6 +2221,18 @@ class TownFlow {
       if (a == 1) await _buildPlaced(r);
       return;
     }
+  }
+
+  /// What the placing bar says first, for a home a family is waiting for.
+  String? _placeIntro;
+
+  /// The families who move in, one for each new home (the demo's).
+  static const families = ['Lee', 'Okafor', 'Patel', 'Rossi', 'Nguyen'];
+
+  /// The family the next new home is for.
+  String nextFamily() {
+    final homes = state.built.where((b) => b.startsWith('B02')).length;
+    return families[homes % families.length];
   }
 
   Future<bool> _learn(CatalogItem e) async {
@@ -2305,7 +2326,7 @@ class TownFlow {
         ..placeTip = !buttons
             ? '👆 Drag it to a green spot'
             : ghost.fits
-            ? 'Here? Or drag it somewhere else.'
+            ? _placeIntro ?? 'Here? Or drag it somewhere else.'
             : 'It doesn’t fit there. Drag it to a green spot.'
         ..change();
     }
@@ -2456,11 +2477,23 @@ class TownFlow {
     final after = await _buildSteps(e, t);
     if (after != null) {
       state.onMap.remove(t.id);
+      final family = t.id.startsWith('B02') ? nextFamily() : null;
       _finished(t.id);
       save();
-      await ui.ask('The ${t.name.toLowerCase()} is finished! ${t.why}', const [
-        HelperBtn('Yay!', BtnKind.yellow),
-      ]);
+      if (family != null) {
+        final line =
+            'The $family family has moved in! “Thank you, Mayor! We love '
+            'our new home.”';
+        ui.say(line);
+        await ui.ask(line, const [
+          HelperBtn('Welcome to town!', BtnKind.yellow),
+        ]);
+      } else {
+        await ui.ask(
+          'The ${t.name.toLowerCase()} is finished! ${t.why}',
+          const [HelperBtn('Yay!', BtnKind.yellow)],
+        );
+      }
       ui.hideHelper();
       await after();
       town.fogVisible = true;
