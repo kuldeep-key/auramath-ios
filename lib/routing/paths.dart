@@ -83,6 +83,9 @@ abstract final class Paths {
   /// DEV SLICE (flag `build_loop`): the build-loop town, and one job.
   static const buildLoop = '/build-loop';
 
+  /// The child's Home with the town on: the sky, and the way down.
+  static const townHome = '/town-home';
+
   /// JRN-01: first run, at the first step still to answer.
   static const firstRun = '/first-run';
 

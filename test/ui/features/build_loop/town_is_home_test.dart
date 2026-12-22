@@ -5,6 +5,7 @@ import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
 import 'package:auramath/routing/paths.dart';
+import 'package:auramath/ui/features/build_loop/ui/town_home_screen.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_overlays.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
 import 'package:auramath/ui/features/child_home/views/home_screen.dart';
@@ -64,20 +65,44 @@ void main() {
     await tester.pump(const Duration(seconds: 8));
   }
 
-  testWidgets('the town on: Home is the town, with no Keep going', (
-    tester,
-  ) async {
+  testWidgets('the town on: Home is the sky over the town, with no Keep '
+      'going; its button flies down into the town', (tester) async {
     await boot(tester, Paths.home, town: true);
-    expect(find.byType(TownScreen), findsOneWidget);
+    expect(find.byType(TownHomeScreen), findsOneWidget);
     expect(find.byType(HomeScreen), findsNothing);
     expect(find.text('Keep going'), findsNothing);
     expect(find.text('My trail'), findsNothing);
+    await tester.tap(find.textContaining('Let’s fly in'));
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(TownScreen), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the town on: Home’s grown-ups key, held, goes to the '
+      'passcode and the Family area', (tester) async {
+    await boot(tester, Paths.home, town: true, stored: handedOver);
+    final key = find.byKey(const ValueKey('town-home-grown-ups'));
+    final g = await tester.startGesture(tester.getCenter(key));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await g.up();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    final pass = tester.widget<PasscodeScreen>(find.byType(PasscodeScreen));
+    expect(pass.to, Paths.grownUps);
     await close(tester);
   });
 
   testWidgets('the town on: the lock goes to the Family area, not by way of '
       'the picker', (tester) async {
-    await boot(tester, Paths.home, town: true, stored: handedOver);
+    await boot(tester, Paths.buildLoop, town: true, stored: handedOver);
     await tester.tap(find.byKey(const ValueKey('town-family')));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));
@@ -188,7 +213,7 @@ void main() {
     await h.settle(500, 8);
     expect(find.byKey(const ValueKey('town-arrival')), findsNothing);
     // chrome changing around it does not bring it back
-    await h.tap('Town days');
+    await h.tap('Build', exact: true);
     await h.settle();
     expect(find.text('Good morning, Mayor!'), findsNothing);
     await h.close();

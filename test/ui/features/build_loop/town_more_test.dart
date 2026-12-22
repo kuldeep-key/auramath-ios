@@ -16,14 +16,9 @@ void main() {
     await h.open(startInTown: true);
     await h.settle(500, 3);
 
-    await h.tap('Town days', exact: true);
-    expect(find.textContaining('in Sunny Meadow'), findsWidgets);
-    await h.shot('town-days');
-    await h.tap('OK', exact: true);
-    await h.tap('Neighbours', exact: true);
-    expect(find.text('Neighbour towns'), findsOneWidget);
-    await h.shot('neighbours');
-    await h.tap('OK', exact: true);
+    // no day count and no board of other towns for the child (V52-11)
+    expect(find.text('Town days'), findsNothing);
+    expect(find.text('Neighbours'), findsNothing);
 
     await h.tap('Build', exact: true);
     await h.tap('Farm');
@@ -202,11 +197,19 @@ void main() {
     await h.close();
   });
 
-  testWidgets('sunset, goodnight and the grown-ups’ report', (tester) async {
+  testWidgets('sunset, goodnight, and the hold goes on to the passcode', (
+    tester,
+  ) async {
     final h = TownHarness(tester, 'night');
-    await h.open(startInTown: true, dayLength: Duration.zero);
+    var gate = 0;
+    await h.open(
+      startInTown: true,
+      dayLength: Duration.zero,
+      onHome: () => gate++,
+    );
     await h.settle(500, 3);
-    expect(find.text('Sunset in Sunny Meadow'), findsOneWidget);
+    expect(find.text('Today in Sunny Meadow'), findsOneWidget);
+    expect(find.text('Time to rest, Mayor. See you tomorrow!'), findsOneWidget);
     await h.shot('sunset');
     await h.tap('Goodnight');
     await h.settle();
@@ -220,9 +223,10 @@ void main() {
     await h.settle();
     await g.up();
     await h.settle();
-    expect(find.text('Today in Sunny Meadow'), findsOneWidget);
-    await h.shot('report');
-    await h.tap('Done');
+    // never straight to a report: the hold leads to the grown-up gate
+    // (the passcode, then the Family area)
+    expect(gate, 1);
+    expect(find.text('Today in Sunny Meadow'), findsNothing);
     await h.close();
   });
 
@@ -232,7 +236,7 @@ void main() {
     final h = TownHarness(tester, 'bandc');
     await h.open(band: 'C', tryCheck: 'planks');
     await h.settle(500, 3);
-    await h.tap('Hello!');
+    await h.meet();
     await h.tap('Show me');
     await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
     await h.settle();
@@ -295,7 +299,7 @@ void main() {
     final h = TownHarness(tester, 'pegs');
     await h.open(tryCheck: 'pegs');
     await h.settle(500, 3);
-    await h.tap('Hello!');
+    await h.meet();
     await h.tap('Show me');
     await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
     await h.settle();
@@ -321,7 +325,7 @@ void main() {
 
   Future<void> typedWalls(TownHarness h, WidgetTester tester) async {
     await h.settle(500, 3);
-    await h.tap('Hello!');
+    await h.meet();
     await h.tap('Show me');
     await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
     await h.settle();

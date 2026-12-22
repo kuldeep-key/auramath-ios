@@ -1,0 +1,413 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../core/motion/motion.dart';
+import '../../../core/parts/speak_button.dart' show ReadAloud;
+import '../data/town_names.dart';
+import 'town_kit.dart';
+
+/// What the child's Home needs to know about their town.
+typedef TownHomeInfo = ({
+  /// The child's nickname, if the grown-up gave one.
+  String? nickname,
+
+  /// The town's name; null for a mayor who has not arrived yet.
+  String? town,
+
+  /// Night fell in town today: no play until tomorrow.
+  bool night,
+
+  /// Today's rest was taken, and the day is not over.
+  bool rested,
+});
+
+/// Reads the town as this phone keeps it: its name, and how today went.
+TownHomeInfo townHomeInfo(
+  Map<String, Object?>? state, {
+  String? nickname,
+  DateTime? now,
+}) {
+  if (state == null || state['introSeen'] != true) {
+    return (nickname: nickname, town: null, night: false, rested: false);
+  }
+  final id = state['town'];
+  final own = state['ownName'];
+  final name = id == ownTownId && own is String
+      ? own
+      : townNameOf(id is String ? id : null) ?? defaultTownName;
+  final day = state['day'];
+  final t = now ?? DateTime.now();
+  final today =
+      '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  final isToday = day is Map && day['date'] == today;
+  return (
+    nickname: nickname,
+    town: name,
+    night: isToday && day['night'] == true,
+    rested: isToday && day['rested'] == true && day['night'] != true,
+  );
+}
+
+/// The child's Home with the town on (the v5 demo's sky splash and home):
+/// the wordmark, a line that fits the moment, and one big button that
+/// flies down into the town. After goodnight there is no button: the town
+/// is asleep until tomorrow. The grown-ups' key is a people icon held for
+/// three seconds, never a padlock (BAN-05).
+class TownHomeScreen extends StatefulWidget {
+  const TownHomeScreen({
+    super.key,
+    required this.info,
+    required this.onGo,
+    required this.onGrownUps,
+  });
+
+  final Future<TownHomeInfo> Function() info;
+  final VoidCallback onGo;
+  final VoidCallback onGrownUps;
+
+  @override
+  State<TownHomeScreen> createState() => _TownHomeScreenState();
+}
+
+class _TownHomeScreenState extends State<TownHomeScreen>
+    with TickerProviderStateMixin {
+  TownHomeInfo? _info;
+  bool _flying = false;
+  late final AnimationController _hold =
+      AnimationController(vsync: this, duration: const Duration(seconds: 3))
+        ..addStatusListener((s) {
+          if (s == AnimationStatus.completed) {
+            _hold.value = 0;
+            widget.onGrownUps();
+          }
+        });
+  late final _fly = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    TownHomeInfo info;
+    try {
+      info = await widget.info();
+    } on Object {
+      info = (nickname: null, town: null, night: false, rested: false);
+    }
+    if (!mounted) return;
+    setState(() => _info = info);
+    final b = _button(info);
+    ReadAloud.maybeOf(
+      context,
+    )?.say(b == null ? _line(info) : '${_line(info)} Tap $b.');
+  }
+
+  @override
+  void dispose() {
+    _hold.dispose();
+    _fly.dispose();
+    super.dispose();
+  }
+
+  static String _mayor(TownHomeInfo i) =>
+      i.nickname == null || i.nickname!.isEmpty
+      ? 'Mayor'
+      : 'Mayor ${i.nickname}';
+
+  static String _line(TownHomeInfo i) {
+    if (i.town == null) return 'A little town that grows when you do math.';
+    if (i.night) return 'Goodnight, ${_mayor(i)}! See you tomorrow.';
+    if (i.rested) return 'The sun is still up in ${i.town}!';
+    return '${i.town} missed you, ${_mayor(i)}!';
+  }
+
+  static String? _button(TownHomeInfo i) {
+    if (i.town == null) return 'Let’s fly in';
+    if (i.night) return null;
+    if (i.rested) return 'Keep going';
+    return 'Fly down to my town';
+  }
+
+  Future<void> _go() async {
+    if (_flying) return;
+    setState(() => _flying = true);
+    if (!calmMotion(context)) await _fly.forward();
+    if (mounted) widget.onGo();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _info;
+    final pad = MediaQuery.paddingOf(context);
+    return Scaffold(
+      body: AnimatedBuilder(
+        animation: _fly,
+        builder: (context, child) {
+          final t = Curves.easeInCubic.transform(_fly.value);
+          // the camera drops towards the valley: the sky slides up and
+          // the hills grow
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFAED6E8), Color(0xFFE9F4F1)],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: -80,
+                right: -80,
+                bottom: -40 - 60 * t,
+                child: Transform.scale(
+                  scale: 1 + 0.6 * t,
+                  alignment: Alignment.bottomCenter,
+                  child: const _Hills(),
+                ),
+              ),
+              Opacity(
+                opacity: (1 - t * 1.6).clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, -120 * t),
+                  child: child,
+                ),
+              ),
+            ],
+          );
+        },
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, pad.top + 12, 20, pad.bottom + 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (info?.town != null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                        decoration: BoxDecoration(
+                          gradient: Fv.cardFace,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Fv.creamLipStrong,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: Fv.pictureWell,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: const Text(
+                                '🦊',
+                                style: TextStyle(fontSize: 20),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _mayor(info!),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Fv.label,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  _GrownUpsKey(hold: _hold),
+                ],
+              ),
+              const Spacer(),
+              // the mayor (the Mayor maker's look comes with it; the fox
+              // helper until then)
+              Center(
+                child: Container(
+                  width: 148,
+                  height: 148,
+                  decoration: BoxDecoration(
+                    color: Fv.pictureWell,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Fv.creamHi, width: 6),
+                    boxShadow: Fv.cardShadow,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('🦊', style: TextStyle(fontSize: 84)),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text('auramath', textAlign: TextAlign.center, style: Fv.wordmark),
+              const SizedBox(height: 18),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: info == null
+                    ? const SizedBox(height: 120, key: ValueKey('wait'))
+                    : Column(
+                        key: const ValueKey('ready'),
+                        children: [
+                          if (info.town != null)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.fromLTRB(18, 8, 18, 10),
+                              decoration: BoxDecoration(
+                                gradient: Fv.woodFace,
+                                borderRadius: BorderRadius.circular(Fv.rKey),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Fv.woodLip,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Text(info.town!, style: Fv.heading),
+                            ),
+                          Semantics(
+                            liveRegion: true,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: Fv.cardFace,
+                                borderRadius: BorderRadius.circular(
+                                  Fv.rControl,
+                                ),
+                                boxShadow: Fv.cardShadow,
+                              ),
+                              child: Text(
+                                _line(info),
+                                key: const ValueKey('town-home-line'),
+                                textAlign: TextAlign.center,
+                                style: Fv.speech,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+              const Spacer(flex: 3),
+              if (info != null && _button(info) != null)
+                TownBtn(
+                  _button(info)!,
+                  leading: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                  wide: true,
+                  onTap: _flying ? null : _go,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Soft clay hills at the foot of the sky.
+class _Hills extends StatelessWidget {
+  const _Hills();
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 260, child: CustomPaint(painter: _HillsPainter()));
+}
+
+class _HillsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    void hill(Color c, double top, double phase) {
+      final p = Path()..moveTo(0, h);
+      p.lineTo(0, top + 30 * phase);
+      p.cubicTo(w * 0.25, top - 40, w * 0.45, top + 40, w * 0.65, top);
+      p.cubicTo(w * 0.8, top - 30, w * 0.9, top + 10, w, top - 10 * phase);
+      p
+        ..lineTo(w, h)
+        ..close();
+      canvas.drawPath(p, Paint()..color = c);
+    }
+
+    hill(const Color(0xFFB9D98A), h * 0.15, 1);
+    hill(const Color(0xFF8CC363), h * 0.4, 0.4);
+    hill(const Color(0xFF6FAE4A), h * 0.62, -0.6);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// The grown-ups' key: hold for three seconds (a fill shows the hold).
+class _GrownUpsKey extends StatelessWidget {
+  const _GrownUpsKey({required this.hold});
+  final AnimationController hold;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'For grown-ups: press and hold for 3 seconds',
+    child: GestureDetector(
+      key: const ValueKey('town-home-grown-ups'),
+      onTapDown: (_) => hold.forward(from: 0),
+      onTapUp: (_) => hold.value = 0,
+      onTapCancel: () => hold.value = 0,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedBuilder(
+          animation: hold,
+          builder: (context, child) => Stack(
+            children: [
+              const Positioned.fill(child: ColoredBox(color: Fv.creamHi)),
+              Positioned.fill(
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: hold.value,
+                  child: const ColoredBox(color: Fv.butterSoft),
+                ),
+              ),
+              child!,
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.supervisor_account_rounded,
+                  size: 20,
+                  color: Fv.ink,
+                ),
+                const SizedBox(width: 6),
+                Text('Grown-ups', style: Fv.label),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

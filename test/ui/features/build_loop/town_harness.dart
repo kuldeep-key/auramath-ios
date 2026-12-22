@@ -43,6 +43,7 @@ class TownHarness {
     TownHelps? helps,
     void Function(String)? said,
     Future<int?> Function()? childAge,
+    bool restHalfway = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -69,6 +70,7 @@ class TownHarness {
                 helpsFor: helps == null ? null : () async => helps,
                 startInTown: startInTown,
                 dayLength: dayLength,
+                restHalfway: restHalfway,
                 tryCheck: tryCheck,
                 repository: repository,
                 childId: childId,
@@ -111,6 +113,26 @@ class TownHarness {
     expect(f, findsWidgets, reason: 'looking for "$text"');
     await tester.tap(f.last, warnIfMissed: false);
     await settle();
+  }
+
+  /// Grandpa Bramble's welcome and naming the town (the first sign), up
+  /// to "Every mayor needs a home".
+  Future<void> meet() async {
+    await tap('Hello!');
+    await tap('Me?!');
+    await tap('Let’s do it');
+    await tester.tap(
+      find
+          .byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('town-name-T'),
+          )
+          .first,
+    );
+    await settle();
+    await tap('That’s it!');
+    await settle(500, 3);
   }
 
   Future<void> tile(int v) async {

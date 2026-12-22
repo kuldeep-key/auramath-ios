@@ -360,7 +360,7 @@ List<RouteBase> childRoutes(Deps deps) {
         if (firstRun != null) return firstRun;
         if (await pendingBadgeDue()) return Paths.badgeWaiting;
         // the town is home: no Home screen, and no Welcome back before it
-        if (townIsHome()) return Paths.buildLoop;
+        if (townIsHome()) return Paths.townHome;
         return await progress.welcomeBackDue() ? Paths.welcomeBack : null;
       },
       pageBuilder: (context, s) => MotionPage(
@@ -885,7 +885,9 @@ List<RouteBase> childRoutes(Deps deps) {
           served: intro == null
               ? PartnerIntroRepository.lines(deps.pack.policyLines, const [])
               : [intro],
-          readAloud: deps.flags.on('read_aloud'),
+          // AI-07: the "I'm an AI" line always plays, even with the
+          // child's mute or the grown-up's read-aloud off
+          readAloud: true,
           figure: TutorFigure(
             tutorId: tutor.id,
             kind: tutor.kind,
@@ -896,7 +898,7 @@ List<RouteBase> childRoutes(Deps deps) {
           onSay: (text, {required tapped}) => speak(
             text,
             intro == null ? 'line.intro.hello' : 'line.tutor.intro',
-            tapped: tapped,
+            tapped: true,
           ),
           onStart: () async {
             await PartnerIntroRepository(

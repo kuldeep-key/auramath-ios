@@ -69,9 +69,26 @@ void main() {
 
     await settle(300, 8);
     await settle(500, 3);
-    expect(find.textContaining('Welcome to Sunny Meadow'), findsOneWidget);
+    expect(find.textContaining('Welcome to Maple Valley'), findsOneWidget);
     await shot('arrive');
     await tap('Hello!');
+    await tap('Me?!');
+    await tap('Let’s do it');
+    await shot('name');
+    await tester.tap(
+      find
+              .byKey(const ValueKey('town-name-T00'))
+              .hitTestable()
+              .evaluate()
+              .isEmpty
+          ? find
+                .byWidgetPredicate((w) => '${w.key}'.contains('town-name-T'))
+                .first
+          : find.byKey(const ValueKey('town-name-T00')),
+    );
+    await settle();
+    await tap('That’s it!');
+    await settle(500, 3);
     await tap('Show me');
     await shot('plot');
 

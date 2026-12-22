@@ -94,6 +94,9 @@ class Folk {
   /// A person (not a hen or a cow): people walk and stand, they do not hop.
   bool get person => art.startsWith('n-folk');
 
+  /// A cow: too heavy to hop.
+  bool get cow => art.startsWith('n-cow');
+
   // A walk, in world units and seconds. A unit is about nine px, and a
   // figure about twenty-three tall: a calm stroll, a short step, a moment
   // to get going and to slow, a rest at each end with a turn in it.
@@ -104,7 +107,10 @@ class Folk {
   /// - [face]: 1 as drawn, -1 turned round, between the two while turning;
   /// - [tilt]: its lean, in radians, about its feet;
   /// - [stride]: where the legs are in a step, 1 (as drawn) to -1 (the
-  ///   other leg forward); null for a figure whose legs do not move.
+  ///   other leg forward); null for a figure whose legs do not move;
+  /// - [art] the pose it mostly shows; [other], faded in by [mix] (0 to 1),
+  ///   the pose it is turning into or out of, so a change of pose is a
+  ///   cross-fade, never a jump.
   ({
     double wx,
     double wy,
@@ -113,6 +119,8 @@ class Folk {
     double tilt,
     double? stride,
     String art,
+    String? other,
+    double mix,
   })
   at(double t) {
     if (stroll > 0) return _walk(t);
@@ -128,19 +136,41 @@ class Folk {
         tilt: math.sin(t * 2.2 + phase) * (0.012 + 0.03 * wave),
         stride: null,
         art: art,
+        other: null,
+        mix: 0.0,
       );
     }
-    // an animal: a hop, every so often
+    // the second pose (a hen pecking, a cow grazing) comes and goes in
+    // about half a second each way
+    final s = math.sin(t * 0.45 + phase * 1.7);
+    final x = alt == null ? 0.0 : ((s - 0.25) / 0.2).clamp(0.0, 1.0);
+    final mix = x * x * (3 - 2 * x);
+    if (cow) {
+      // a cow is heavy: no hop, only a slow sway as it breathes and chews
+      return (
+        wx: wx,
+        wy: wy,
+        lift: 0.0,
+        face: 1,
+        tilt: math.sin(t * 0.9 + phase) * 0.018,
+        stride: null,
+        art: mix > 0.5 ? alt! : art,
+        other: mix > 0.5 ? art : alt,
+        mix: mix > 0.5 ? 1 - mix : mix,
+      );
+    }
+    // a hen: a hop now and then, only when it is not pecking
     final hop = math.pow(math.max(0.0, math.sin(t * 1.1 + phase)), 10) * 2.6;
-    final other = alt != null && math.sin(t * 0.45 + phase * 1.7) > 0.35;
     return (
       wx: wx,
       wy: wy,
-      lift: other ? 0.0 : hop.toDouble(),
+      lift: hop.toDouble() * (1 - mix),
       face: 1,
       tilt: 0,
       stride: null,
-      art: other ? alt! : art,
+      art: mix > 0.5 ? alt! : art,
+      other: mix > 0.5 ? art : alt,
+      mix: mix > 0.5 ? 1 - mix : mix,
     );
   }
 
@@ -155,6 +185,8 @@ class Folk {
     double tilt,
     double? stride,
     String art,
+    String? other,
+    double mix,
   })
   _walk(double t) {
     final length = stroll * 2;
@@ -199,6 +231,8 @@ class Folk {
       // standing, the feet are close together
       stride: c * k + 0.15 * (1 - k),
       art: art,
+      other: null,
+      mix: 0.0,
     );
   }
 }
@@ -415,7 +449,7 @@ class TownWorld {
   /// Whether the sign over a build left part-way says how far along it
   /// is ("2/4"). Off for a grown-up looking in: there the sign is only
   /// the hammer, as nothing in the Family area counts or scores (PAR-03).
-  bool tagCounts = true;
+  bool tagCounts = false;
   bool fogVisible = true;
   final _clouds = <List<double>>[]; // x, y, size
   late final List<_Badge> _badges = [for (final r in regions) _Badge(r)];
@@ -1474,6 +1508,11 @@ class TownWorld {
                 _folkShade,
               );
             }
+            // a change of pose fades from one picture into the other: in a
+            // layer of their own, added together, so where both cover the
+            // animal it stays solid rather than going see-through
+            final fading = now.other != null && now.mix > 0;
+            if (fading) canvas.saveLayer(null, Paint());
             sprites.drawFigure(
               canvas,
               now.art,
@@ -1483,7 +1522,21 @@ class TownWorld {
               tilt: now.tilt,
               stride: now.stride,
               rig: f.rig,
+              opacity: 1 - now.mix,
             );
+            if (fading) {
+              sprites.drawFigure(
+                canvas,
+                now.other!,
+                at + Offset(0, -now.lift),
+                0.5,
+                face: now.face,
+                tilt: now.tilt,
+                opacity: now.mix,
+                blend: BlendMode.plus,
+              );
+              canvas.restore();
+            }
           },
         ));
       }

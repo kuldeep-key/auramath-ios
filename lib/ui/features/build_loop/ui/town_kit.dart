@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../../data/services/sound_effects.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/farm_valley.dart';
 import '../flow/town_ui.dart';
 
@@ -76,7 +78,13 @@ class _PressableState extends State<Pressable> {
       onTapDown: widget.onTap == null ? null : (_) => _set(true),
       onTapUp: (_) => _set(false),
       onTapCancel: () => _set(false),
-      onTap: widget.onTap,
+      // every press is felt, as in the rest of the app
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              AuraHaptics.tap();
+              widget.onTap!();
+            },
       child: AnimatedSlide(
         duration: const Duration(milliseconds: 60),
         offset: Offset.zero,
@@ -167,7 +175,15 @@ class TownBtn extends StatelessWidget {
     const lipH = 4.0;
     final h = minHeight ?? (small ? 44.0 : (wide || tall ? 64.0 : 56.0));
     return Pressable(
-      onTap: onTap,
+      // the main buttons confirm with the app's soft blip; the second ones
+      // are silent (as AuraButton)
+      onTap:
+          onTap == null || !(kind == BtnKind.yellow || kind == BtnKind.butter)
+          ? onTap
+          : () {
+              AuraSound.tap();
+              onTap!();
+            },
       travel: lipH - 1,
       semanticLabel: child == null ? null : label,
       builder: (context, down) => Container(

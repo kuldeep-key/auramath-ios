@@ -15,26 +15,22 @@ import 'town_kit.dart';
 // ── HUD ──
 
 class _Plate extends StatelessWidget {
-  const _Plate({required this.child, this.label});
+  const _Plate({required this.child});
   final Widget child;
-  final String? label;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    child: Container(
-      height: 44,
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.fromLTRB(6, 0, 14, 0),
-      decoration: BoxDecoration(
-        gradient: Fv.cardFace,
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: const [
-          BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 4)),
-        ],
-      ),
-      child: child,
+  Widget build(BuildContext context) => Container(
+    height: 44,
+    margin: const EdgeInsets.only(bottom: 4),
+    padding: const EdgeInsets.fromLTRB(6, 0, 14, 0),
+    decoration: BoxDecoration(
+      gradient: Fv.cardFace,
+      borderRadius: BorderRadius.circular(999),
+      boxShadow: const [
+        BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 4)),
+      ],
     ),
+    child: child,
   );
 }
 
@@ -46,9 +42,13 @@ class TownHud extends StatelessWidget {
     required this.onLeave,
     this.visiting = false,
     this.isHome = false,
+    this.onCoins,
   });
   final TownUi ui;
   final VoidCallback onHome, onLeave;
+
+  /// A tap on the coins plate: the fox says what coins are for.
+  final VoidCallback? onCoins;
 
   /// A grown-up looking in: the keys only. The seeds and the growth bar
   /// are the child's own game, and read too much like a score here.
@@ -63,7 +63,7 @@ class TownHud extends StatelessWidget {
   // tall enough to hold the keys under the plates: a key outside its
   // parent's box is drawn but cannot be tapped
   Widget build(BuildContext context) => SizedBox(
-    height: 140,
+    height: 196,
     child: Stack(
       clipBehavior: Clip.none,
       children: [
@@ -71,23 +71,24 @@ class TownHud extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _Plate(
-                label: 'Seeds',
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const _Picture('🌱'),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${ui.seeds}',
-                      style: Fv.heading.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
+              // the coins as a picture, never a number (BLD-10, BAN-07);
+              // a tap says what they are for
+              Pressable(
+                onTap: onCoins,
+                travel: 2,
+                semanticLabel: 'Coins',
+                builder: (context, down) => _Plate(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _Picture('🪙'),
+                      const SizedBox(width: 8),
+                      Text('Coins', style: Fv.label),
+                    ],
+                  ),
                 ),
               ),
-              _TownPlate(growth: (ui.growth / 2).clamp(0.0, 1.0)),
+              _TownPlate(ui.townName),
             ],
           ),
         Positioned(
@@ -100,12 +101,24 @@ class TownHud extends StatelessWidget {
               onTap: onLeave,
               label: isHome ? 'For grown-ups' : 'Back',
               child: Icon(
-                isHome ? Icons.lock_rounded : Icons.chevron_left_rounded,
+                // never a padlock on a child's screen (BAN-05)
+                isHome
+                    ? Icons.supervisor_account_rounded
+                    : Icons.chevron_left_rounded,
                 size: isHome ? 24 : 30,
               ),
             ),
           ),
         ),
+        if (!visiting)
+          Positioned(
+            top: 120,
+            left: 0,
+            child: _Eased(
+              on: ui.tabBar,
+              child: _VoiceKey(ui: ui),
+            ),
+          ),
         Positioned(
           top: visiting ? 0 : 64,
           right: 0,
@@ -123,6 +136,38 @@ class TownHud extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// The child's own voice switch (the demo's "I'll read to you!"): with
+/// it off the fox is quiet, and a tap on the speaker still reads a line.
+class _VoiceKey extends StatelessWidget {
+  const _VoiceKey({required this.ui});
+  final TownUi ui;
+
+  @override
+  Widget build(BuildContext context) => TownIconBtn(
+    key: const ValueKey('town-voice'),
+    label: ui.readAloud
+        ? 'Voice on. Tap to turn it off'
+        : 'Voice off. Tap to turn it on',
+    onTap: () {
+      ui.readAloud = !ui.readAloud;
+      if (ui.readAloud) {
+        ui.say('I’ll read to you!');
+      } else {
+        ui.hush();
+      }
+      ui.notifyListeners();
+    },
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      child: Icon(
+        ui.readAloud ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+        key: ValueKey(ui.readAloud),
+        size: 26,
+      ),
     ),
   );
 }
@@ -147,15 +192,15 @@ class _Picture extends StatelessWidget {
   );
 }
 
-/// The town plate: the town's name on wood, with how far it has grown
-/// (the kit's progress bar). No number on it.
+/// The town plate: the town's name on wood. No number and no progress
+/// bar on it: the town itself shows how it has grown.
 class _TownPlate extends StatelessWidget {
-  const _TownPlate({required this.growth});
-  final double growth;
+  const _TownPlate(this.name);
+  final String name;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Sunny Meadow, town growth',
+    label: name,
     child: Container(
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
@@ -166,11 +211,7 @@ class _TownPlate extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('Sunny Meadow', style: Fv.label.copyWith(height: 1.15)),
-          const SizedBox(height: 5),
-          FvProgress(value: growth, width: 96),
-        ],
+        children: [Text(name, style: Fv.label.copyWith(height: 1.15))],
       ),
     ),
   );
@@ -406,54 +447,74 @@ class ZoomCtl extends StatelessWidget {
 }
 
 class TownTabBar extends StatelessWidget {
-  const TownTabBar({super.key, required this.flow, this.home = true});
+  const TownTabBar({
+    super.key,
+    required this.flow,
+    this.home = true,
+    this.point = false,
+  });
   final TownFlow flow;
+
+  /// Nothing tapped for a while: a hand bobs over Build, with the line.
+  final bool point;
 
   /// Whether there is a Home to go to. Not when the town is the app's
   /// home: the tab is left out (the lock on the map is the grown-ups' way
   /// out), and comes back by itself when the town is a place to visit.
   final bool home;
 
-  Widget _tab(IconData icon, String label, VoidCallback onTap) => Expanded(
-    child: Pressable(
-      onTap: onTap,
-      travel: 3,
-      semanticLabel: label,
-      builder: (context, down) => Container(
-        height: 56,
-        margin: EdgeInsets.only(bottom: down ? 1 : 4),
-        decoration: BoxDecoration(
-          gradient: down ? null : Fv.cardFace,
-          color: down ? Fv.butterSoft : null,
-          borderRadius: BorderRadius.circular(Fv.rKey),
-          boxShadow: [
-            BoxShadow(
-              color: Fv.creamLipStrong,
-              offset: Offset(0, down ? 1 : 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 24, color: Fv.ink),
-            const SizedBox(height: 2),
-            // one line, a little smaller where there is no room: on a
-            // narrow phone "Neighbors" broke in the middle of the word
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: Fv.small.copyWith(fontWeight: FontWeight.w800),
-                ),
+  Widget _tab(IconData icon, String label, VoidCallback onTap, {bool? hand}) =>
+      Expanded(
+        child: hand == null
+            ? _key(icon, label, onTap)
+            : Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.topCenter,
+                children: [
+                  _key(icon, label, onTap),
+                  Positioned(
+                    bottom: 62,
+                    child: IgnorePointer(child: _PointHand(on: hand)),
+                  ),
+                ],
+              ),
+      );
+
+  Widget _key(IconData icon, String label, VoidCallback onTap) => Pressable(
+    onTap: onTap,
+    travel: 3,
+    semanticLabel: label,
+    builder: (context, down) => Container(
+      height: 56,
+      margin: EdgeInsets.only(bottom: down ? 1 : 4),
+      decoration: BoxDecoration(
+        gradient: down ? null : Fv.cardFace,
+        color: down ? Fv.butterSoft : null,
+        borderRadius: BorderRadius.circular(Fv.rKey),
+        boxShadow: [
+          BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, down ? 1 : 4)),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 24, color: Fv.ink),
+          const SizedBox(height: 2),
+          // one line, a little smaller where there is no room: on a
+          // narrow phone "Neighbors" broke in the middle of the word
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: Fv.small.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -471,15 +532,92 @@ class TownTabBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _tab(Icons.handyman_rounded, 'Build', flow.tabBuild),
+          // no day count and no board of other towns on a child's screen
+          // (V52-11, STK-02): the menu is only what the child can do
+          _tab(Icons.menu_book_rounded, 'Goals', flow.tabGoals),
           const SizedBox(width: 8),
-          _tab(Icons.event_rounded, 'Town days', flow.tabDays),
-          const SizedBox(width: 8),
-          _tab(Icons.flag_rounded, 'Neighbours', flow.tabBoard),
+          _tab(Icons.handyman_rounded, 'Build', flow.tabBuild, hand: point),
           if (home) ...[
             const SizedBox(width: 8),
             _tab(Icons.home_rounded, 'Home', flow.tabHome),
           ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// The idle hand over Build: "Tap Build to keep going!" and a finger
+/// that bobs. Eases in and out; never takes a tap.
+class _PointHand extends StatefulWidget {
+  const _PointHand({required this.on});
+  final bool on;
+
+  @override
+  State<_PointHand> createState() => _PointHandState();
+}
+
+class _PointHandState extends State<_PointHand>
+    with SingleTickerProviderStateMixin {
+  late final _bob = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  void _sync() {
+    if (widget.on && !calmMotion(context)) {
+      if (!_bob.isAnimating) _bob.repeat(reverse: true);
+    } else {
+      _bob.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_PointHand old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _bob.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    key: const ValueKey('town-point-hand'),
+    opacity: widget.on ? 1 : 0,
+    duration: const Duration(milliseconds: 300),
+    child: AnimatedBuilder(
+      animation: _bob,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, -6 * Curves.easeInOut.transform(_bob.value)),
+        child: child,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              gradient: Fv.cardFace,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: Fv.cardShadow,
+            ),
+            child: Text(
+              'Tap Build to keep going!',
+              softWrap: false,
+              style: Fv.small.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const Text('👇', style: TextStyle(fontSize: 30, height: 1.1)),
         ],
       ),
     ),
@@ -872,7 +1010,7 @@ class SeedFloat extends StatelessWidget {
         ],
       );
     },
-    // the kit's reward tile: a picture, the number, one word
+    // the kit's reward tile: a picture and words, never a number (BLD-10)
     child: Container(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
       decoration: BoxDecoration(
@@ -885,8 +1023,7 @@ class SeedFloat extends StatelessWidget {
         children: [
           const _Picture('🌱', size: 36),
           const SizedBox(height: 4),
-          Text('+$seeds', style: Fv.answer),
-          Text('seeds', style: Fv.small.copyWith(color: Fv.ink2)),
+          Text('New seeds!', style: Fv.label),
         ],
       ),
     ),
@@ -1102,8 +1239,14 @@ class _ConfettiPainter extends CustomPainter {
 /// hello for the hour, over the map while the camera comes down, then
 /// gone. Looked at, never tapped.
 class Arrival extends StatefulWidget {
-  const Arrival({super.key, required this.safeTop, required this.hour});
+  const Arrival({
+    super.key,
+    required this.safeTop,
+    required this.hour,
+    this.town = 'Sunny Meadow',
+  });
   final double safeTop;
+  final String town;
 
   /// The hour of the day now (0..23), for the hello.
   final int hour;
@@ -1180,7 +1323,7 @@ class _ArrivalState extends State<Arrival> with SingleTickerProviderStateMixin {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    'Sunny Meadow',
+                    widget.town,
                     key: const ValueKey('town-arrival'),
                     maxLines: 1,
                     style: Fv.wordmark.copyWith(fontSize: 36, height: 1.2),
@@ -1212,7 +1355,13 @@ class Goodnight extends StatefulWidget {
     required this.onHold,
     required this.onHome,
     this.isHome = false,
+    this.town = 'Sunny Meadow',
+    this.resting = false,
   });
+  final String town;
+
+  /// The rest halfway through the day, not the night.
+  final bool resting;
   final double safeTop, safeBottom;
   final bool hidden;
   final VoidCallback onHold, onHome;
@@ -1281,9 +1430,19 @@ class _GoodnightState extends State<Goodnight>
                   children: [
                     const _Picture('🦊', size: 44),
                     const SizedBox(height: 8),
-                    Text('Goodnight, Mayor!', style: Fv.title),
+                    Text(
+                      widget.resting
+                          ? 'Rest time, Mayor!'
+                          : 'Goodnight, Mayor!',
+                      style: Fv.title,
+                    ),
                     const SizedBox(height: 4),
-                    Text('See you tomorrow in Sunny Meadow.', style: Fv.speech),
+                    Text(
+                      widget.resting
+                          ? 'Come back later to finish your day in ${widget.town}.'
+                          : '${widget.town} is going to sleep.',
+                      style: Fv.speech,
+                    ),
                   ],
                 ),
               ),
@@ -1359,7 +1518,7 @@ class _GoodnightState extends State<Goodnight>
                         children: [
                           Icon(
                             widget.isHome
-                                ? Icons.lock_rounded
+                                ? Icons.supervisor_account_rounded
                                 : Icons.home_rounded,
                             size: 18,
                             color: Fv.cream,

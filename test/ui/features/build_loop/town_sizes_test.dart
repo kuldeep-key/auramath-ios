@@ -26,7 +26,7 @@ void main() {
       await h.open(size: size, padding: padding);
       await h.settle(500, 3);
       await h.shot('arrive');
-      await h.tap('Hello!');
+      await h.meet();
       await h.tap('Show me');
       await h.tapPlot();
       await h.shot('choose');
@@ -54,7 +54,7 @@ void main() {
       await h.tap('OK!');
       await h.shot('free-play');
       // the menu's names stay whole, on one line each
-      for (final label in ['Build', 'Town days', 'Neighbours', 'Home']) {
+      for (final label in ['Goals', 'Build', 'Home']) {
         final box = tester.renderObject<RenderParagraph>(
           find.text(label, findRichText: true).last,
         );
@@ -102,12 +102,6 @@ void main() {
       await h.settle(600, 4);
 
       // the sheets
-      await h.tap('Town days', exact: true);
-      await h.shot('town-days');
-      await h.tap('OK', exact: true);
-      await h.tap('Neighbours', exact: true);
-      await h.shot('neighbours');
-      await h.tap('OK', exact: true);
       await h.shot('town');
       await h.close();
     });

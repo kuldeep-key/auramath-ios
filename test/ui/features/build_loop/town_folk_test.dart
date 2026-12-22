@@ -92,7 +92,7 @@ void main() {
     }
   });
 
-  test('the hens and cows still hop and change pose', () {
+  test('the hens still hop and change pose', () {
     final hen = folk.firstWhere((f) => f.art.startsWith('n-hen'));
     var hopped = false, posed = false;
     for (var t = 0.0; t < 60; t += 0.05) {
@@ -102,5 +102,39 @@ void main() {
     }
     expect(hopped, isTrue);
     expect(posed, isTrue);
+  });
+
+  test('a cow never hops; it grazes and looks up', () {
+    for (final cow in folk.where((f) => f.art.startsWith('n-cow'))) {
+      var grazed = false;
+      for (var t = 0.0; t < 60; t += 0.05) {
+        final n = cow.at(t);
+        expect(n.lift, 0);
+        if (n.art != cow.art) grazed = true;
+      }
+      expect(grazed, isTrue);
+    }
+  });
+
+  test('a change of pose fades over several frames, never in one', () {
+    for (final f in folk.where((f) => f.alt != null)) {
+      const dt = 1 / 60;
+      var fading = 0;
+      var last = f.at(0);
+      for (var t = dt; t < 60; t += dt) {
+        final n = f.at(t);
+        // what shows of each picture moves a little each frame
+        double shown(String k, ({String art, String? other, double mix}) x) =>
+            (x.art == k ? 1 - x.mix : 0) + (x.other == k ? x.mix : 0);
+        for (final k in [f.art, f.alt!]) {
+          final a = shown(k, (art: last.art, other: last.other, mix: last.mix));
+          final b = shown(k, (art: n.art, other: n.other, mix: n.mix));
+          expect((a - b).abs(), lessThan(0.15), reason: '${f.art} at $t');
+        }
+        if (n.mix > 0.05) fading++;
+        last = n;
+      }
+      expect(fading, greaterThan(0));
+    }
   });
 }

@@ -97,6 +97,12 @@ void main() {
     await settle(tester);
     // Meet: the tutor's introduction, filled from the world, no name
     expect(find.textContaining('you are the lead detective'), findsOneWidget);
+    // AI-07: the "I'm an AI" line plays by itself, even with read-aloud off
+    // (it is off by default)
+    expect(
+      voice.said.where((x) => x.contains('you are the lead detective')),
+      isNotEmpty,
+    );
     expect(find.textContaining('{'), findsNothing);
     expect(find.textContaining('Aarav'), findsNothing);
     await tester.tap(find.text("Let's start"));

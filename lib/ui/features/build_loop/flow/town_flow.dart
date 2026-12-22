@@ -4,7 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../../data/repositories/town_repository.dart';
+import '../../../../data/services/sound_effects.dart';
+import '../../../core/motion/motion.dart';
 import '../data/town_content.dart';
+import '../data/town_names.dart';
 import '../data/town_skill.dart';
 import '../game/build_site.dart';
 import '../game/gfx.dart';
@@ -12,6 +15,7 @@ import '../game/house_sprite.dart';
 import '../game/town_game.dart';
 import '../game/town_world.dart';
 import '../ui/build_stage.dart';
+import '../ui/name_town_sheet.dart';
 import '../ui/sheets.dart';
 import '../ui/site_check.dart';
 import 'town_ui.dart';
@@ -42,6 +46,7 @@ class TownFlow {
     required this.onLeaveTown,
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
+    this.restHalfway = false,
     this.offPiece = true,
     this.tryCheck,
     this.startInTown = false,
@@ -68,6 +73,10 @@ class TownFlow {
   /// Family area, and is named so.
   final bool townIsHome;
   final Duration dayLength;
+
+  /// The day in two sittings (the v5 demo): halfway through, at a quiet
+  /// moment, the child rests and comes back later to finish the day.
+  final bool restHalfway;
 
   /// For trying a site check out: carts, pegs or planks. It then comes
   /// before the roof of the mayor's house (which otherwise has none).
@@ -124,7 +133,21 @@ class TownFlow {
   /// which opens the town afresh: a new morning).
   VoidCallback? onNewDay;
   bool _night = false;
+
+  /// Today's rest has been taken (or is being taken).
+  bool _rested = false;
   bool _introSeen = false;
+
+  /// The picked sign's id, or [ownTownId]; null before a name is chosen
+  /// (and for a town from before names: Sunny Meadow).
+  String? _townId;
+
+  /// A name the child typed: kept on this phone only, never sent.
+  String? _ownName;
+
+  String get townName =>
+      (_townId == ownTownId ? _ownName : townNameOf(_townId)) ??
+      defaultTownName;
   final _builds = <({String id, int at})>[]; // every build finished
   final _builtIds = <String>[]; // today's
   HouseSpec? _savedHouse; // a house part-built on an earlier visit
@@ -159,7 +182,7 @@ class TownFlow {
   /// The app is back: town time runs on, and a new day is noticed.
   void resume() {
     if (!_started || _disposed) return;
-    _clock.start();
+    if (!ui.resting) _clock.start();
     checkDay();
   }
 
@@ -197,6 +220,9 @@ class TownFlow {
       'v': 1,
       'savedAt': _now().millisecondsSinceEpoch,
       'introSeen': _introSeen,
+      if (_townId != null) 'town': _townId,
+      // the phone's copy only: the repository leaves it out when sending
+      if (_townId == ownTownId && _ownName != null) 'ownName': _ownName,
       'seeds': session.seeds,
       'growth': ui.growth,
       'house': !done && _houseAt == 0 && _savedPieces == 0
@@ -236,6 +262,7 @@ class TownFlow {
         'date': _day ?? _ymd(_now()),
         'playedMs': math.min(_played.inMilliseconds, 86400000),
         'night': _night,
+        if (_rested) 'rested': true,
         'built': _builtIds,
       },
       'log': [
@@ -283,6 +310,9 @@ class TownFlow {
     T? at<T>(Object? v) => v is T ? v : null;
     double? num_(Object? v) => v is num ? v.toDouble() : null;
     _introSeen = j['introSeen'] == true;
+    _townId = at<String>(j['town']);
+    _ownName = at<String>(j['ownName']);
+    ui.townName = townName;
     session.seeds = at<num>(j['seeds'])?.toInt() ?? 0;
     ui.seeds = session.seeds;
     for (final v in at<List>(j['visits']) ?? const []) {
@@ -387,6 +417,7 @@ class TownFlow {
     if (day != null && day['date'] == _ymd(_now())) {
       _playedBefore = at<num>(day['playedMs'])?.toInt() ?? 0;
       _night = day['night'] == true;
+      _rested = day['rested'] == true;
       _builtIds.addAll((at<List>(day['built']) ?? const []).whereType());
       for (final l in (at<List>(j['log']) ?? const []).whereType<Map>()) {
         final id = l['id'];
@@ -701,6 +732,7 @@ class TownFlow {
   }
 
   void tabBuild() => _only(_buildMenu);
+  void tabGoals() => _only(goals);
   void tabDays() => _only(townDays);
   void tabBoard() => _only(neighbours);
   void tabHome() {
@@ -718,6 +750,63 @@ class TownFlow {
     onLeaveTown();
   }
 
+  /// The three goals for the town (the demo's My goals), in words only.
+  List<({String icon, String title, String line})> get goalList {
+    final homes = _builds.where((b) => b.id.startsWith('B02')).length;
+    final next = [
+      for (final e in regionNames.entries)
+        if (!state.explored.contains(e.key)) e.value,
+    ];
+    return [
+      (
+        icon: '🏡',
+        title: 'Give every new family a home',
+        line: switch (homes) {
+          0 => 'The first family is on its way.',
+          1 => 'One family moved in. More are coming!',
+          _ => 'Families moved in. More are coming!',
+        },
+      ),
+      (
+        icon: '👋',
+        title: 'Make friends with everyone in town',
+        line: 'Tap someone in town to say hello.',
+      ),
+      next.isEmpty
+          ? (
+              icon: '🌷',
+              title: 'Make your town the prettiest in the valley',
+              line: 'Build gardens and parks.',
+            )
+          : (
+              icon: '🧭',
+              title: 'Explore ${next.first}',
+              line: 'Keep building, and new land opens up.',
+            ),
+    ];
+  }
+
+  Future<void> goals() async {
+    final list = goalList;
+    final done = Completer<void>();
+    ui.openSheet((_) => GoalsSheet(goals: list, onOk: () => done.complete()));
+    ui.say(
+      'My goals. ${[for (final g in list) '${g.title}. ${g.line}'].join(' ')}',
+    );
+    await done.future;
+    await ui.closeSheet();
+  }
+
+  /// What the coins are for, when the child taps the coins plate.
+  void tapCoins() {
+    if (_busy || ui.building) return;
+    const line =
+        'These are your coins! You earn them with every build and game. '
+        'Save them for new things in your town.';
+    ui.ask(line);
+    ui.say(line);
+  }
+
   Future<void> townDays([int lanterns = 4]) async {
     final now = _now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
@@ -726,6 +815,7 @@ class TownFlow {
     final done = Completer<void>();
     ui.openSheet(
       (_) => TownDaysSheet(
+        town: townName,
         days: n,
         lit: lit,
         total: lanterns,
@@ -733,7 +823,7 @@ class TownFlow {
       ),
     );
     ui.say(
-      '$n ${n == 1 ? 'day' : 'days'} in Sunny Meadow. $lit of $lanterns lanterns are lit this week.',
+      '$n ${n == 1 ? 'day' : 'days'} in $townName. $lit of $lanterns lanterns are lit this week.',
     );
     await done.future;
     await ui.closeSheet();
@@ -767,7 +857,7 @@ class TownFlow {
     final all = [
       for (final t in v?.towns ?? const <({String name, int stars})>[])
         (name: t.name, stars: t.stars, me: false),
-      (name: 'Sunny Meadow', stars: stars, me: true),
+      (name: townName, stars: stars, me: true),
     ];
     // stable, highest first; our town wins a tie
     for (var i = 1; i < all.length; i++) {
@@ -792,9 +882,7 @@ class TownFlow {
         onOk: () => done.complete(),
       ),
     );
-    ui.say(
-      'Sunny Meadow has $stars ${stars == 1 ? 'star' : 'stars'} this week.',
-    );
+    ui.say('$townName has $stars ${stars == 1 ? 'star' : 'stars'} this week.');
     await done.future;
     await ui.closeSheet();
   }
@@ -809,17 +897,57 @@ class TownFlow {
 
   Future<void> _arrive() async {
     await wait(400);
-    await ui.ask('You’re here! The new mayor! Welcome to Sunny Meadow.', const [
-      HelperBtn('Hello!', BtnKind.yellow),
-    ]);
+    // Grandpa Bramble's welcome (the v5 demo's STORY-02 to 04)
     await ui.ask(
-      'Every mayor needs a home. Look, there’s a plot for your house!',
+      'Hello there! I’m Grandpa Bramble. Welcome to Maple Valley.',
+      const [HelperBtn('Hello!', BtnKind.yellow)],
+    );
+    await ui.ask(
+      'This valley has fields and a river, and people who need help, but '
+      'no mayor. They asked me to find someone kind and clever. I found you!',
+      const [HelperBtn('Me?!', BtnKind.yellow)],
+    );
+    await ui.ask(
+      'A mayor builds the town and helps its people. Every building needs '
+      'good math, and I’ll help you.',
+      const [HelperBtn('Let’s do it', BtnKind.yellow)],
+    );
+    ui.hideHelper();
+    await nameTown();
+    await ui.ask(
+      'Mayor of $townName! Every mayor needs a home. Let’s build yours.',
       const [HelperBtn('Show me', BtnKind.yellow)],
     );
     ui.hideHelper();
     _introSeen = true;
     save();
     await _toThePlot();
+  }
+
+  /// The child names the town: a sign, or their own.
+  Future<void> nameTown() async {
+    const line = 'Every town needs a name. Pick one, or make up your own!';
+    final done = Completer<void>();
+    ui.openSheet(
+      (_) => NameTownSheet(
+        names: [...townNames, if (band == 'D') ...olderTownNames],
+        random: _random,
+        say: ui.say,
+        onDone: (id, name) {
+          _townId = id;
+          _ownName = id == ownTownId ? name : null;
+          ui
+            ..townName = townName
+            ..change();
+          if (!done.isCompleted) done.complete();
+        },
+      ),
+    );
+    ui.say(line);
+    await done.future;
+    await ui.closeSheet();
+    _cheer();
+    save();
   }
 
   /// The plot glows and waits for a tap: for a new mayor after the hello,
@@ -1151,6 +1279,7 @@ class TownFlow {
       ui.decide(wholeOrPart(e), const ['The whole', 'A part']),
     );
     final right = t == 1;
+    _judged(right);
     _wholeOrPart.add(right);
     final line = right
         ? 'Yes! The ${e.parts[1].label} is a part. The ${e.wholeLabel} sits on top.'
@@ -1172,7 +1301,7 @@ class TownFlow {
       _strategies.add(e);
       final t = const {
         'hopped': 'Hopping on from the bigger part is quick!',
-        'bond': 'The bond shows the parts and the whole. Smart!',
+        'bond': 'The bond shows the parts and the whole.',
         'knew': 'You just knew it! That makes building fast.',
         'counted': 'You counted every step, and it fits!',
       }[e]!;
@@ -1314,6 +1443,7 @@ class TownFlow {
         ..closePanel()
         ..setPlate(HousePlate(e, i));
       final right = session.attempt(r, i);
+      _judged(right);
       if (right || offPiece) await site.place(key, i.toDouble());
       if (right) {
         session.finishPiece(r, false);
@@ -1385,6 +1515,7 @@ class TownFlow {
     final w = site.screen.width, h = site.screen.height;
     final t = safeTop + 10 + 40;
     await site.showOff(w / 2, h * 0.76, math.max(t, h * 0.3));
+    _cheer();
     ui
       ..confetti += 1
       ..finished = true
@@ -1420,16 +1551,36 @@ class TownFlow {
     save();
     await _countSeeds(10);
     final log = session.log;
-    final own = log.where((e) => e.outcome == 'clean' || e.outcome == 'fixed');
+    // "yourself" only when it is true: no hint asked for on that piece
+    final own = log.where(
+      (e) =>
+          (e.outcome == 'clean' || e.outcome == 'fixed') && e.hintsAsked == 0,
+    );
     await ui.ask(
       'Welcome home, Mayor! ${own.length == log.length
           ? 'You worked out the walls, the roof and the chimney yourself!'
-          : log.any((e) => e.outcome == 'fixed')
+          : log.any((e) => e.outcome == 'fixed' && e.hintsAsked == 0)
           ? 'You spotted a mistake and fixed it yourself!'
           : 'You built the whole house, step by step!'}',
       const [HelperBtn('Yay!', BtnKind.yellow)],
     );
     await _afterHouse();
+  }
+
+  /// What the child hears and feels when an answer is checked: a bright
+  /// note and a light tap for a right one (it follows the app's sound
+  /// setting). A miss is silent and still: the spec allows no sound sting
+  /// and no haptic on a wrong answer (WRG-01; J10, wrong answer).
+  void _judged(bool right) {
+    if (!right) return;
+    AuraSound.right();
+    AuraHaptics.snap();
+  }
+
+  /// A build finished, or a crop picked: the big moment.
+  void _cheer() {
+    AuraSound.celebrate();
+    AuraHaptics.win();
   }
 
   Future<void> _countSeeds(int n) async {
@@ -1477,7 +1628,14 @@ class TownFlow {
       return;
     }
     if (_played < dayLength) {
-      if (!arriving) {
+      if (arriving && _rested && restHalfway) {
+        // back from today's rest (the demo's RST-03)
+        await ui.ask(
+          'Welcome back, Mayor! The sun is still up. Let’s finish our day!',
+          const [HelperBtn('OK!', BtnKind.yellow)],
+        );
+        ui.hideHelper();
+      } else if (!arriving) {
         await ui.ask(
           'The sun is still high! Tap Build to choose what to make next.',
           const [HelperBtn('OK!', BtnKind.yellow)],
@@ -1487,13 +1645,17 @@ class TownFlow {
       _freePlay = true;
       _signsTalk = true;
       while (!_disposed && (_played < dayLength || _busy)) {
+        if (_restDue) {
+          await _rest();
+          return;
+        }
         await wait(1000);
       }
       if (_disposed) return;
       _freePlay = false;
       _busy = true;
       await ui.ask(
-        'It’s getting dark in Sunny Meadow. Time to rest, Mayor!',
+        'It’s getting dark in $townName. Time to rest, Mayor!',
         const [HelperBtn('OK', BtnKind.yellow)],
       );
       _busy = false;
@@ -1512,12 +1674,22 @@ class TownFlow {
     final done = Completer<void>();
     ui.openSheet(
       (_) => SunsetSheet(
+        town: townName,
         built: [for (final id in _builtIds) _buildLabel(id)],
         tomorrow: next.why,
         onGoodnight: () => done.complete(),
       ),
     );
-    ui.say('The sun is setting. Tomorrow: ${next.why}');
+    ui.say(
+      [
+        'Today in $townName.',
+        for (final l in SunsetSheet.linesFor(townName, [
+          for (final id in _builtIds) _buildLabel(id),
+        ], next.why))
+          l.line,
+        'Time to rest, Mayor. See you tomorrow!',
+      ].join(' '),
+    );
     await done.future;
     await ui.closeSheet();
     _night = true;
@@ -1528,6 +1700,42 @@ class TownFlow {
     ui.say('Goodnight, Mayor!');
   }
 
+  /// Halfway through the day, with nothing in hand: time for the rest.
+  bool get _restDue =>
+      restHalfway &&
+      !_rested &&
+      !_busy &&
+      _freePlay &&
+      _played * 2 >= dayLength &&
+      !ui.building &&
+      !ui.sheetOpen &&
+      !ui.placeBar &&
+      ui.helper == null;
+
+  /// The rest (the demo's split day): the sun stays up, the clock stops,
+  /// and the day goes on when the child comes back.
+  Future<void> _rest() async {
+    _busy = true;
+    _freePlay = false;
+    await ui.ask(
+      'Great work, Mayor! Let’s rest and finish the day later. '
+      'The town will keep the sun up for you.',
+      const [HelperBtn('Rest now', BtnKind.yellow)],
+    );
+    ui.hideHelper();
+    _rested = true;
+    _clock.stop();
+    save();
+    ui
+      ..resting = true
+      ..goodnight = true
+      ..change();
+    ui.say(
+      'Rest time, Mayor! Come back later to finish your day in $townName.',
+    );
+    _busy = false;
+  }
+
   /// The grown-ups' report (after holding the button for three seconds).
   Future<void> report() async {
     final done = Completer<void>();
@@ -1535,6 +1743,7 @@ class TownFlow {
       ..grown = true
       ..openSheet(
         (_) => ReportSheet(
+          town: townName,
           session: session,
           content: content,
           strategies: _strategies,
@@ -1707,6 +1916,8 @@ class TownFlow {
       }
       ..onPlaceHere = () {
         if (ghost.fits) {
+          AuraSound.snap();
+          AuraHaptics.snap();
           if (!done.isCompleted) done.complete((i: ghost.i, j: ghost.j));
         } else {
           ui
@@ -2135,6 +2346,7 @@ class TownFlow {
         ..crop = 0
         ..pick = 0
         ..picked += 1;
+      _cheer();
       ui
         ..confetti += 1
         ..change();
@@ -2159,6 +2371,7 @@ class TownFlow {
     }
     _restage = null;
     await forward();
+    _cheer();
     ui
       ..confetti += 1
       ..finished = true
@@ -2260,6 +2473,7 @@ class TownFlow {
       log.tries.add(t);
       ui.closePanel();
       model.choose(t);
+      _judged(t == e.answer);
       if (t == e.answer) {
         model.roll(t);
         if (log.tries.length > 1) log.outcome = 'fixed';
@@ -2319,6 +2533,7 @@ class TownFlow {
         for (var n = 0; n < right.length; n++) n,
       ].where((n) => got[n] != right[n]).firstOrNull;
       log.tries.add(got[k ?? 0]);
+      _judged(k == null);
       if (k == null) {
         if (log.tries.length > 1) log.outcome = 'fixed';
         await ui.ask('Yes! ${right.join(', ')}. Smallest to biggest.', const [
@@ -2369,6 +2584,7 @@ class TownFlow {
         );
         log.tries.add(t);
         ui.closePanel();
+        _judged(t == a);
         if (t == a) {
           model.drop(t, good: true);
           if (log.tries.length - tries > 1) log.outcome = 'fixed';
@@ -2446,6 +2662,7 @@ class TownFlow {
       );
       log.tries.add(v);
       ui.closePanel();
+      _judged(v == i);
       if (v == i) {
         model.total(v, done: true);
         if (log.tries.length > 1) log.outcome = 'fixed';

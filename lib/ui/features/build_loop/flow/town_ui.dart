@@ -180,9 +180,15 @@ class TownUi extends ChangeNotifier {
   bool sunset = false;
   bool grown = false;
   bool goodnight = false;
+
+  /// The rest halfway through the day: the night screen's look, with the
+  /// sun kept up for later ([goodnight] is true with it).
+  bool resting = false;
   bool get hudHidden => building || buildLite || sunset;
 
   // ── hud ──
+  /// The town's name: a sign the child picked, or one they typed.
+  String townName = 'Sunny Meadow';
   int seeds = 0;
   double growth = 0; // 0..2; the bar is full at 2
   bool homeBtn = false;
