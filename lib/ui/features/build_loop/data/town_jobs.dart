@@ -463,3 +463,89 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
   }
   return null;
 }
+
+/// The welcome basket (the v5 demo's placement): three questions with
+/// pictures (objects, ten frames, crates of 100) a step either side of
+/// the child's band. Every answer goes into the basket; none is put right.
+List<JobQuestion> basketRound(String band, math.Random r) {
+  final g = switch (band) {
+    'A' => 1,
+    'B' => 2,
+    'C' => 3,
+    _ => 4,
+  };
+  JobQuestion count() {
+    final n = _in(r, 4, 9);
+    return JobQuestion(
+      text: 'How many apples for the basket?',
+      answer: n,
+      hint: '',
+      steps: const [],
+      pic: _row('🍎', n),
+    );
+  }
+
+  JobQuestion frame() {
+    final n = _in(r, 11, 19);
+    return JobQuestion(
+      text: 'A full ten frame of eggs and ${n - 10} more. How many eggs?',
+      answer: n,
+      hint: '',
+      steps: const [],
+      pic: '${_row('🥚', 10)}  ${_row('🥚', n - 10)}',
+    );
+  }
+
+  JobQuestion tens() {
+    final t = _in(r, 2, 8), o = _in(r, 1, 9);
+    return JobQuestion(
+      text: '$t bags of 10 carrots and $o more. How many carrots?',
+      answer: t * 10 + o,
+      hint: '',
+      steps: const [],
+      pic: '${List.filled(t, '🛍️').join()}  ${_row('🥕', o)}',
+    );
+  }
+
+  JobQuestion crates() {
+    final h = _in(r, 2, 6), t = _in(r, 1, 9);
+    return JobQuestion(
+      text: '$h crates of 100 berries and $t bags of 10. How many berries?',
+      answer: h * 100 + t * 10,
+      hint: '',
+      steps: const [],
+      pic: '${List.filled(h, '📦').join()}  ${List.filled(t, '🛍️').join()}',
+    );
+  }
+
+  JobQuestion share() {
+    final b = _in(r, 3, 5), each = _in(r, 3, 8);
+    return JobQuestion(
+      text: '$b baskets with $each muffins in each. How many muffins?',
+      answer: b * each,
+      hint: '',
+      steps: const [],
+      pic: List.filled(b, '🧺').join(' '),
+    );
+  }
+
+  return switch (g) {
+    1 => [count(), frame(), tens()],
+    2 => [frame(), tens(), crates()],
+    3 => [tens(), crates(), share()],
+    _ => [crates(), share(), share()],
+  };
+}
+
+/// Where the basket says to start, a step either side: all right and each
+/// in under 12 seconds, up one; two or more wrong, down one; but two
+/// wrong in under a second and a half each is guessing, and says nothing.
+int basketStep(List<({bool right, int ms})> answers) {
+  final wrong = answers.where((a) => !a.right).toList();
+  if (wrong.length >= 2 && wrong.where((a) => a.ms < 1500).length >= 2) {
+    return 0;
+  }
+  if (wrong.isEmpty && answers.every((a) => a.ms < 12000)) return 1;
+  if (wrong.length >= 2) return -1;
+  return 0;
+}

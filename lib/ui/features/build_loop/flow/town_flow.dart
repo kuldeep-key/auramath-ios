@@ -51,6 +51,7 @@ class TownFlow {
     this.restHalfway = false,
     this.morningJobs = false,
     this.buyLand = false,
+    this.firstDay = false,
     this.offPiece = true,
     this.tryCheck,
     this.startInTown = false,
@@ -89,6 +90,10 @@ class TownFlow {
   /// New land is bought (the v5 demo): when its turn comes it is for
   /// sale, for coins and three tricky questions, instead of opening.
   final bool buyLand;
+
+  /// After the house, the demo's first day: the welcome basket, how it
+  /// felt, Ollie's post and Maria's garden.
+  final bool firstDay;
 
   /// What land costs, in coins (the demo's 25). Never shown as a number
   /// to the child (BLD-10): the fox says whether there are enough.
@@ -1775,7 +1780,101 @@ class TownFlow {
           : 'You built the whole house, step by step!'}',
       const [HelperBtn('Yay!', BtnKind.yellow)],
     );
+    if (firstDay) await _firstDay();
     await _afterHouse();
+  }
+
+  static const _basketJob = TownJob(
+    id: 'basket',
+    icon: '🧺',
+    title: 'Fill your welcome basket',
+    place: 'At your house',
+    fromDay: 1,
+    who: 'Bramble',
+    whoPic: '🦊',
+  );
+
+  /// Where the basket and the child's own word put the start, -1 to 1.
+  @visibleForTesting
+  int? placed;
+
+  @visibleForTesting
+  Future<void> runFirstDay() => _firstDay();
+
+  Future<void> _firstDay() async {
+    // the welcome basket: where to start, with nothing put right
+    var line = 'We made you a welcome basket, Mayor! Can you fill it?';
+    ui.say(line);
+    await ui.ask(line, const [HelperBtn('Let’s fill it!', BtnKind.yellow)]);
+    ui.hideHelper();
+    final answers = <({bool right, int ms})>[];
+    final qs = lastRound = basketRound(band, _random);
+    final filled = Completer<void>();
+    ui.openSheet(
+      (_) => JobRoundSheet(
+        job: _basketJob,
+        questions: qs,
+        basket: true,
+        say: ui.say,
+        onAnswer: (right, ms) => answers.add((right: right, ms: ms)),
+        onDone: (_) {
+          if (!filled.isCompleted) filled.complete();
+        },
+      ),
+      tall: true,
+    );
+    await filled.future;
+    await ui.closeSheet();
+
+    // how it felt: the child's own word nudges it too
+    line = 'How did that feel, Mayor?';
+    ui.say(line);
+    final felt = await ui.ask(line, const [
+      HelperBtn('Too easy', BtnKind.white),
+      HelperBtn('Just right', BtnKind.yellow),
+      HelperBtn('Tough', BtnKind.white),
+    ]);
+    final reply = switch (felt) {
+      0 => 'Ooh, a clever mayor! I’ll make the next ones a bit trickier.',
+      2 => 'Thanks for telling me! We’ll take it step by step.',
+      _ => 'Just right! Let’s keep it that way.',
+    };
+    ui.say(reply);
+    await ui.ask(reply, const [HelperBtn('OK!', BtnKind.yellow)]);
+    ui.hideHelper();
+    final step =
+        (basketStep(answers) +
+                (felt == 0
+                    ? 1
+                    : felt == 2
+                    ? -1
+                    : 0))
+            .clamp(-1, 1);
+    placed = step;
+    skills.nudge(step);
+    save();
+
+    // Ollie's post: a short round
+    line = 'Ollie the otter has the post! Can you help him sort it?';
+    ui.say(line);
+    await ui.ask(line, const [HelperBtn('Let’s sort it', BtnKind.yellow)]);
+    ui.hideHelper();
+    await _jobRound(townJobs.firstWhere((j) => j.id == 'post'));
+
+    // Maria's garden: a present, no maths
+    town.focusPlot();
+    await wait(400);
+    line = 'Maria planted flowers all around your house. Welcome, Mayor!';
+    ui.say(line);
+    await ui.ask(line, const [HelperBtn('Thank you, Maria!', BtnKind.yellow)]);
+    ui.hideHelper();
+
+    line = 'What a first day, Mayor! Now look around your town.';
+    ui.say(line);
+    await ui.ask(line, const [
+      HelperBtn('Look around my town', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
   }
 
   /// What the child hears and feels when an answer is checked: a bright

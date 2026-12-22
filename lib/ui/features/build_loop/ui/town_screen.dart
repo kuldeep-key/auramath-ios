@@ -40,6 +40,7 @@ class TownScreen extends StatefulWidget {
     this.restHalfway = false,
     this.morningJobs = false,
     this.buyLand = false,
+    this.firstDay = false,
     this.helpsFor,
     this.tryCheck,
     this.now,
@@ -87,6 +88,9 @@ class TownScreen extends StatefulWidget {
 
   /// New land is bought with coins and three tricky questions.
   final bool buyLand;
+
+  /// The demo's first day after the house: basket, post, garden.
+  final bool firstDay;
 
   /// The grown-up's settings for how the town speaks and looks; null: it
   /// reads everything aloud, at the usual sizes.
@@ -217,6 +221,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       restHalfway: widget.restHalfway,
       morningJobs: widget.morningJobs,
       buyLand: widget.buyLand,
+      firstDay: widget.firstDay,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,

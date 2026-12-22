@@ -45,6 +45,7 @@ class TownHarness {
     Future<int?> Function()? childAge,
     bool restHalfway = false,
     bool buyLand = false,
+    bool firstDay = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -73,6 +74,7 @@ class TownHarness {
                 dayLength: dayLength,
                 restHalfway: restHalfway,
                 buyLand: buyLand,
+                firstDay: firstDay,
                 tryCheck: tryCheck,
                 repository: repository,
                 childId: childId,

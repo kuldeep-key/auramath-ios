@@ -20,9 +20,16 @@ class JobRoundSheet extends StatefulWidget {
     required this.questions,
     required this.say,
     required this.onDone,
+    this.basket = false,
+    this.onAnswer,
   });
 
   final TownJob job;
+
+  /// The welcome basket: every answer goes in, none is put right, and
+  /// each is told to [onAnswer] with how long it took.
+  final bool basket;
+  final void Function(bool right, int ms)? onAnswer;
   final List<JobQuestion> questions;
   final void Function(String line) say;
   final void Function(JobRoundResult r) onDone;
@@ -39,6 +46,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
   String _typed = '';
   String? _line;
   _Phase _phase = _Phase.ask;
+  final _clock = Stopwatch()..start();
 
   static const _cheers = [
     'Yay! You got it!',
@@ -70,6 +78,11 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
 
   void _help() {
     if (_phase != _Phase.ask) return;
+    if (widget.basket) {
+      setState(() => _line = 'Give it a try! Every answer goes in the basket.');
+      widget.say(_line!);
+      return;
+    }
     setState(() => _line = 'Let’s look together. ${_q.hint} Take your time.');
     widget.say(_line!);
   }
@@ -77,6 +90,23 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
   Future<void> _check() async {
     if (_phase != _Phase.ask || _typed.isEmpty) return;
     final v = int.parse(_typed);
+    if (widget.basket) {
+      // never put right on screen: it all goes in the basket
+      final right = v == _q.answer;
+      widget.onAnswer?.call(right, _clock.elapsedMilliseconds);
+      AuraHaptics.snap();
+      final line = right
+          ? 'Into the basket!'
+          : 'Into the basket! We’ll practice that kind together.';
+      setState(() {
+        _phase = _Phase.right;
+        _line = line;
+      });
+      widget.say(line);
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      _nextQuestion();
+      return;
+    }
     if (v == _q.answer) {
       AuraSound.right();
       AuraHaptics.snap();
@@ -137,8 +167,10 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       AuraSound.celebrate();
       AuraHaptics.win();
       widget.say(
-        'Thank you, Mayor! ${widget.job.who} is over the moon! '
-        '${_endLine()}',
+        widget.basket
+            ? 'Your basket is full! Thank you, Mayor!'
+            : 'Thank you, Mayor! ${widget.job.who} is over the moon! '
+                  '${_endLine()}',
       );
       return;
     }
@@ -149,6 +181,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       _line = null;
       _phase = _Phase.ask;
     });
+    _clock.reset();
     widget.say(_q.text);
   }
 
@@ -238,6 +271,39 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
+    if (_phase == _Phase.end && widget.basket) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 8),
+          const Center(child: Text('🧺', style: TextStyle(fontSize: 64))),
+          const SizedBox(height: 8),
+          Text(
+            'Your basket is full!',
+            textAlign: TextAlign.center,
+            style: Fv.title,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Thank you, Mayor!',
+            textAlign: TextAlign.center,
+            style: Fv.speech,
+          ),
+          const SizedBox(height: 16),
+          TownBtn(
+            'Thank you!',
+            wide: true,
+            onTap: () => widget.onDone((
+              clean: _clean,
+              fixed: _fixed,
+              together: _together,
+              left: false,
+            )),
+          ),
+        ],
+      );
+    }
     if (_phase == _Phase.end) {
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -286,19 +352,21 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       children: [
         Row(
           children: [
-            TownIconBtn(
-              key: const ValueKey('job-back'),
-              label: 'Back to town',
-              size: 44,
-              onTap: () => widget.onDone((
-                clean: _clean,
-                fixed: _fixed,
-                together: _together,
-                left: true,
-              )),
-              child: const Icon(Icons.chevron_left_rounded, size: 28),
-            ),
-            const SizedBox(width: 10),
+            if (!widget.basket) ...[
+              TownIconBtn(
+                key: const ValueKey('job-back'),
+                label: 'Back to town',
+                size: 44,
+                onTap: () => widget.onDone((
+                  clean: _clean,
+                  fixed: _fixed,
+                  together: _together,
+                  left: true,
+                )),
+                child: const Icon(Icons.chevron_left_rounded, size: 28),
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(child: Text(job.title, maxLines: 2, style: Fv.heading)),
             _dots(),
           ],
@@ -354,7 +422,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: _phase == _Phase.right
+                      color: _phase == _Phase.right && !widget.basket
                           ? Fv.leafSoft
                           : Fv.butterSoft,
                       borderRadius: BorderRadius.circular(Fv.rControl),
@@ -391,7 +459,9 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
               color: Fv.creamHi,
               borderRadius: BorderRadius.circular(Fv.rControl),
               border: Border.all(
-                color: _phase == _Phase.right ? Fv.leaf : Fv.creamLipStrong,
+                color: _phase == _Phase.right && !widget.basket
+                    ? Fv.leaf
+                    : Fv.creamLipStrong,
                 width: 2.5,
               ),
             ),
