@@ -43,12 +43,16 @@ class TownHud extends StatelessWidget {
     this.visiting = false,
     this.isHome = false,
     this.onCoins,
+    this.onJobs,
   });
   final TownUi ui;
   final VoidCallback onHome, onLeave;
 
   /// A tap on the coins plate: the fox says what coins are for.
   final VoidCallback? onCoins;
+
+  /// The 📋 clipboard: today's jobs from the chief of staff.
+  final VoidCallback? onJobs;
 
   /// A grown-up looking in: the keys only. The seeds and the growth bar
   /// are the child's own game, and read too much like a score here.
@@ -119,8 +123,22 @@ class TownHud extends StatelessWidget {
               child: _VoiceKey(ui: ui),
             ),
           ),
+        if (!visiting && onJobs != null)
+          Positioned(
+            top: 60,
+            right: 0,
+            child: _Eased(
+              on: ui.tabBar,
+              child: TownIconBtn(
+                key: const ValueKey('town-jobs'),
+                onTap: onJobs,
+                label: 'Today’s jobs',
+                child: const Text('📋', style: TextStyle(fontSize: 26)),
+              ),
+            ),
+          ),
         Positioned(
-          top: visiting ? 0 : 64,
+          top: visiting ? 0 : (onJobs != null ? 124 : 64),
           right: 0,
           child: _Eased(
             on: ui.homeBtn,

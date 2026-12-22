@@ -222,6 +222,21 @@ class TownRepository {
             if (e.key != 'town') e.key: e.value,
         });
 
+  /// [state] with no word of today's rest or jobs, for a server from
+  /// before the day had them; null if it has none to leave out.
+  static Map<String, Object?>? _withoutRest(Map<String, Object?> state) {
+    const newer = {'rested', 'jobs'};
+    final day = state['day'];
+    if (day is! Map || !day.keys.any(newer.contains)) return null;
+    return _earlier({
+      ...state,
+      'day': {
+        for (final e in day.entries)
+          if (!newer.contains(e.key)) e.key: e.value,
+      },
+    });
+  }
+
   /// A moment earlier than this phone's copy, which has everything and so
   /// must stay the later one when the town is next opened here.
   static Map<String, Object?> _earlier(Map<String, Object?> state) => {
@@ -266,7 +281,10 @@ class TownRepository {
       // before, so the rest is still kept there; what was left out stays
       // on this phone, which is the later copy either way.
       final bare = e.status == 400
-          ? _withoutSkills(state) ?? _withoutCrops(state) ?? _withoutTown(state)
+          ? _withoutSkills(state) ??
+                _withoutCrops(state) ??
+                _withoutTown(state) ??
+                _withoutRest(state)
           : null;
       if (bare != null) return _send(childId, bare);
       debugPrint('town not saved to the server: $e');

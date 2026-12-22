@@ -7,6 +7,7 @@ import '../../../../data/repositories/town_repository.dart';
 import '../../../../data/services/sound_effects.dart';
 import '../../../core/motion/motion.dart';
 import '../data/town_content.dart';
+import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
 import '../game/build_site.dart';
@@ -15,6 +16,7 @@ import '../game/house_sprite.dart';
 import '../game/town_game.dart';
 import '../game/town_world.dart';
 import '../ui/build_stage.dart';
+import '../ui/job_round_sheet.dart';
 import '../ui/name_town_sheet.dart';
 import '../ui/sheets.dart';
 import '../ui/site_check.dart';
@@ -47,6 +49,8 @@ class TownFlow {
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
     this.restHalfway = false,
+    this.morningJobs = false,
+    this.buyLand = false,
     this.offPiece = true,
     this.tryCheck,
     this.startInTown = false,
@@ -77,6 +81,24 @@ class TownFlow {
   /// The day in two sittings (the v5 demo): halfway through, at a quiet
   /// moment, the child rests and comes back later to finish the day.
   final bool restHalfway;
+
+  /// The chief of staff's list opens by itself on the first free moment
+  /// of a visit while no job is done today (the v5 demo's morning brief).
+  final bool morningJobs;
+
+  /// New land is bought (the v5 demo): when its turn comes it is for
+  /// sale, for coins and three tricky questions, instead of opening.
+  final bool buyLand;
+
+  /// What land costs, in coins (the demo's 25). Never shown as a number
+  /// to the child (BLD-10): the fox says whether there are enough.
+  static const landPrice = 25;
+
+  /// Lands whose turn has come but are not bought yet.
+  Set<String> get forSale => buyLand
+      ? content.openLands(state.built).difference(state.explored)
+      : const {};
+  final _saleTold = <String>{};
 
   /// For trying a site check out: carts, pegs or planks. It then comes
   /// before the roof of the mayor's house (which otherwise has none).
@@ -136,6 +158,20 @@ class TownFlow {
 
   /// Today's rest has been taken (or is being taken).
   bool _rested = false;
+
+  /// Today's jobs ticked off (the chief of staff's list).
+  final _jobsDone = <String>{};
+  bool _briefed = false;
+
+  /// The town's day: 1 on the first day the child came, and on.
+  int get townDay => math.max(1, visits.length);
+
+  /// Buying land is a job only while some is for sale.
+  List<TownJob> get jobsToday => [
+    for (final j in jobsForDay(townDay))
+      if (j.id != 'land' || forSale.isNotEmpty || _jobsDone.contains('land')) j,
+  ];
+  Set<String> get jobsDone => {..._jobsDone};
   bool _introSeen = false;
 
   /// The picked sign's id, or [ownTownId]; null before a name is chosen
@@ -263,6 +299,7 @@ class TownFlow {
         'playedMs': math.min(_played.inMilliseconds, 86400000),
         'night': _night,
         if (_rested) 'rested': true,
+        if (_jobsDone.isNotEmpty) 'jobs': _jobsDone.toList(),
         'built': _builtIds,
       },
       'log': [
@@ -418,6 +455,7 @@ class TownFlow {
       _playedBefore = at<num>(day['playedMs'])?.toInt() ?? 0;
       _night = day['night'] == true;
       _rested = day['rested'] == true;
+      _jobsDone.addAll((at<List>(day['jobs']) ?? const []).whereType());
       _builtIds.addAll((at<List>(day['built']) ?? const []).whereType());
       for (final l in (at<List>(j['log']) ?? const []).whereType<Map>()) {
         final id = l['id'];
@@ -468,8 +506,19 @@ class TownFlow {
     }
   }
 
+  /// A tap on [land]'s sign, as a child's finger would (for tests).
+  @visibleForTesting
+  Future<void> tapSignOf(String land) =>
+      _tapSign(regions.firstWhere((r) => r.land == land));
+
   Future<void> _tapSign(Region r) async {
     if (!_signsTalk) return;
+    if (forSale.contains(r.land)) {
+      _signsTalk = false;
+      await _only(() => _buyLand(r));
+      _signsTalk = true;
+      return;
+    }
     _signsTalk = false;
     await ui.ask(_signLine(r), const [HelperBtn('OK', BtnKind.yellow)]);
     ui.hideHelper();
@@ -519,6 +568,21 @@ class TownFlow {
   /// A land whose turn has come opens: the camera goes to its sign, the
   /// sign changes, and the fox says what can be built now.
   Future<void> _openLands() async {
+    if (buyLand) {
+      // its turn has come: for sale, and the fox shows where
+      for (final land in forSale.difference(_saleTold)) {
+        _saleTold.add(land);
+        final r = regions.where((r) => r.land == land).firstOrNull;
+        if (r == null) continue;
+        await town.lookAt(r.ai, r.aj, 1, 1, toScale: 1.4, fy: 0.45, ms: 900);
+        final line =
+            'There’s land for sale: ${r.name}! Tap its sign to buy it.';
+        ui.say(line);
+        await ui.ask(line, const [HelperBtn('Yay!', BtnKind.yellow)]);
+        ui.hideHelper();
+      }
+      return;
+    }
     final fresh = content.openLands(state.built).difference(state.explored);
     if (fresh.isEmpty) return;
     state.explored.addAll(fresh);
@@ -623,7 +687,9 @@ class TownFlow {
     }
     _grow();
     // a town from before the lands opened catches up with what stands
-    if (!visiting) state.explored.addAll(content.openLands(state.built));
+    if (!visiting && !buyLand) {
+      state.explored.addAll(content.openLands(state.built));
+    }
     town.openSigns(state.explored, animate: false);
     if (visiting) {
       // no counts for a grown-up: the signs keep their hammers only
@@ -795,6 +861,151 @@ class TownFlow {
     );
     await done.future;
     await ui.closeSheet();
+  }
+
+  void tabJobs() => _only(jobs);
+
+  /// The chief of staff's list: tap a job to start it.
+  Future<void> jobs({bool morning = false}) async {
+    final list = jobsToday;
+    final picked = Completer<TownJob?>();
+    ui.openSheet(
+      (_) => JobsSheet(
+        jobs: list,
+        done: jobsDone,
+        morning: morning,
+        arriving: arrivesTomorrow(townDay),
+        onPick: (j) {
+          if (!picked.isCompleted) picked.complete(j);
+        },
+        onBack: () {
+          if (!picked.isCompleted) picked.complete(null);
+        },
+      ),
+    );
+    final allDone = list.every((j) => _jobsDone.contains(j.id));
+    ui.say(
+      [
+        JobsSheet.title(morning, allDone),
+        if (!allDone) ...[
+          for (final j in list)
+            if (!_jobsDone.contains(j.id)) '${j.title}.',
+          'Do them in any order. Tap a job to start.',
+        ],
+      ].join(' '),
+    );
+    final job = await picked.future;
+    await ui.closeSheet();
+    if (job == null) return;
+    if (job.build) {
+      await _buildMenu();
+    } else if (job.id == 'land') {
+      final land = forSale.firstOrNull;
+      final r = regions.where((r) => r.land == land).firstOrNull;
+      if (r != null) await _buyLand(r);
+    } else {
+      await _jobRound(job);
+    }
+  }
+
+  /// Buying [r]'s land: enough coins, then Benny's three tricky questions.
+  Future<void> _buyLand(Region r) async {
+    final land = r.land!;
+    if (session.seeds < landPrice) {
+      final line =
+          '${r.name} is for sale! You need more coins. Finish jobs to earn '
+          'them!';
+      ui.say(line);
+      await ui.ask(line, const [HelperBtn('OK', BtnKind.yellow)]);
+      ui.hideHelper();
+      return;
+    }
+    final line =
+        '${r.name} is for sale! Benny has 3 tricky questions. Answer them '
+        'to buy it!';
+    ui.say(line);
+    final go = await ui.ask(line, const [
+      HelperBtn('Not now', BtnKind.white),
+      HelperBtn('Buy it!', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    if (go != 1) return;
+    final job = townJobs.firstWhere((j) => j.id == 'land');
+    final done = Completer<JobRoundResult>();
+    final qs = lastRound = jobRound(job, band, _random);
+    ui.openSheet(
+      (_) => JobRoundSheet(
+        job: job,
+        questions: qs,
+        say: ui.say,
+        onDone: (res) {
+          if (!done.isCompleted) done.complete(res);
+        },
+      ),
+      tall: true,
+    );
+    final res = await done.future;
+    await ui.closeSheet();
+    if (res.left) {
+      final l = '${r.name} will still be for sale later.';
+      ui.ask(l);
+      ui.say(l);
+      return;
+    }
+    session.seeds -= landPrice;
+    ui.seeds = session.seeds;
+    state.explored.add(land);
+    _jobsDone.add('land');
+    save();
+    await town.lookAt(r.ai, r.aj, 1, 1, toScale: 1.4, fy: 0.45, ms: 900);
+    town.openSigns(state.explored);
+    _cheer();
+    ui
+      ..confetti += 1
+      ..change();
+    final yours =
+        '${r.name} is yours, Mayor! New buildings can go here now. '
+        '${_canBuild(land)}';
+    ui.say(yours);
+    await ui.ask(yours, const [HelperBtn('Hooray!', BtnKind.yellow)]);
+    ui.hideHelper();
+  }
+
+  /// A job round: three questions with the townsperson. Done, it is ticked
+  /// off, with coins and confetti; left early, the job waits.
+  /// The questions of the round now or last (for tests).
+  @visibleForTesting
+  List<JobQuestion>? lastRound;
+
+  Future<void> _jobRound(TownJob job) async {
+    final qs = lastRound = jobRound(job, band, _random);
+    final done = Completer<JobRoundResult>();
+    ui.openSheet(
+      (_) => JobRoundSheet(
+        job: job,
+        questions: qs,
+        say: ui.say,
+        onDone: (r) {
+          if (!done.isCompleted) done.complete(r);
+        },
+      ),
+      tall: true,
+    );
+    final r = await done.future;
+    await ui.closeSheet();
+    if (r.left) {
+      final line = '${job.who} will wait for you.';
+      ui.ask(line);
+      ui.say(line);
+      return;
+    }
+    _jobsDone.add(job.id);
+    session.seeds += 5;
+    ui
+      ..confetti += 1
+      ..change();
+    save();
+    await _countSeeds(5);
   }
 
   /// What the coins are for, when the child taps the coins plate.
@@ -1609,6 +1820,8 @@ class TownFlow {
   /// A build is finished: it counts for today, for the week's stars, and
   /// for good.
   void _finished(String id) {
+    // a home for a new family is one of today's jobs
+    if (id.startsWith('B02')) _jobsDone.add('home');
     state.built.add(id);
     _builds.add((id: id, at: _now().millisecondsSinceEpoch));
     state.buildsDone = _builds.length;
@@ -1644,6 +1857,10 @@ class TownFlow {
       }
       _freePlay = true;
       _signsTalk = true;
+      if (morningJobs && !_briefed && _jobsDone.isEmpty) {
+        _briefed = true;
+        unawaited(_only(() => jobs(morning: true)));
+      }
       while (!_disposed && (_played < dayLength || _busy)) {
         if (_restDue) {
           await _rest();

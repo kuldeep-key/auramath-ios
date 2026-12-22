@@ -107,6 +107,8 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             // two sittings, with a rest halfway, unless a length is
             // being tried out
             restHalfway: day == null,
+            morningJobs: true,
+            buyLand: true,
             dayLength: day == null
                 ? const Duration(minutes: ChildSettings.defaultTownMinutes)
                 : Duration(seconds: day),

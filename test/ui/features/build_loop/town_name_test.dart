@@ -142,4 +142,50 @@ void main() {
     final got = await repo.load('c1');
     expect(got.state!['ownName'], 'Pebble Rock');
   });
+
+  test(
+    'an older server: the name and the rest are left out, the rest kept',
+    () async {
+      final sent = <Map<String, Object?>>[];
+      final client = ApiClient(
+        baseUrl: 'http://test',
+        bearer: () => 'token',
+        client: MockClient((req) async {
+          final state = ((jsonDecode(req.body) as Map)['state'] as Map)
+              .cast<String, Object?>();
+          sent.add(state);
+          final day = state['day'];
+          final old =
+              state.containsKey('town') ||
+              (day is Map && day.containsKey('rested'));
+          return old
+              ? http.Response(
+                  '{"detail":"Extra inputs are not permitted"}',
+                  400,
+                  headers: {'content-type': 'application/json'},
+                )
+              : http.Response(
+                  jsonEncode({'childId': 'c1', 'state': state, 'rev': 1}),
+                  200,
+                  headers: {'content-type': 'application/json'},
+                );
+        }),
+      );
+      final repo = TownRepository(
+        client,
+        MemoryKeyStore(),
+        sendAfter: Duration.zero,
+      );
+      await repo.save('c1', {
+        'savedAt': 100,
+        'town': 'T04',
+        'seeds': 5,
+        'day': {'date': '2026-12-22', 'playedMs': 10, 'rested': true},
+      });
+      await repo.flush();
+      expect(sent.last['seeds'], 5);
+      expect(sent.last.containsKey('town'), isFalse);
+      expect((sent.last['day']! as Map).containsKey('rested'), isFalse);
+    },
+  );
 }

@@ -38,6 +38,8 @@ class TownScreen extends StatefulWidget {
     this.dayLength = const Duration(minutes: 30),
     this.dayFor,
     this.restHalfway = false,
+    this.morningJobs = false,
+    this.buyLand = false,
     this.helpsFor,
     this.tryCheck,
     this.now,
@@ -79,6 +81,12 @@ class TownScreen extends StatefulWidget {
 
   /// The day in two sittings, with a rest halfway (the v5 demo).
   final bool restHalfway;
+
+  /// Today's jobs open by themselves on the first free moment.
+  final bool morningJobs;
+
+  /// New land is bought with coins and three tricky questions.
+  final bool buyLand;
 
   /// The grown-up's settings for how the town speaks and looks; null: it
   /// reads everything aloud, at the usual sizes.
@@ -207,6 +215,8 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       band: band,
       dayLength: day,
       restHalfway: widget.restHalfway,
+      morningJobs: widget.morningJobs,
+      buyLand: widget.buyLand,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
@@ -517,6 +527,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                             visiting: visitOf != null,
                             isHome: widget.isHome,
                             onCoins: flow.tapCoins,
+                            onJobs: flow.tabJobs,
                           ),
                         ),
                       ),
