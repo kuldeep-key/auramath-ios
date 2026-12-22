@@ -13,10 +13,18 @@ import 'setup_parts.dart';
 
 /// Ready (644:2): the child is saved; hand this phone over, or join theirs.
 class ReadyScreen extends StatelessWidget {
-  const ReadyScreen({super.key, required this.childId, required this.name});
+  const ReadyScreen({
+    super.key,
+    required this.childId,
+    required this.name,
+    this.town = false,
+  });
 
   final String childId;
   final String name;
+
+  /// The town game (the v5 demo's hand-off): pass the phone to the mayor.
+  final bool town;
 
   @override
   Widget build(BuildContext context) {
@@ -36,14 +44,19 @@ class ReadyScreen extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  l.setupReadyTitle(name),
+                  town
+                      ? 'All set! Pass the phone to your mayor.'
+                      : l.setupReadyTitle(name),
                   textAlign: TextAlign.center,
                   style: AuraText.heading,
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                l.setupReadyBody(name),
+                town
+                    ? 'Grown-ups: hold the Grown-ups button for 3 seconds, '
+                          'then use your passcode, to change anything.'
+                    : l.setupReadyBody(name),
                 textAlign: TextAlign.center,
                 style: AuraText.subtitle,
               ),

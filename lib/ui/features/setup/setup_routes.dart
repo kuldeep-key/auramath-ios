@@ -9,6 +9,7 @@ import '../../../data/services/api.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
 import 'setup_paths.dart';
+import 'views/about_child_screen.dart';
 import 'views/age_screen.dart';
 import 'views/check_email_screen.dart';
 import 'views/data_screen.dart';
@@ -51,13 +52,21 @@ List<RouteBase> setupRoutes(Deps deps) {
   );
 
   return [
-    GoRoute(path: Paths.welcome, builder: (_, _) => const WelcomeScreen()),
+    GoRoute(
+      path: Paths.welcome,
+      builder: (_, _) => WelcomeScreen(town: deps.flags.on('build_loop')),
+    ),
     GoRoute(
       path: Paths.setupName,
       builder: (_, _) {
         // the server's lists, for the screens after this one; unreachable,
         // the screens' own (the same ids today)
         if (draft.options == null) unawaited(_readOptions(deps, draft));
+        // with the town: the demo's three steps, name, age and grade on
+        // one page (AUR-217)
+        if (deps.flags.on('build_loop')) {
+          return AboutChildScreen(draft: draft);
+        }
         return NameScreen(draft: draft);
       },
     ),
@@ -93,7 +102,11 @@ List<RouteBase> setupRoutes(Deps deps) {
     checkEmail(Paths.setupCheckEmail, fromSetup: true),
     GoRoute(
       path: Paths.setupReady,
-      builder: (_, s) => ReadyScreen(childId: child(s), name: name(s)),
+      builder: (_, s) => ReadyScreen(
+        childId: child(s),
+        name: name(s),
+        town: deps.flags.on('build_loop'),
+      ),
     ),
     GoRoute(
       path: Paths.setupLock,
