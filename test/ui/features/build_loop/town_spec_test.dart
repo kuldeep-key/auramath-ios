@@ -147,4 +147,30 @@ void main() {
       expect(s.next(d).band, 'D');
     });
   });
+
+  group('QST-27: the numbers always change', () {
+    test('the flag', () {
+      expect(TownSpec.fromFlags((f) => f == 'variety_rules').variety, isTrue);
+      expect(const TownSpec().variety, isFalse);
+    });
+
+    test('a piece served again with its last numbers avoided never gets '
+        'them, wherever it has another set', () {
+      var pieces = 0;
+      for (final def in content.problems) {
+        for (final band in def.bands.keys) {
+          final sets = def.band(band).sets;
+          if (sets.length < 2) continue;
+          pieces++;
+          for (var seed = 0; seed < 5; seed++) {
+            final r = math.Random(seed);
+            final first = makeProblem(def, band, rnd: r);
+            final next = makeProblem(def, band, avoid: first.slots, rnd: r);
+            expect(next.slots, isNot(equals(first.slots)), reason: def.id);
+          }
+        }
+      }
+      expect(pieces, greaterThan(0));
+    });
+  });
 }

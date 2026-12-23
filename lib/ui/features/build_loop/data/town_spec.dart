@@ -12,6 +12,7 @@ class TownSpec {
     this.blockBars = false,
     this.methodCheck = false,
     this.therefore = false,
+    this.variety = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -20,6 +21,7 @@ class TownSpec {
     blockBars: on('block_bars'),
     methodCheck: on('method_check'),
     therefore: on('therefore_sentence'),
+    variety: on('variety_rules'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -35,6 +37,11 @@ class TownSpec {
 
   /// QST-13: the answer ends with "Therefore…", completed by a tap.
   final bool therefore;
+
+  /// QST-27: a piece that comes again comes with new numbers. (The town's
+  /// builds fix each piece's story and structure, so the other variety
+  /// rules, which choose among templates, don't apply to them.)
+  final bool variety;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.

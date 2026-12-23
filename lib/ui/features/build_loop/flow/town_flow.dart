@@ -1953,6 +1953,10 @@ class TownFlow {
   /// sum that didn't fit.
   final _drawFirst = <String>{};
 
+  /// QST-27: each piece's last numbers, so the next time it comes they
+  /// change.
+  final _lastSlots = <String, Map<String, int>>{};
+
   Future<void> _howDidYou(Problem p) async {
     final e = await _g(ui.why());
     if (e == 'knew' && ui.spec.methodCheck) {
@@ -3185,8 +3189,11 @@ class TownFlow {
           defs[r],
           at.band,
           gentle: at.gentle,
+          // QST-27: the numbers always change
+          avoid: ui.spec.variety ? _lastSlots[defs[r].id] : null,
           rnd: _random,
         );
+        _lastSlots[u.def.id] = u.slots;
         final d = modelFor(u);
         ui.step(title, r, c);
         final log = session.start(u);
