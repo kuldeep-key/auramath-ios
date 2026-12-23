@@ -1,0 +1,98 @@
+import 'dart:math' as math;
+
+import 'package:auramath/ui/features/build_loop/data/job_items.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _jobs = ['bakery', 'station', 'lane', 'market', 'queue', 'land'];
+const _kinds = {
+  'bond',
+  'frame',
+  'objects',
+  'pv',
+  'seq',
+  'column',
+  'bars',
+  'word',
+  'chain',
+  'array',
+  'share',
+  'queue',
+  'towers',
+  'planks',
+  'compare',
+};
+
+void main() {
+  test('the demo makes nothing for the post or the home build', () {
+    expect(demoJobRound('post', 'A', math.Random(1)), isNull);
+    expect(demoJobRound('home', 'A', math.Random(1)), isNull);
+  });
+
+  test('every job, band and seed: three sound questions', () {
+    for (final job in _jobs) {
+      for (final band in ['A', 'B', 'C', 'D']) {
+        for (var seed = 0; seed < 200; seed++) {
+          final round = demoJobRound(job, band, math.Random(seed))!;
+          final where = '$job $band seed $seed';
+          expect(round, hasLength(3), reason: where);
+          for (final q in round) {
+            final w = '$where: ${q.text}';
+            final cs = q.choices!;
+            expect(cs.where((c) => c == q.answer), hasLength(1), reason: w);
+            expect(cs.toSet(), hasLength(cs.length), reason: w);
+            expect(cs.every((c) => c >= 0), isTrue, reason: w);
+            expect(cs.length, anyOf(3, 4), reason: w);
+            expect(_kinds, contains(q.vis!.k), reason: w);
+            expect(q.fmt, isNotEmpty, reason: w);
+            expect(q.steps, hasLength(1), reason: w);
+            final label = q.labels?.call(q.answer) ?? '${q.answer}';
+            if (RegExp(r'^\d+(st|nd|rd|th)?$').hasMatch(label)) {
+              expect(q.steps.single, contains(label), reason: w);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('band A has three cards each, except the line-up names', () {
+    for (final job in _jobs.where((j) => j != 'queue')) {
+      for (var seed = 0; seed < 50; seed++) {
+        for (final q in demoJobRound(job, 'A', math.Random(seed))!) {
+          expect(q.choices, hasLength(3), reason: '$job ${q.text}');
+        }
+      }
+    }
+  });
+
+  test('bakery B starts with a column sum that carries', () {
+    for (var seed = 0; seed < 50; seed++) {
+      final q = demoJobRound('bakery', 'B', math.Random(seed))!.first;
+      final v = q.vis!;
+      expect(q.fmt, 'F16');
+      expect(v.k, 'column');
+      expect(v.s('op'), '+');
+      expect(v.n('a')! % 10 + v.n('b')! % 10, greaterThanOrEqualTo(10));
+      expect(q.answer, v.n('a')! + v.n('b')!);
+    }
+  });
+
+  test('the ten-frame item answers 10 minus what is in', () {
+    for (var seed = 0; seed < 50; seed++) {
+      final q = demoJobRound('bakery', 'A', math.Random(seed))![1];
+      expect(q.fmt, 'F1');
+      expect(q.vis!.k, 'frame');
+      expect(q.answer, 10 - q.vis!.n('a')!);
+    }
+  });
+
+  test('the cake placeholder is fixed up, and ordinals keep a label', () {
+    final cakes = demoJobRound('bakery', 'A', math.Random(3))![2];
+    final groups = cakes.vis!.l('groups')!;
+    expect(cakes.fmt, 'F3');
+    expect(cakes.answer, (groups[0]! as int) + 2);
+    final place = demoJobRound('queue', 'C', math.Random(3))!.first;
+    expect(place.labels!(3), '3rd');
+    expect(place.steps.single, contains(place.labels!(place.answer)));
+  });
+}
