@@ -92,7 +92,9 @@ class TownHud extends StatelessWidget {
                   ),
                 ),
               ),
-              _TownPlate(ui.townName),
+              const SizedBox(width: 8),
+              // a long name on a little phone ends in "…", never overflows
+              Flexible(child: _TownPlate(ui.townName)),
             ],
           ),
         Positioned(
@@ -229,7 +231,16 @@ class _TownPlate extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [Text(name, style: Fv.label.copyWith(height: 1.15))],
+        children: [
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Fv.label.copyWith(height: 1.15),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -685,6 +696,13 @@ class _HelperHostState extends State<HelperHost> {
             key: widget.cardKey,
             state: s,
             onSpeak: () => ui.say(s.text, asked: true),
+            // a card with no buttons can always be closed (the kit's X)
+            onClose: s.buttons.isEmpty
+                ? () {
+                    ui.hush();
+                    ui.hideHelper();
+                  }
+                : null,
             small: widget.small,
           );
     return Positioned(
@@ -715,9 +733,11 @@ class _HelperCard extends StatelessWidget {
     required this.state,
     required this.onSpeak,
     required this.small,
+    this.onClose,
   });
   final HelperState state;
   final VoidCallback onSpeak;
+  final VoidCallback? onClose;
   final bool small;
 
   @override
@@ -760,8 +780,21 @@ class _HelperCard extends StatelessWidget {
               Row(
                 children: [
                   _Picture('🦊', size: small ? 36 : 44),
-                  const Spacer(),
+                  const SizedBox(width: 10),
+                  // who is speaking, as the kit's speech card names him
+                  Expanded(
+                    child: Text(
+                      'Grandpa Bramble',
+                      key: const ValueKey('helper-name'),
+                      style: Fv.small.copyWith(color: Fv.leaf),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   SpeakKey(onTap: onSpeak, size: 44),
+                  if (onClose case final close?) ...[
+                    const SizedBox(width: 8),
+                    CloseKey(key: const ValueKey('helper-close'), onTap: close),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
@@ -828,35 +861,65 @@ class PlaceBar extends StatelessWidget {
             children: [
               const _Picture('🦊', size: 36),
               const SizedBox(width: 10),
-              Expanded(child: Text(ui.placeTip, style: Fv.heading)),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  layoutBuilder: (cur, prev) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [...prev, ?cur],
+                  ),
+                  child: Text(
+                    ui.placeTip,
+                    key: ValueKey(ui.placeTip),
+                    style: Fv.heading,
+                  ),
+                ),
+              ),
             ],
           ),
-          if (ui.placeButtons) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TownBtn(
-                    ui.placeBackLabel,
-                    kind: BtnKind.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    onTap: ui.onPlaceBack,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  // "Place here" on a spot that does not fit still takes a
-                  // tap: the bar nudges and the fox says why
-                  child: TownBtn(
-                    ui.placeHereLabel,
-                    kind: ui.placeFits ? BtnKind.yellow : BtnKind.grey,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    onTap: ui.onPlaceHere,
-                  ),
-                ),
-              ],
-            ),
-          ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: ui.placeButtons
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TownBtn(
+                              ui.placeBackLabel,
+                              kind: BtnKind.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              onTap: ui.onPlaceBack,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            // "Place here" on a spot that does not fit still takes a
+                            // tap: the bar nudges and the fox says why
+                            child: TownBtn(
+                              ui.placeHereLabel,
+                              kind: ui.placeFits
+                                  ? BtnKind.yellow
+                                  : BtnKind.grey,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              onTap: ui.onPlaceHere,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     ),
@@ -921,9 +984,16 @@ class _SheetHostState extends State<SheetHost> {
                     boxShadow: Fv.sheetShadow,
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                    child: Builder(builder: s.builder),
+                  // a change inside (a round's next step, a new tab) grows
+                  // or shrinks the sheet smoothly, never in one jump
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.bottomCenter,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                      child: Builder(builder: s.builder),
+                    ),
                   ),
                 ),
               ),
@@ -1424,136 +1494,138 @@ class _GoodnightState extends State<Goodnight>
     // card at the foot
     child: ColoredBox(
       color: Fv.night.withValues(alpha: 0.9),
-      child: Visibility(
-        visible: !widget.hidden,
-        maintainState: true,
-        maintainAnimation: true,
-        maintainSize: true,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: widget.safeBottom + 88,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-                decoration: BoxDecoration(
-                  gradient: Fv.cardFace,
-                  borderRadius: BorderRadius.circular(Fv.rSheet),
-                  boxShadow: Fv.cardShadow,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _Picture('🦊', size: 44),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.resting
-                          ? 'Rest time, Mayor!'
-                          : 'Goodnight, Mayor!',
-                      style: Fv.title,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.resting
-                          ? 'Come back later to finish your day in ${widget.town}.'
-                          : '${widget.town} is going to sleep.',
-                      style: Fv.speech,
-                    ),
-                  ],
+      // the grown-ups' hold fades the night card away, never a blink
+      child: AnimatedOpacity(
+        opacity: widget.hidden ? 0 : 1,
+        duration: const Duration(milliseconds: 220),
+        child: IgnorePointer(
+          ignoring: widget.hidden,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: widget.safeBottom + 88,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+                  decoration: BoxDecoration(
+                    gradient: Fv.cardFace,
+                    borderRadius: BorderRadius.circular(Fv.rSheet),
+                    boxShadow: Fv.cardShadow,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _Picture('🦊', size: 44),
+                      const SizedBox(height: 8),
+                      Text(
+                        widget.resting
+                            ? 'Rest time, Mayor!'
+                            : 'Goodnight, Mayor!',
+                        style: Fv.title,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.resting
+                            ? 'Come back later to finish your day in ${widget.town}.'
+                            : '${widget.town} is going to sleep.',
+                        style: Fv.speech,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            // With the town as home one key is enough at night: the Family
-            // area, behind the passcode. Two grown-up keys on one screen
-            // only left families asking which was which.
-            if (!widget.isHome)
-              Positioned(
-                top: widget.safeTop + 12,
-                right: 16,
-                child: Semantics(
-                  button: true,
-                  label: 'For grown-ups: press and hold for 3 seconds',
-                  child: GestureDetector(
-                    onTapDown: (_) => _hold.forward(from: 0),
-                    onTapUp: (_) => _hold.value = 0,
-                    onTapCancel: () => _hold.value = 0,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: AnimatedBuilder(
-                        animation: _hold,
-                        builder: (context, child) => Stack(
-                          children: [
-                            const Positioned.fill(
-                              child: ColoredBox(color: Color(0x2EFFFAF0)),
-                            ),
-                            Positioned.fill(
-                              child: FractionallySizedBox(
-                                alignment: Alignment.centerLeft,
-                                widthFactor: _hold.value,
-                                child: const ColoredBox(
-                                  color: Color(0x59FFFAF0),
+              // With the town as home one key is enough at night: the Family
+              // area, behind the passcode. Two grown-up keys on one screen
+              // only left families asking which was which.
+              if (!widget.isHome)
+                Positioned(
+                  top: widget.safeTop + 12,
+                  right: 16,
+                  child: Semantics(
+                    button: true,
+                    label: 'For grown-ups: press and hold for 3 seconds',
+                    child: GestureDetector(
+                      onTapDown: (_) => _hold.forward(from: 0),
+                      onTapUp: (_) => _hold.value = 0,
+                      onTapCancel: () => _hold.value = 0,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: AnimatedBuilder(
+                          animation: _hold,
+                          builder: (context, child) => Stack(
+                            children: [
+                              const Positioned.fill(
+                                child: ColoredBox(color: Color(0x2EFFFAF0)),
+                              ),
+                              Positioned.fill(
+                                child: FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: _hold.value,
+                                  child: const ColoredBox(
+                                    color: Color(0x59FFFAF0),
+                                  ),
                                 ),
                               ),
+                              child!,
+                            ],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
                             ),
-                            child!,
+                            child: Text(
+                              'Grown-ups: hold 3 s',
+                              style: Fv.label.copyWith(color: Fv.cream),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: widget.safeBottom + 24,
+                child: Center(
+                  child: Semantics(
+                    button: true,
+                    child: GestureDetector(
+                      onTap: widget.onHome,
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        decoration: BoxDecoration(
+                          color: const Color(0x33FFFAF0),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.isHome
+                                  ? Icons.supervisor_account_rounded
+                                  : Icons.home_rounded,
+                              size: 18,
+                              color: Fv.cream,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              widget.isHome ? 'Family area' : 'Home',
+                              style: Fv.label.copyWith(color: Fv.cream),
+                            ),
                           ],
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 12,
-                          ),
-                          child: Text(
-                            'Grown-ups: hold 3 s',
-                            style: Fv.label.copyWith(color: Fv.cream),
-                          ),
-                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: widget.safeBottom + 24,
-              child: Center(
-                child: Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    onTap: widget.onHome,
-                    child: Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      decoration: BoxDecoration(
-                        color: const Color(0x33FFFAF0),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            widget.isHome
-                                ? Icons.supervisor_account_rounded
-                                : Icons.home_rounded,
-                            size: 18,
-                            color: Fv.cream,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            widget.isHome ? 'Family area' : 'Home',
-                            style: Fv.label.copyWith(color: Fv.cream),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

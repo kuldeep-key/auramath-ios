@@ -1773,10 +1773,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupNameNote =>
-      'We use it to say hello. It never goes to the AI.';
+      'A nickname is fine. We use it to say hello, and it never goes to the AI.';
 
   @override
-  String get setupNameLabel => 'First name';
+  String get setupNameLabel => 'Nickname';
 
   @override
   String get setupAgeRange => 'Auramath is for ages 6 to 10 for now.';

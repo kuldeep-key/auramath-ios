@@ -754,6 +754,16 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
             const Expanded(
               child: SheetTitle('What shall we build?', bottom: 0),
             ),
+            // the kit's sheet header: the speaker, then the close key
+            SpeakKey(
+              key: const ValueKey('menu-speak'),
+              onTap: () => flow.ui.say(
+                'What shall we build? Tap one to learn about it.',
+                asked: true,
+              ),
+              size: 44,
+            ),
+            const SizedBox(width: 8),
             CloseKey(onTap: () => widget.onPick(null)),
           ],
         ),
@@ -818,26 +828,38 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
         LayoutBuilder(
           builder: (context, box) {
             final w = (box.maxWidth - 12) / 2;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final e in items)
-                  SizedBox(
-                    width: w,
-                    child: _MenuCard(
-                      item: e,
-                      asset: flow.game.sprites.assetPath('cat-${e.art}'),
-                      live: flow.canPlace(e),
-                      chip: _chip(e),
-                      onLearn: () =>
-                          widget.onPick(MenuPick(e, _tab, learn: true)),
-                      onDrag: (at) => widget.onPick(
-                        MenuPick(e, _tab, from: at, drag: true),
+            // another tab's builds cross-fade in, never a hard swap
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              layoutBuilder: (cur, prev) => Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  for (final p in prev) IgnorePointer(child: p),
+                  ?cur,
+                ],
+              ),
+              child: Wrap(
+                key: ValueKey(_tab),
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final e in items)
+                    SizedBox(
+                      width: w,
+                      child: _MenuCard(
+                        item: e,
+                        asset: flow.game.sprites.assetPath('cat-${e.art}'),
+                        live: flow.canPlace(e),
+                        chip: _chip(e),
+                        onLearn: () =>
+                            widget.onPick(MenuPick(e, _tab, learn: true)),
+                        onDrag: (at) => widget.onPick(
+                          MenuPick(e, _tab, from: at, drag: true),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),
@@ -953,13 +975,16 @@ class LearnSheet extends StatelessWidget {
     final s = flow.state;
     final can = flow.canPlace(e);
     final small = MediaQuery.sizeOf(context).height < 700;
+    // a little phone: the pieces go on one line, so Place it stays on
+    // the screen (a child won't think to scroll for it)
+    final tiny = MediaQuery.sizeOf(context).height < 620;
     final line = '${e.name}. ${e.about} ${e.why}';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          height: small ? 132 : 190,
+          height: tiny ? 96 : (small ? 132 : 190),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
@@ -973,7 +998,7 @@ class LearnSheet extends StatelessWidget {
             widthFactor: 0.86,
             child: Image.asset(
               flow.game.sprites.assetPath('cat-${e.art}'),
-              height: small ? 120 : 176,
+              height: tiny ? 86 : (small ? 120 : 176),
               fit: BoxFit.contain,
               excludeFromSemantics: true,
             ),
@@ -1001,14 +1026,17 @@ class LearnSheet extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const SheetHeading('You’ll work out'),
-        for (var i = 0; i < e.pieces.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: Text(
-              '${i + 1}.  ${e.pieces[i]}',
-              style: Tk.text(17, height: small ? 1.45 : 1.6),
+        if (tiny)
+          Text(_list(e.pieces), style: Tk.text(16, height: 1.35))
+        else
+          for (var i = 0; i < e.pieces.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Text(
+                '${i + 1}.  ${e.pieces[i]}',
+                style: Tk.text(17, height: small ? 1.45 : 1.6),
+              ),
             ),
-          ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 14,
@@ -1060,6 +1088,11 @@ class LearnSheet extends StatelessWidget {
     );
   }
 }
+
+/// "a, b, c and d".
+String _list(List<String> xs) => xs.length < 2
+    ? xs.join()
+    : '${xs.sublist(0, xs.length - 1).join(', ')} and ${xs.last}';
 
 /// "the pond", and "the mayor's house" (not "the the").
 String _the(String name) {

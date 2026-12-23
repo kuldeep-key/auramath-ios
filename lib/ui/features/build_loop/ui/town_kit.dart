@@ -321,7 +321,7 @@ class SpeakKey extends StatelessWidget {
 }
 
 class CloseKey extends StatelessWidget {
-  const CloseKey({super.key, required this.onTap, this.size = 44});
+  const CloseKey({super.key, required this.onTap, this.size = 48});
   final VoidCallback onTap;
   final double size;
 

@@ -212,10 +212,11 @@ class TownRepository {
     });
   }
 
-  /// [state] with no town name, Level road, roads or build sizes, for a
-  /// server from before them; null if it has none to leave out.
+  /// [state] with no town name, Level road, roads, cleared ground or build
+  /// sizes, for a server from before them; null if it has none to leave
+  /// out.
   static Map<String, Object?>? _withoutTown(Map<String, Object?> state) {
-    const newer = {'town', 'deeds', 'roads'};
+    const newer = {'town', 'deeds', 'roads', 'cleared'};
     final placed = state['placed'];
     final sized =
         placed is List && placed.any((p) => p is Map && p.containsKey('size'));

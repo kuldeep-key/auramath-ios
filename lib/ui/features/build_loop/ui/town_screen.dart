@@ -31,6 +31,7 @@ class TownScreen extends StatefulWidget {
     super.key,
     required this.onHome,
     this.onPickLook,
+    this.mayorFace,
     this.repository,
     this.childId,
     this.band,
@@ -56,6 +57,9 @@ class TownScreen extends StatefulWidget {
 
   /// The look picker, after the welcome (null: none).
   final Future<void> Function()? onPickLook;
+
+  /// The mayor's look, drawn at a size (null: a plain face).
+  final Widget Function(double size)? mayorFace;
 
   /// A grown-up looking at a child's town from the Family area: the
   /// child's name. The town is shown as it stands, to look round: no
@@ -230,6 +234,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
       pickLook: widget.onPickLook,
+      mayorFace: widget.mayorFace,
       townIsHome: widget.isHome,
       saved: kept,
       onSave: repo == null || visiting
@@ -504,16 +509,20 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         child: AnimatedOpacity(
                           opacity: ui.siteCheckOn ? 1 : 0,
                           duration: const Duration(milliseconds: 300),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
+                          // faded away, it takes no taps
+                          child: IgnorePointer(
+                            ignoring: !ui.siteCheckOn,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              child: Align(
                                 alignment: Alignment.bottomCenter,
-                                child: SizedBox(
-                                  width: size.width - 32,
-                                  child: Builder(builder: ui.siteCheck!),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.bottomCenter,
+                                  child: SizedBox(
+                                    width: size.width - 32,
+                                    child: Builder(builder: ui.siteCheck!),
+                                  ),
                                 ),
                               ),
                             ),
@@ -803,20 +812,26 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         hour: (widget.now ?? DateTime.now)().hour,
                         town: ui.townName,
                       ),
-                    if (ui.goodnight)
-                      Goodnight(
-                        safeTop: sat,
-                        safeBottom: sab,
-                        hidden: ui.grown,
-                        // the hold is only the first half of the grown-up
-                        // gate (ON-09): it goes on to the passcode, then the
-                        // Family area, never straight to a report
-                        onHold: widget.onHome,
-                        onHome: widget.onHome,
-                        isHome: widget.isHome,
-                        town: ui.townName,
-                        resting: ui.resting,
-                      ),
+                    // night falls with a fade (Goodnight's own), and lifts
+                    // with one
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 400),
+                      child: !ui.goodnight
+                          ? const SizedBox.shrink()
+                          : Goodnight(
+                              safeTop: sat,
+                              safeBottom: sab,
+                              hidden: ui.grown,
+                              // the hold is only the first half of the grown-up
+                              // gate (ON-09): it goes on to the passcode, then the
+                              // Family area, never straight to a report
+                              onHold: widget.onHome,
+                              onHome: widget.onHome,
+                              isHome: widget.isHome,
+                              town: ui.townName,
+                              resting: ui.resting,
+                            ),
+                    ),
                     // the bottom sheet, over everything
                     SheetHost(ui: ui, safeBottom: sab, maxHeight: size.height),
                     // paused by a grown-up: over all of it

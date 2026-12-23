@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../flow/town_ui.dart' show BtnKind;
 import 'town_kit.dart';
 
 // The mayor card and the Level road (the v5 demo's goals screen), with
@@ -95,7 +96,21 @@ class MayorCardSheet extends StatelessWidget {
     required this.onOk,
     this.stickers = const [],
     this.lanterns = 0,
+    this.face,
+    this.onPickLook,
+    this.voiceOn,
+    this.onVoice,
   });
+
+  /// The mayor's own look, drawn at a size (null: a plain face).
+  final Widget Function(double size)? face;
+
+  /// "Pick another look": closes the card and opens the look picker.
+  final VoidCallback? onPickLook;
+
+  /// The child's voice switch, as on the town's speaker key (null: none).
+  final bool? voiceOn;
+  final ValueChanged<bool>? onVoice;
 
   /// The Scrapbook: a sticker for each townsperson helped.
   final List<({String pic, String who})> stickers;
@@ -122,6 +137,12 @@ class MayorCardSheet extends StatelessWidget {
     _ => 'a sprout',
   };
 
+  /// The first deed on the road not yet done (null: all done).
+  Deed? get _next => [
+    for (final d in levelRoad)
+      if (!deeds.contains(d.id)) d,
+  ].firstOrNull;
+
   Widget _section(String title) => Padding(
     padding: const EdgeInsets.only(top: 14, bottom: 8),
     child: Text(title, style: Fv.label),
@@ -134,17 +155,32 @@ class MayorCardSheet extends StatelessWidget {
     children: [
       Row(
         children: [
+          // the mayor's look in a butter ring (the kit's mayor card; the
+          // ring is whole, never a progress arc)
           Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(
-              color: Fv.pictureWell,
+            key: const ValueKey('mayor-face'),
+            width: 84,
+            height: 84,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
+              color: Fv.creamHi,
+              border: Border.all(color: Fv.butter, width: 4),
             ),
-            alignment: Alignment.center,
-            child: const Text('🙂', style: TextStyle(fontSize: 38)),
+            child: ClipOval(
+              child: ColoredBox(
+                color: Fv.pictureWell,
+                child: Center(
+                  child: FittedBox(
+                    child:
+                        face?.call(72) ??
+                        const Text('🙂', style: TextStyle(fontSize: 40)),
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,6 +195,49 @@ class MayorCardSheet extends StatelessWidget {
           ),
         ],
       ),
+      if (_next case final next?) ...[
+        const SizedBox(height: 14),
+        // what comes next on the road (the kit's "At Level 2 you get"
+        // card, in words: no level number)
+        Container(
+          key: const ValueKey('road-next'),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            gradient: Fv.cardFace,
+            borderRadius: BorderRadius.circular(Fv.rKey),
+            boxShadow: const [
+              BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 3)),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Fv.markSecond,
+                  borderRadius: BorderRadius.circular(Fv.rKey),
+                ),
+                alignment: Alignment.center,
+                child: Text(next.icon, style: const TextStyle(fontSize: 28)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Next on your road',
+                      style: Fv.small.copyWith(color: Fv.leaf),
+                    ),
+                    Text(next.label, style: Fv.heading),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
       _section('My Level road'),
       LevelRoad(deeds: deeds),
       _section('My Learning Garden'),
@@ -276,6 +355,42 @@ class MayorCardSheet extends StatelessWidget {
           ],
         ),
       const SizedBox(height: 16),
+      if (onPickLook case final pick?) ...[
+        TownBtn(
+          'Pick another look',
+          key: const ValueKey('mayor-look'),
+          kind: BtnKind.white,
+          onTap: pick,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (voiceOn case final on?) ...[
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+          decoration: BoxDecoration(
+            color: Fv.creamHi,
+            borderRadius: BorderRadius.circular(Fv.rKey),
+            border: Border.all(color: Fv.creamEdge, width: 2),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: ExcludeSemantics(child: Text('Voice', style: Fv.label)),
+              ),
+              Semantics(
+                label: 'Voice',
+                child: Switch(
+                  key: const ValueKey('mayor-voice'),
+                  value: on,
+                  activeTrackColor: Fv.leaf,
+                  onChanged: onVoice,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       TownBtn('Back to my town', onTap: onOk, wide: true),
     ],
   );

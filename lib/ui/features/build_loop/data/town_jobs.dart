@@ -16,6 +16,7 @@ class TownJob {
     required this.whoPic,
     this.questions = 3,
     this.build = false,
+    this.pays = true,
   });
 
   final String id, icon, title, place, who, whoPic;
@@ -28,6 +29,10 @@ class TownJob {
 
   /// Done by finishing a build (a home for a new family), not a round.
   final bool build;
+
+  /// Whether finishing it earns coins (making a build bigger, clearing
+  /// trees or buying land do not: the end card must not say they do).
+  final bool pays;
 }
 
 const townJobs = <TownJob>[
@@ -86,6 +91,7 @@ const townJobs = <TownJob>[
     fromDay: 4,
     who: 'Benny',
     whoPic: '🧔',
+    pays: false,
   ),
   TownJob(
     id: 'lane',
@@ -400,6 +406,7 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
       return _next(seq, step, 'house numbers');
     case 'land':
     case 'bigger':
+    case 'clear':
       // two steps, a little tricky (the demo's fence and tree problems)
       if (g == 4) {
         final rows = _in(r, 3, 5), each = _in(r, 4, 8), more = _in(r, 2, 9);

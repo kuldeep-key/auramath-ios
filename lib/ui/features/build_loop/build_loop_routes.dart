@@ -9,6 +9,7 @@ import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
+import '../../core/parts/journey_art.dart' show LookPortrait;
 import 'ui/town_home_screen.dart';
 import 'ui/town_screen.dart';
 
@@ -112,6 +113,17 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             firstDay: true,
             // the demo's mayor maker: today's look picker, after the welcome
             onPickLook: () => context.push(Paths.avatar),
+            mayorFace: (size) {
+              final look = deps.looks.cached(deps.account.childId);
+              return look == null
+                  ? Text('🙂', style: TextStyle(fontSize: size * 0.6))
+                  : LookPortrait(
+                      lookId: look.avatarId,
+                      world: look.world,
+                      size: size,
+                      framed: false,
+                    );
+            },
             dayLength: day == null
                 ? const Duration(minutes: ChildSettings.defaultTownMinutes)
                 : Duration(seconds: day),

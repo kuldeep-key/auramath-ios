@@ -8,6 +8,7 @@ import '../../../../routing/paths.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/aura_text_field.dart';
+import '../../../core/theme/farm_valley.dart';
 import '../../../core/theme/tokens.dart';
 import 'age_screen.dart';
 import 'setup_parts.dart';
@@ -114,16 +115,18 @@ class _AboutChildScreenState extends State<AboutChildScreen> {
                   label: Text(
                     id == usual ? '$label · usual' : label,
                     style: AuraText.body.copyWith(
-                      color: _year == id ? AuraColors.white : AuraColors.ink,
-                      fontWeight: FontWeight.w700,
+                      color: Fv.ink,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   selected: _year == id,
                   showCheckmark: false,
-                  selectedColor: AuraColors.blue,
-                  backgroundColor: AuraColors.white,
+                  // the kit's pick chips: round, butter when picked
+                  shape: const StadiumBorder(),
+                  selectedColor: Fv.butter,
+                  backgroundColor: Fv.creamHi,
                   side: BorderSide(
-                    color: _year == id ? AuraColors.navy : AuraColors.line,
+                    color: _year == id ? Fv.butterLip : Fv.creamEdge,
                     width: 2,
                   ),
                   onSelected: (_) => setState(() => _year = id),

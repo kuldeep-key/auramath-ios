@@ -269,7 +269,24 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    // the next question, and the thank-you card, come in with a fade (the
+    // sheet round them resizes smoothly)
+    duration: const Duration(milliseconds: 240),
+    layoutBuilder: (cur, prev) => Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        for (final p in prev) IgnorePointer(child: ExcludeSemantics(child: p)),
+        ?cur,
+      ],
+    ),
+    child: KeyedSubtree(
+      key: ValueKey('${_phase == _Phase.end}-$_i'),
+      child: _content(context),
+    ),
+  );
+
+  Widget _content(BuildContext context) {
     final job = widget.job;
     if (_phase == _Phase.end && widget.basket) {
       return Column(
@@ -329,8 +346,10 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
             textAlign: TextAlign.center,
             style: Tk.text(16, weight: FontWeight.w700, color: Tk.muted),
           ),
-          const SizedBox(height: 6),
-          Text('🪙 New coins!', textAlign: TextAlign.center, style: Fv.label),
+          if (job.pays) ...[
+            const SizedBox(height: 6),
+            Text('🪙 New coins!', textAlign: TextAlign.center, style: Fv.label),
+          ],
           const SizedBox(height: 16),
           TownBtn(
             'Tick it off ✓',
@@ -356,7 +375,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
               TownIconBtn(
                 key: const ValueKey('job-back'),
                 label: 'Back to town',
-                size: 44,
+                size: 48,
                 onTap: () => widget.onDone((
                   clean: _clean,
                   fixed: _fixed,
@@ -367,7 +386,14 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
               ),
               const SizedBox(width: 10),
             ],
-            Expanded(child: Text(job.title, maxLines: 2, style: Fv.heading)),
+            Expanded(
+              child: Text(
+                job.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Fv.heading,
+              ),
+            ),
             _dots(),
           ],
         ),
@@ -438,11 +464,24 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
         const SizedBox(height: 10),
         if (_phase == _Phase.steps) ...[
           for (var k = 0; k <= _step; k++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                q.steps[k],
-                style: Tk.text(18, weight: FontWeight.w800, height: 1.3),
+            // each line of the worked example fades in as it comes
+            TweenAnimationBuilder<double>(
+              key: ValueKey('step-$_i-$k'),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 260),
+              builder: (_, t, child) => Opacity(
+                opacity: t,
+                child: Transform.translate(
+                  offset: Offset(0, 6 * (1 - t)),
+                  child: child,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  q.steps[k],
+                  style: Tk.text(18, weight: FontWeight.w800, height: 1.3),
+                ),
               ),
             ),
           const SizedBox(height: 8),

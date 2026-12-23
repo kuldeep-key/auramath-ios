@@ -53,6 +53,21 @@ void main() {
     await h.settle(500, 3);
     await h.tap('Coins', exact: true);
     expect(find.textContaining('These are your coins!'), findsOneWidget);
+    // a card with no buttons goes by itself; it never stays for ever
+    await h.settle(500, 16);
+    expect(h.flow.ui.helper, isNull);
+    await h.close();
+  });
+
+  testWidgets('a card with no buttons closes with its X', (tester) async {
+    final h = TownHarness(tester, 'coins-close');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    await h.tap('Coins', exact: true);
+    expect(h.flow.ui.helper, isNotNull);
+    await tester.tap(find.byKey(const ValueKey('helper-close')));
+    await h.settle(300, 2);
+    expect(h.flow.ui.helper, isNull);
     await h.close();
   });
 

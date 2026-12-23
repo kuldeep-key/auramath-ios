@@ -941,12 +941,66 @@ class TownWorld {
     return (i: ((r + i) / 2 / 4).floor(), j: ((i - r) / 2 / 4).floor());
   }
 
+  /// The wild ground round the town the child has cleared of its trees
+  /// (with one of Benny's questions): buildings may stand there too.
+  final cleared = <(int, int)>{};
+
+  /// Ground just outside the town, trees and bushes on it: it can be
+  /// cleared to build on, so the town never simply runs out of room.
+  bool _wild(int a, int b) =>
+      _onIsland(a, b) &&
+      !_inTown(a, b) &&
+      // a ring two tiles wide round the town, not out in the haze
+      (a - b).abs() <= 6 &&
+      a + b >= 6 &&
+      a + b <= 35 &&
+      // never over a land's sign
+      !regions.any((r) => (r.ai - a).abs() <= 1 && (r.aj - b).abs() <= 1) &&
+      !_isBeach(a, b) &&
+      !_isLane(a, b) &&
+      !_isRiver(a, b) &&
+      !_isLake(a, b);
+
+  bool _buildable(int a, int b) => _inTown(a, b) || cleared.contains((a, b));
+
+  /// The wild tiles a [w]×[h] building at (i, j) needs cleared before it
+  /// can stand there: empty when it fits now, null when it can't stand
+  /// there even with them cleared.
+  List<(int, int)>? toClear(int i, int j, int w, int h) {
+    final wild = <(int, int)>[];
+    for (var a = i; a < i + w; a++) {
+      for (var b = j; b < j + h; b++) {
+        if (!_buildable(a, b)) {
+          if (!_wild(a, b)) return null;
+          wild.add((a, b));
+        }
+      }
+    }
+    final was = [...wild];
+    cleared.addAll(was);
+    final ok = fits(i, j, w, h);
+    cleared.removeAll(was);
+    return ok ? wild : null;
+  }
+
+  /// Clears [tiles] of their trees and bushes: they fade away and the
+  /// ground is the town's to build on.
+  void clearWild(Iterable<(int, int)> tiles) {
+    cleared.addAll(tiles);
+    for (final p in _props) {
+      if (!p.inTown &&
+          cleared.contains(((p.wx / 4).floor(), (p.wy / 4).floor()))) {
+        p.gone = true;
+      }
+    }
+  }
+
   /// Whether a [w]×[h] building can stand with its corner at tile (i, j).
   bool fits(int i, int j, int w, int h) {
     for (var a = i; a < i + w; a++) {
       for (var b = j; b < j + h; b++) {
         if (!_onIsland(a, b) ||
-            !_inTown(a, b) ||
+            !_buildable(a, b) ||
             _isBeach(a, b) ||
             _isLane(a, b) ||
             _isRiver(a, b) ||

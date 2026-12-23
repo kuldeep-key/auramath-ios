@@ -50,6 +50,7 @@ class TownFlow {
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
     this.pickLook,
+    this.mayorFace,
     this.restHalfway = false,
     this.morningJobs = false,
     this.buyLand = false,
@@ -84,6 +85,9 @@ class TownFlow {
   /// Opens the look picker and waits for it to close (the demo's mayor
   /// maker comes after the welcome, before the town's name). Null: none.
   final Future<void> Function()? pickLook;
+
+  /// The mayor's look, drawn at a size, for the mayor card (null: none).
+  final Widget Function(double size)? mayorFace;
 
   /// The day in two sittings (the v5 demo): halfway through, at a quiet
   /// moment, the child rests and comes back later to finish the day.
@@ -331,6 +335,10 @@ class TownFlow {
         'roads': [
           for (final (i, j) in town.roads) [i, j],
         ],
+      if (town.cleared.isNotEmpty)
+        'cleared': [
+          for (final (i, j) in town.cleared) [i, j],
+        ],
       if (skills.any) 'skills': skills.toJson(),
       'visits': [for (final v in visits) _ymd(v)],
       'day': {
@@ -473,6 +481,10 @@ class TownFlow {
         town.roads.add((i.toInt(), j.toInt()));
       }
     }
+    town.clearWild([
+      for (final c in (at<List>(j['cleared']) ?? const []).whereType<List>())
+        if (c case [final num i, final num j]) (i.toInt(), j.toInt()),
+    ]);
     for (final p in (at<List>(j['placed']) ?? const []).whereType<Map>()) {
       final id = p['id'], i = p['i'], jj = p['j'];
       if (id is! String || i is! num || jj is! num) continue;
@@ -540,6 +552,9 @@ class TownFlow {
   /// A tap on the map that wasn't a drag.
   void tapMap(Offset p) {
     if (visiting) return;
+    // the fox is asking: the map waits for the answer (a second card over
+    // the first would lose it, and the story with it)
+    if (_foxAsking) return;
     final hit = town.placedAt(p);
     final pin = hit == null ? town.jobPinAt(p) : null;
     if (pin != null) {
@@ -563,8 +578,11 @@ class TownFlow {
   Future<void> tapSignOf(String land) =>
       _tapSign(regions.firstWhere((r) => r.land == land));
 
+  /// The fox's card has buttons up: something waits on the answer.
+  bool get _foxAsking => ui.helper?.buttons.isNotEmpty ?? false;
+
   Future<void> _tapSign(Region r) async {
-    if (!_signsTalk) return;
+    if (!_signsTalk || _busy || _foxAsking) return;
     if (forSale.contains(r.land)) {
       _signsTalk = false;
       await _only(() => _buyLand(r));
@@ -1042,24 +1060,44 @@ class TownFlow {
   }
 
   Future<void> mayorCard() async {
-    final done = Completer<void>();
+    final done = Completer<bool>(); // true: pick another look
     ui.openSheet(
-      (_) => MayorCardSheet(
-        town: townName,
-        deeds: roadDeeds,
-        plants: plants,
-        trophies: trophies,
-        stickers: stickers,
-        lanterns: lanterns,
-        onOk: () {
-          if (!done.isCompleted) done.complete();
-        },
+      (_) => ListenableBuilder(
+        listenable: ui,
+        builder: (_, _) => MayorCardSheet(
+          town: townName,
+          deeds: roadDeeds,
+          plants: plants,
+          trophies: trophies,
+          stickers: stickers,
+          lanterns: lanterns,
+          face: mayorFace,
+          voiceOn: ui.readAloud,
+          onVoice: (on) {
+            ui.readAloud = on;
+            if (on) {
+              ui.say('I’ll read to you!');
+            } else {
+              ui.hush();
+            }
+            ui.notifyListeners();
+          },
+          onPickLook: pickLook == null
+              ? null
+              : () {
+                  if (!done.isCompleted) done.complete(true);
+                },
+          onOk: () {
+            if (!done.isCompleted) done.complete(false);
+          },
+        ),
       ),
       tall: true,
     );
     ui.say('${mayorTitle(roadDeeds)}, Mayor of $townName.');
-    await done.future;
+    final another = await done.future;
     await ui.closeSheet();
+    if (another) await pickLook?.call();
   }
 
   void tabJobs() => _only(jobs);
@@ -1150,9 +1188,7 @@ class TownFlow {
     final res = await done.future;
     await ui.closeSheet();
     if (res.left) {
-      final l = '${r.name} will still be for sale later.';
-      ui.ask(l);
-      ui.say(l);
+      _tell('${r.name} will still be for sale later.');
       return;
     }
     session.seeds -= landPrice;
@@ -1198,9 +1234,7 @@ class TownFlow {
     final r = await done.future;
     await ui.closeSheet();
     if (r.left) {
-      final line = '${job.who} will wait for you.';
-      ui.ask(line);
-      ui.say(line);
+      _tell('${job.who} will wait for you.');
       return;
     }
     _jobsDone.add(job.id);
@@ -1311,14 +1345,13 @@ class TownFlow {
 
   // ── making a build bigger (the demo's ⬆ Make it bigger) ──
 
-  static String sizeStars(int size) => '${'★' * size}${'☆' * (3 - size)}';
-
   /// A finished build's card: its size, About, and Make it bigger.
   Future<void> _buildCard(Placed e, CatalogItem t) async {
     final name = t.name.toLowerCase();
     if (e.size >= 3) {
-      final line = 'The $name is as big as it gets! ${sizeStars(3)}';
-      ui.say('The $name is as big as it gets!');
+      // in words: a size rating would be a level (no levels for the child)
+      final line = 'The $name is as big as it gets!';
+      ui.say(line);
       final a = await ui.ask(line, const [
         HelperBtn('About', BtnKind.white),
         HelperBtn('OK', BtnKind.yellow),
@@ -1327,8 +1360,8 @@ class TownFlow {
       if (a == 0) await _learn(t);
       return;
     }
-    final line = 'The $name. Size ${sizeStars(e.size)}';
-    ui.say('The $name. Want to make it bigger?');
+    final line = 'The $name. Want to make it bigger?';
+    ui.say(line);
     final a = await ui.ask(line, const [
       HelperBtn('About', BtnKind.white),
       HelperBtn('⬆ Make it bigger', BtnKind.yellow),
@@ -1352,6 +1385,7 @@ class TownFlow {
       who: 'Benny',
       whoPic: '🧔',
       questions: 2,
+      pays: false,
     );
     final qs = lastRound = jobRound(job, band, _random);
     final done = Completer<JobRoundResult>();
@@ -1369,9 +1403,7 @@ class TownFlow {
     final r = await done.future;
     await ui.closeSheet();
     if (r.left) {
-      const l = 'The building will wait. Tap it any time.';
-      ui.ask(l);
-      ui.say(l);
+      _tell('The building will wait. Tap it any time.');
       return;
     }
     e
@@ -1395,12 +1427,25 @@ class TownFlow {
 
   /// What the coins are for, when the child taps the coins plate.
   void tapCoins() {
-    if (_busy || ui.building) return;
-    const line =
-        'These are your coins! You earn them with every build and game. '
-        'Save them for new things in your town.';
-    ui.ask(line);
+    if (_busy || ui.building || _foxAsking) return;
+    _tell(
+      'These are your coins! You earn them with every build and game. '
+      'Save them for new things in your town.',
+    );
+  }
+
+  /// The fox says [line] on a card with no buttons, read aloud, and the
+  /// card goes by itself once there has been time to read it (or sooner,
+  /// with its close key). A card nobody can close would stay for ever.
+  void _tell(String line) {
+    unawaited(ui.ask(line));
     ui.say(line);
+    final ms = (2600 + line.length * 55).clamp(2600, 7000);
+    unawaited(
+      wait(ms).then((_) {
+        if (ui.helper?.text == line) ui.hideHelper();
+      }),
+    );
   }
 
   Future<void> townDays([int lanterns = 4]) async {
@@ -1704,7 +1749,10 @@ class TownFlow {
           ..onBack = null
           ..closePanel()
           ..hideChrome()
-          ..hideHelper();
+          ..hideHelper()
+          ..siteCheckOn = false
+          ..siteCheck = null
+          ..pickHook = null;
         site
           ..markGap(null, false)
           ..dimmed = false;
@@ -2164,6 +2212,7 @@ class TownFlow {
           : 'You built the whole house, step by step!'}',
       const [HelperBtn('Yay!', BtnKind.yellow)],
     );
+    ui.hideHelper();
     if (firstDay) await _firstDay();
     await _afterHouse();
   }
@@ -2635,11 +2684,14 @@ class TownFlow {
       ui
         ..placeBar = true
         ..placeButtons = buttons
-        ..placeFits = ghost.fits
+        // trees in the way can be cleared: Place here is live then too
+        ..placeFits = ghost.fits || _wildUnder(ghost)
         ..placeTip = !buttons
             ? '👆 Drag it to a green spot'
             : ghost.fits
             ? _placeIntro ?? 'Here? Or drag it somewhere else.'
+            : _wildUnder(ghost)
+            ? 'Trees grow here. Tap Place here to clear them!'
             : 'It doesn’t fit there. Drag it to a green spot.'
         ..change();
     }
@@ -2658,6 +2710,8 @@ class TownFlow {
           AuraSound.snap();
           AuraHaptics.snap();
           if (!done.isCompleted) done.complete((i: ghost.i, j: ghost.j));
+        } else if (_wildUnder(ghost)) {
+          if (!_clearing) unawaited(_offerClear(ghost, bar));
         } else {
           ui
             ..placeTip = 'It doesn’t fit there. Drag it to a green spot.'
@@ -2681,9 +2735,82 @@ class TownFlow {
 
   void Function(bool)? _placeBar;
 
+  /// Trees stand where [g] is, and clearing them would let it stand there.
+  bool _wildUnder(PlacingGhost g) =>
+      town.toClear(g.i, g.j, g.w, g.h)?.isNotEmpty ?? false;
+
+  bool _clearing = false;
+
+  /// Trees are in the way: the fox offers to clear them, and one of
+  /// Benny's questions does it. The ground stays cleared, and the build
+  /// can stand there.
+  Future<void> _offerClear(PlacingGhost g, void Function(bool) bar) async {
+    final wild = town.toClear(g.i, g.j, g.w, g.h);
+    if (wild == null || wild.isEmpty) return;
+    _clearing = true;
+    ui
+      ..placeBar = false
+      ..change();
+    const line =
+        'Trees grow here. Shall we clear a space? Answer Benny’s question '
+        'to clear it!';
+    ui.say(line);
+    final go = await ui.ask(line, const [
+      HelperBtn('Not now', BtnKind.white),
+      HelperBtn('Clear it!', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    var cleared = false;
+    if (go == 1) {
+      const job = TownJob(
+        id: 'clear',
+        icon: '🪓',
+        title: 'Clear a space',
+        place: 'With Benny the builder',
+        fromDay: 1,
+        who: 'Benny',
+        whoPic: '🧔',
+        questions: 1,
+        pays: false,
+      );
+      final qs = lastRound = jobRound(job, band, _random);
+      final done = Completer<JobRoundResult>();
+      ui.openSheet(
+        (_) => JobRoundSheet(
+          job: job,
+          questions: qs,
+          say: ui.say,
+          onDone: (r) {
+            if (!done.isCompleted) done.complete(r);
+          },
+        ),
+        tall: true,
+      );
+      final r = await done.future;
+      await ui.closeSheet();
+      cleared = !r.left;
+    }
+    if (_disposed) return;
+    if (cleared) {
+      town.clearWild(wild);
+      g.fits = town.fits(g.i, g.j, g.w, g.h);
+      save();
+      AuraSound.snap();
+      AuraHaptics.snap();
+      _tell('The trees are cleared! There’s room to build now.');
+    }
+    _clearing = false;
+    ui
+      ..placeBar = true
+      ..change();
+    bar(true);
+  }
+
   /// A finger went down on the map while a building is being placed.
   void placePointerDown(Offset p) {
     if (_road != null) return _roadAt(p, start: true);
+    // the fox is asking about the trees: the build stays put till then
+    if (_clearing) return;
     final g = town.placing;
     if (g == null || _placeDone == null) return;
     final n = town.tileAt(p);
@@ -2699,6 +2826,7 @@ class TownFlow {
 
   void placePointerMove(Offset p) {
     if (_road != null) return _roadAt(p);
+    if (_clearing) return;
     final g = town.placing, grab = _grab;
     if (g == null || grab == null) return;
     final n = town.tileAt(p);
@@ -2713,6 +2841,7 @@ class TownFlow {
 
   void placePointerUp() {
     if (_road != null) return _roadUp();
+    if (_clearing) return;
     if (_grab == null || town.placing == null) return;
     _grab = null;
     town.dragEnabled = true;
@@ -3036,6 +3165,10 @@ class TownFlow {
         ..hideChrome()
         ..hideHelper()
         ..siteCheckOn = false
+        // the check left part-way goes for good: nothing of it stays to
+        // catch a tap on the town
+        ..siteCheck = null
+        ..pickHook = null
         ..washOn = false
         ..building = false
         ..buildLite = false
@@ -3175,10 +3308,18 @@ class TownFlow {
   }
 
   void _showCheck(WidgetBuilder b) {
+    // put in clear first, then faded up on the next frame: set together,
+    // the scene would pop in at full strength
     ui
       ..siteCheck = b
-      ..siteCheckOn = true
+      ..siteCheckOn = false
       ..change();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed || ui.siteCheck != b) return;
+      ui
+        ..siteCheckOn = true
+        ..change();
+    });
   }
 
   /// After a miss: a nudge and "Fix it" (true), or, on the second miss,

@@ -26,6 +26,7 @@ import 'views/choose_today_screen.dart';
 import 'views/home_moments.dart';
 import 'views/home_screen.dart';
 import 'views/journey_screens.dart';
+import '../build_loop/ui/look_picker.dart';
 import '../../core/parts/journey_art.dart';
 import 'views/meet_partner_screen.dart';
 import 'views/path_screen.dart';
@@ -687,16 +688,40 @@ List<RouteBase> childRoutes(Deps deps) {
       pageBuilder: (context, s) {
         final first = s.uri.queryParameters['first'] == '1';
         final l = AppLocalizations.of(context)!;
+        // In the town the look is the mayor's, picked on the farm valley
+        // kit's "mayor-picker"; elsewhere on the journey's picker
+        Widget pickLook({
+          required String? current,
+          required List<Choice> choices,
+          required String? Function(Exception) failedText,
+          required Future<void> Function(String) onChoose,
+        }) => deps.flags.on('build_loop')
+            ? FarmLookPicker(
+                prompt: 'Every mayor looks different. Which one is you?',
+                current: current,
+                choices: choices,
+                chooseLabel: l.kidThisIsMe,
+                surpriseLabel: l.kidSurpriseMe,
+                onBack: first ? null : () => context.pop(),
+                failedText: (e) => failedText(e) ?? l.kidSaveFailed,
+                onChoose: onChoose,
+              )
+            : JourneyPicker(
+                prompt: deps.pack.policyLines['line.pick.look'] ?? l.kidMyLook,
+                firstRun: first,
+                surprise: true,
+                chooseLabel: l.kidThisIsMe,
+                current: current,
+                choices: choices,
+                failedText: failedText,
+                onChoose: onChoose,
+              );
         return MotionPage(
           key: s.pageKey,
           arrive: Arrive.rise,
           // ACC-12, AVT-01: the eight looks and Surprise me, in first run
           // and on the Me screen; never labelled or sorted by gender
-          child: JourneyPicker(
-            prompt: deps.pack.policyLines['line.pick.look'] ?? l.kidMyLook,
-            firstRun: first,
-            surprise: true,
-            chooseLabel: l.kidThisIsMe,
+          child: pickLook(
             current:
                 deps.looks.cached(deps.account.childId)?.avatarId ??
                 (progress.cachedAvatar == null
