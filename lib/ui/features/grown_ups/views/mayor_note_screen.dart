@@ -21,7 +21,12 @@ class MayorNoteScreen extends StatelessWidget {
     required this.town,
     this.now = DateTime.now,
     this.content = TownContent.load,
+    this.curriculumCodes = false,
   });
+
+  /// QST-23 (flag `curriculum_codes`): the skills' Australian Curriculum
+  /// codes, folded under the skills, as the demo's Skill map has them.
+  final bool curriculumCodes;
 
   final String childId;
   final FamilyRepository family;
@@ -115,6 +120,49 @@ class MayorNoteScreen extends StatelessWidget {
                   ),
                 ),
               ],
+              if (curriculumCodes && note.skills.isNotEmpty)
+                GuCard(
+                  child: Theme(
+                    data: Theme.of(
+                      context,
+                    ).copyWith(dividerColor: Colors.transparent),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: EdgeInsets.zero,
+                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                        title: Text(
+                          'Curriculum codes',
+                          style: AuraText.infoTitle,
+                        ),
+                        children: [
+                          for (final s in note.skills)
+                            if (skillCurriculumCodes[s.kind] case final c?)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${s.kind}: ',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      TextSpan(text: c),
+                                    ],
+                                  ),
+                                  style: AuraText.body,
+                                ),
+                              ),
+                          Text(curriculumNote, style: AuraText.caption),
+                          const SizedBox(height: 8),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (note.builtThisWeek.isNotEmpty) ...[
                 const PartLabel('New this week'),
                 GuCard(

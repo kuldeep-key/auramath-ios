@@ -12,6 +12,20 @@ const _kindNames = {
 
 typedef NoteSkill = ({String kind, String status});
 
+/// QST-23: where each kind sits in the Australian Curriculum v9, from the
+/// farm valley demo's skill table (Find the total, Find a missing part and
+/// Compare share their codes; Two-step problems is the demo's own line).
+const skillCurriculumCodes = {
+  'Adding': 'Y1 AC9M1N08 · Y2 AC9M2N06',
+  'Taking away': 'Y1 AC9M1N08 · Y2 AC9M2N06',
+  'Comparing': 'Y1 AC9M1N08 · Y2 AC9M2N06',
+  'Two-step problems': 'Year 3 and up (code not verified)',
+};
+
+const curriculumNote =
+    'Skill names are Auramath’s own. The codes show where each skill sits '
+    'in the Australian Curriculum v9.';
+
 class MayorNote {
   const MayorNote({
     required this.days,
