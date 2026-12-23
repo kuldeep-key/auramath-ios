@@ -2040,6 +2040,90 @@ class TownFlow {
     ui.closePanel();
   }
 
+  /// QST-16: after a wrong answer [v] to [u], the help 6.6.2 sets, one
+  /// step further each miss: a near miss (swapped digits) gets "Check your
+  /// sum again" and moves nothing on; otherwise the reflection question
+  /// that points at the bars, then the hint ladder a rung at a time, then
+  /// a worked example of a smaller twin, after which the child finishes
+  /// their own problem (taught). No line says the answer.
+  Future<({int ladder, bool taught, String coach})> _helpAfterMiss(
+    Problem u,
+    ProblemModel d,
+    int v,
+    int ladder,
+    bool taught, {
+    bool small = false,
+  }) async {
+    if (isNearMiss(v, u.answer)) {
+      await ui.ask('Check your sum again.', const [
+        HelperBtn('🔧 Fix it', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      return (ladder: ladder, taught: taught, coach: '');
+    }
+    final step = ladder + 1;
+    if (step == 1) {
+      await ui.ask(v < u.answer ? d.tooSmall : d.tooBig, const [
+        HelperBtn('🔧 Fix it', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      return (ladder: step, taught: taught, coach: '');
+    }
+    final rung = step - 2;
+    if (rung < d.hints.length) {
+      final hint = d.hints[rung];
+      await ui.ask(hint, const [HelperBtn('🔧 Fix it', BtnKind.yellow)]);
+      ui.hideHelper();
+      return (ladder: step, taught: taught, coach: hint);
+    }
+    if (!taught) {
+      // the same structure with smaller numbers, worked beside the
+      // child's own problem; then the child finishes theirs
+      final e = makeProblem(
+        u.def,
+        u.band,
+        gentle: true,
+        avoid: u.slots,
+        rnd: _random,
+      );
+      await ui.teachSteps(
+        'Let’s work one out together.',
+        modelFor(e).steps,
+        'Now yours',
+        (_) {},
+        small: small,
+      );
+      ui.closePanel();
+    }
+    return (ladder: step, taught: true, coach: d.hints.last);
+  }
+
+  /// QST-16: a twin of [u] (same piece, new numbers), answered once with
+  /// the reflection question as its help. It builds nothing.
+  Future<void> _twin(Problem u, String band) async {
+    final e = makeProblem(u.def, band, avoid: u.slots, rnd: _random);
+    final d = modelFor(e);
+    await ui.ask('Let’s try one like it, with new numbers.', const [
+      HelperBtn('OK', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    final log = session.start(e);
+    int? last;
+    for (var tries = 0; ; tries++) {
+      final v = await _solve(e, model: d, start: last, gap: last != null);
+      if (session.attempt(log, v) || tries >= 2) break;
+      ui.closePanel();
+      await ui.ask(v < e.answer ? d.tooSmall : d.tooBig, const [
+        HelperBtn('🔧 Fix it', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      last = v;
+    }
+    session.finishPiece(log, false);
+    _learned(e, log);
+    ui.closePanel();
+  }
+
   /// Opens the question panel for [e] and waits for an answer (the demo's
   /// `solve`).
   Future<int> _solve(
@@ -3200,6 +3284,7 @@ class TownFlow {
         int? last;
         var coach = '';
         var misses = 0;
+        var ladder = 0;
         var taught = false;
         for (;;) {
           final v = await _g(
@@ -3218,6 +3303,17 @@ class TownFlow {
           final off = _art(l, defs[r].id, o);
           if (!picking && game.sprites.has(off)) await _setArt(t, off);
           ui.closePanel();
+          if (ui.spec.helpOrder) {
+            // QST-16: the help the mistake sets, in 6.6.2's order
+            final h = await _g(
+              _helpAfterMiss(u, d, v, ladder, taught, small: p < 700),
+            );
+            ladder = h.ladder;
+            taught = h.taught;
+            coach = h.coach;
+            last = v;
+            continue;
+          }
           if (misses >= 2) {
             await _g(
               ui.teachSteps(
@@ -3260,6 +3356,9 @@ class TownFlow {
         }
         session.finishPiece(log, taught);
         _learned(u, log);
+        // QST-16: after a worked example, once the child has finished
+        // their own problem, a twin: same structure, new numbers
+        if (taught && ui.spec.helpOrder) await _g(_twin(u, at.band));
         if (!picking) {
           final stageArt = _art(l, defs[r].id);
           await _setArt(

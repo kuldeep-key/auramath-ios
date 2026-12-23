@@ -13,6 +13,7 @@ class TownSpec {
     this.methodCheck = false,
     this.therefore = false,
     this.variety = false,
+    this.helpOrder = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -22,6 +23,7 @@ class TownSpec {
     methodCheck: on('method_check'),
     therefore: on('therefore_sentence'),
     variety: on('variety_rules'),
+    helpOrder: on('help_order'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -42,6 +44,10 @@ class TownSpec {
   /// builds fix each piece's story and structure, so the other variety
   /// rules, which choose among templates, don't apply to them.)
   final bool variety;
+
+  /// QST-16: after a wrong answer, the help in 6.6.2's order (near miss,
+  /// reflection, hints, worked example of a smaller twin, then a twin).
+  final bool helpOrder;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
@@ -93,4 +99,11 @@ List<SumCard>? partWholeSums(Problem e, math.Random random) {
     (text: '$big − $small = □', fits: false),
   ];
   return cards..shuffle(random);
+}
+
+/// A near miss (6.6.1, "transposition"): the answer's digits swapped,
+/// as 97 for 79.
+bool isNearMiss(int given, int answer) {
+  if (given == answer || answer < 10) return false;
+  return '$given' == '$answer'.split('').reversed.join();
 }
