@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'town_content.dart';
+
 // Question spec v0.6 in the town, each part behind its own server flag.
 // All off (the default) is the town as the v5 demo has it, so a server
 // that sends none of these flags changes nothing.
@@ -64,3 +66,24 @@ const padKeyMin = 92.0;
 /// The most digits the pad takes: one more than the biggest answer's
 /// (6.7.1).
 int padDigitsFor(int biggest) => '${biggest.abs()}'.length + 1;
+
+/// One card on "Which sum did you do?" (QST-12): a number sentence and
+/// whether it fits the problem's model.
+typedef SumCard = ({String text, bool fits});
+
+/// The sum cards for a part-whole problem (the mayor's house), after "I
+/// just knew it" (6.7.2): two in bands A–B, three in C–D, every one that
+/// fits the model counting as right, and one that doesn't (the parts'
+/// difference) so the check tells a method from a lucky number. In
+/// [random] order. Null for a problem of another family.
+List<SumCard>? partWholeSums(Problem e, math.Random random) {
+  if (e.family != 'PW' || e.parts.length < 2) return null;
+  final a = e.parts[0].value, b = e.parts[1].value;
+  final big = math.max(a, b), small = math.min(a, b);
+  final cards = <SumCard>[
+    (text: '$a + $b = □', fits: true),
+    if (!(e.band == 'A' || e.band == 'B')) (text: '□ − $a = $b', fits: true),
+    (text: '$big − $small = □', fits: false),
+  ];
+  return cards..shuffle(random);
+}

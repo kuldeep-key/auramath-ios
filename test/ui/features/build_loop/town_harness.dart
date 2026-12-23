@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/l10n/app_localizations.dart';
 import 'package:auramath/ui/core/parts/speak_button.dart';
+import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:auramath/ui/features/build_loop/flow/town_flow.dart';
 import 'package:auramath/ui/features/build_loop/game/town_game.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
@@ -48,6 +49,7 @@ class TownHarness {
     bool firstDay = false,
     Future<void> Function()? onPickLook,
     double textScale = 1,
+    TownSpec spec = const TownSpec(),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -89,6 +91,7 @@ class TownHarness {
                 onHome: onHome ?? () {},
                 isHome: isHome,
                 onPickLook: onPickLook,
+                spec: spec,
               ),
             ),
           ),

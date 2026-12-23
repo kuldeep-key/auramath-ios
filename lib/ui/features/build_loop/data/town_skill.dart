@@ -133,6 +133,15 @@ class TownSkills {
     }
   }
 
+  /// QST-12: [def]'s last answer was right, but the sum the child said
+  /// they did doesn't fit: it counts as an answer without the method, not
+  /// as right alone.
+  void withoutMethod(PieceDef def) {
+    final s = _skills[_skill(def)];
+    if (s == null || s.recent.isEmpty || !s.recent.last.clean) return;
+    s.recent.last = (clean: false, day: s.recent.last.day);
+  }
+
   /// The kinds of question a child is followed on.
   static const kinds = ['add', 'take', 'two-step', 'compare'];
 

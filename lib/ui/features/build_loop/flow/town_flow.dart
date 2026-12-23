@@ -1872,9 +1872,14 @@ class TownFlow {
       save();
       if (d.clean && !askedNow && !_askedWhy && _plays % 3 == 1) {
         askedNow = true;
-        await _howDidYou();
+        await _howDidYou(c);
       }
       rung = d.rung >= 3 ? 1 : 0;
+      // QST-12: a sum that didn't fit: the next piece starts with the
+      // drawing (the bond shown)
+      if (n + 1 < a.length && _drawFirst.remove(a[n + 1].family)) {
+        rung = math.max(rung, 2);
+      }
       if (d.taught && n == a.length - 1) {
         // taught on the last piece: one more, alone, with new numbers
         final e = makeProblem(
@@ -1944,8 +1949,21 @@ class TownFlow {
       ..closePanel();
   }
 
-  Future<void> _howDidYou() async {
+  /// QST-12: families whose next problem starts with the drawing, after a
+  /// sum that didn't fit.
+  final _drawFirst = <String>{};
+
+  Future<void> _howDidYou(Problem p) async {
     final e = await _g(ui.why());
+    if (e == 'knew' && ui.spec.methodCheck) {
+      final sums = partWholeSums(p, _random);
+      if (sums != null) {
+        _strategies.add('knew');
+        await _whichSum(p, sums);
+        ui.closePanel();
+        return;
+      }
+    }
     if (e != null) {
       _strategies.add(e);
       final t = const {
@@ -1961,6 +1979,33 @@ class TownFlow {
       await wait(1800);
     }
     ui.closePanel();
+  }
+
+  /// "Which sum did you do?" (QST-12), after "I just knew it": one tap.
+  /// A sum that fits leaves the answer as right alone; one that doesn't
+  /// counts it as an answer without the method, and the next problem of
+  /// that kind starts with the drawing. Nothing is said to be wrong.
+  Future<void> _whichSum(Problem p, List<SumCard> sums) async {
+    final t = await _g(
+      ui.decide('Which sum did you do?', [for (final c in sums) c.text]),
+    );
+    if (sums[t].fits) {
+      const line = 'Yes, that sum fits!';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
+    } else {
+      skills.withoutMethod(p.def);
+      _drawFirst.add(p.family);
+      final right = sums.firstWhere((c) => c.fits).text;
+      final line = 'This sum fits the bars: $right';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
+    }
+    await wait(2200);
   }
 
   /// Opens the question panel for [e] and waits for an answer (the demo's
