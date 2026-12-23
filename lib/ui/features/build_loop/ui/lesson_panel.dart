@@ -9,6 +9,7 @@ import '../../../../data/services/voice.dart' show Reading;
 import '../../../core/parts/speak_button.dart' show ReadAloud;
 import '../data/town_content.dart';
 import '../flow/town_ui.dart';
+import 'block_overlay.dart';
 import 'site_check.dart' show DashedBorder;
 import 'town_kit.dart';
 
@@ -220,9 +221,25 @@ class BarPlate extends StatelessWidget {
     required this.view,
     required this.compact,
     this.patterns = false,
+    this.blockBars = false,
   });
   final PlateView view;
   final bool compact;
+
+  /// QST-09: known bars drawn as blocks in bands A–B.
+  final bool blockBars;
+
+  String? get _band => switch (view) {
+    HousePlate(:final problem) => problem.band,
+    ModelPlate(:final band) => band,
+  };
+
+  /// The blocks over a known bar of [value], in bands A–B with the flag.
+  CustomPainter? _blocks(int value) {
+    final b = _band;
+    if (!blockBars || b == null || !blockBand(b)) return null;
+    return BlockOverlay(value, seams: b == 'A');
+  }
 
   /// Stripes on the first bar and dots on the second, as well as colours.
   final bool patterns;
@@ -375,7 +392,13 @@ class BarPlate extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: CustomPaint(
               painter: _over(identical(p, n) ? 'a' : 'b'),
-              child: Center(child: fits(h) ? _barLabel('${p.value} $a') : null),
+              // the blocks under the label, not across it
+              child: CustomPaint(
+                painter: _blocks(p.value),
+                child: Center(
+                  child: fits(h) ? _barLabel('${p.value} $a') : null,
+                ),
+              ),
             ),
           ),
           if (!fits(h))
@@ -421,8 +444,10 @@ class BarPlate extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: _gloss,
               ),
-              alignment: Alignment.center,
-              child: fits(h) ? _barLabel('$e $a') : null,
+              child: CustomPaint(
+                painter: _blocks(e),
+                child: Center(child: fits(h) ? _barLabel('$e $a') : null),
+              ),
             ),
             if (e != i)
               Positioned(
@@ -539,6 +564,8 @@ class BarPlate extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Positioned.fill(child: box),
+              if (!e.open && _blocks(e.v) != null)
+                Positioned.fill(child: CustomPaint(painter: _blocks(e.v))),
               if (e.open)
                 _qm()
               else if (label != null && label.isNotEmpty)

@@ -2023,7 +2023,7 @@ class TownFlow {
     final shown = start != null && gap ? start : null;
     ui.plate = model == null
         ? HousePlate(e, shown)
-        : ModelPlate(model.plate(shown), e.unit);
+        : ModelPlate(model.plate(shown), e.unit, band: e.band);
     ui.plateOn = true;
     ui.setStrip(
       e.text,
@@ -3201,7 +3201,7 @@ class TownFlow {
           }
           last = v;
         }
-        ui.setPlate(ModelPlate(d.plate(u.answer), u.unit));
+        ui.setPlate(ModelPlate(d.plate(u.answer), u.unit, band: u.band));
         session.finishPiece(log, taught);
         _learned(u, log);
         if (!picking) {

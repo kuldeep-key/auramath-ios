@@ -683,6 +683,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                                     view: view,
                                     compact: compact,
                                     patterns: ui.barPatterns,
+                                    blockBars: ui.spec.blockBars,
                                   ),
                                 ),
                               ),

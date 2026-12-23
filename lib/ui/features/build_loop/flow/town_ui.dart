@@ -132,9 +132,12 @@ class HousePlate extends PlateView {
 }
 
 class ModelPlate extends PlateView {
-  const ModelPlate(this.plate, this.unit);
+  const ModelPlate(this.plate, this.unit, {this.band});
   final Plate plate;
   final String unit;
+
+  /// The problem's band (null: not known), for QST-09's blocks.
+  final String? band;
 }
 
 class TownUi extends ChangeNotifier {
