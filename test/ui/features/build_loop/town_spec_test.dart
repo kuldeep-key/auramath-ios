@@ -15,8 +15,8 @@ void main() {
   test('no flag: nothing of the spec is on', () {
     const s = TownSpec();
     expect(
-      [s.answerCards, s.blockBars, s.methodCheck, s.therefore],
-      [false, false, false, false],
+      [s.answerCards, s.blockBars, s.methodCheck],
+      [false, false, false],
     );
     final on = TownSpec.fromFlags((f) => f == 'answer_cards');
     expect(on.answerCards, isTrue);

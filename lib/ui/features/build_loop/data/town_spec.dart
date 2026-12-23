@@ -11,7 +11,6 @@ class TownSpec {
     this.answerCards = false,
     this.blockBars = false,
     this.methodCheck = false,
-    this.therefore = false,
     this.variety = false,
     this.helpOrder = false,
     this.bankChecks = false,
@@ -24,7 +23,6 @@ class TownSpec {
     answerCards: on('answer_cards'),
     blockBars: on('block_bars'),
     methodCheck: on('method_check'),
-    therefore: on('therefore_sentence'),
     variety: on('variety_rules'),
     helpOrder: on('help_order'),
     bankChecks: on('bank_checks'),
@@ -42,9 +40,6 @@ class TownSpec {
 
   /// QST-12: after "I just knew it", one tap: "Which sum did you do?".
   final bool methodCheck;
-
-  /// QST-13: the answer ends with "Therefore…", completed by a tap.
-  final bool therefore;
 
   /// QST-27: a piece that comes again comes with new numbers. (The town's
   /// builds fix each piece's story and structure, so the other variety
