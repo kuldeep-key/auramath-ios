@@ -1564,9 +1564,10 @@ class _Slot extends StatefulWidget {
 class _SlotState extends State<_Slot> {
   late String _typed = widget.c.start == null ? '' : '${widget.c.start}';
 
-  /// Up to four digits: the kit's number pad never takes more.
+  /// Up to four digits (the kit's number pad never takes more), or as many
+  /// as the question's spec allows.
   void _key(String d) {
-    if (_typed.length >= 4) return;
+    if (_typed.length >= widget.c.maxDigits) return;
     if (_typed.isEmpty && d == '0') return;
     setState(() => _typed += d);
     widget.c.onType(int.parse(_typed));
@@ -1582,7 +1583,7 @@ class _SlotState extends State<_Slot> {
   Widget build(BuildContext context) {
     final has = _typed.isNotEmpty;
     final big = widget.big;
-    final keyH = big ? 56.0 : 46.0;
+    final keyH = widget.c.keyHeight ?? (big ? 56.0 : 46.0);
     Widget digit(String d) => Expanded(
       child: _PadKey(
         key: ValueKey('pad-$d'),

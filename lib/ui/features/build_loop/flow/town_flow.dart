@@ -10,6 +10,7 @@ import '../data/town_content.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
+import '../data/town_spec.dart';
 import '../game/build_site.dart';
 import '../game/gfx.dart';
 import '../game/house_sprite.dart';
@@ -151,7 +152,7 @@ class TownFlow {
 
   /// How hard each kind of question is for this child. Kept with the town;
   /// told to nobody.
-  late final skills = TownSkills(band);
+  late final skills = TownSkills(band, fiveInARow: ui.spec.answerCards);
   double safeTop = 0, safeBottom = 0;
 
   bool get tiles => band == 'A' || band == 'B';
@@ -1998,9 +1999,17 @@ class TownFlow {
       done.complete(v);
     }
 
-    final values = model != null
-        ? model.choices(start)
-        : houseChoices(e, start);
+    final own = model != null ? model.choices(start) : houseChoices(e, start);
+    final spec = ui.spec.answerCards;
+    final values = spec
+        ? mistakeCards(
+                e.answer,
+                model?.mistakes ?? houseMistakes(e),
+                e.band,
+                _random,
+              ) ??
+              own
+        : own;
     ui.ctrls = tiles
         ? TileCtrls(values, start, e.unit, (v) {
             // a card of the question before, still fading out: not ours
@@ -2015,11 +2024,21 @@ class TownFlow {
             (v) => ui.setFrame(frame, v),
             onHelp,
             go: go,
+            maxDigits: spec ? padDigitsFor(_biggestAnswer(e)) : 4,
+            keyHeight: spec ? padKeyMin : null,
           );
     ui
       ..panelOn = true
       ..change();
     return done.future;
+  }
+
+  /// The biggest answer [e]'s piece can have in its band (QST-11's pad).
+  int _biggestAnswer(Problem e) {
+    final sets = e.def.band(e.band).sets;
+    return sets.isEmpty
+        ? e.answer
+        : sets.map((s) => answerFor(e.family, s)).reduce(math.max);
   }
 
   Future<({bool taught, int rung, bool clean})> _solveHousePiece(

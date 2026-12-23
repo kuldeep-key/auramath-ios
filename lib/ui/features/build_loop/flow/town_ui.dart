@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/town_content.dart';
+import '../data/town_spec.dart';
 import '../ui/build_stage.dart';
 
 // What is on screen over the town, as plain state the widgets draw: the
@@ -65,9 +66,16 @@ class SlotCtrls extends Ctrls {
     this.onType,
     this.onHelp, {
     this.go = 'Build',
+    this.maxDigits = 4,
+    this.keyHeight,
   });
   final String unit;
   final int? start;
+
+  /// The most digits the pad takes, and its keys' height (null: the
+  /// kit's own); QST-11 sets both.
+  final int maxDigits;
+  final double? keyHeight;
 
   /// What the button that takes the answer says ("Build"; "Pick" when a
   /// crop is being picked).
@@ -164,6 +172,10 @@ class TownUi extends ChangeNotifier {
   /// This phone's own settings: bigger answers to tap, and stripes and
   /// dots on the bars as well as colours.
   bool biggerKeys = false, barPatterns = false;
+
+  /// Question spec v0.6 parts the server has turned on (all off: the
+  /// town as the demo has it).
+  TownSpec spec = const TownSpec();
 
   /// Reads [text] aloud (the demo's `B`): by itself only with Read aloud
   /// on; always when [asked] for.

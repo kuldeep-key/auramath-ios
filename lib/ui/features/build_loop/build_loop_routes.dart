@@ -11,6 +11,7 @@ import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
 import '../../core/parts/journey_art.dart' show LookPortrait;
 import 'ui/town_home_screen.dart';
+import 'data/town_spec.dart';
 import 'ui/town_screen.dart';
 
 // DEV SLICE (flag `build_loop`) — the town, Sunny Meadow: the whole v5
@@ -157,6 +158,7 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
               );
             },
             isHome: true,
+            spec: TownSpec.fromFlags(deps.flags.on),
             // a child's own phone has a grown-up sign in; a grown-up's
             // goes to the passcode, and from there straight to the Family
             // area (its ✕ goes on to the other children)

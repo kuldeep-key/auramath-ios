@@ -683,9 +683,14 @@ List<int> _cards(int answer, int? last, Iterable<int> more) {
 
 /// The four answer cards for the mayor's house (the demo's `Ba`): the
 /// answer, the last wrong try, and near misses.
-List<int> houseChoices(Problem e, int? last) {
-  final n = e.parts[0].value, r = e.parts[1].value, i = e.answer;
-  return _cards(i, last, [(n - r).abs(), math.max(n, r)]);
+List<int> houseChoices(Problem e, int? last) =>
+    _cards(e.answer, last, houseMistakes(e));
+
+/// The answers the house's mistakes give: the parts' difference, or one
+/// part taken for the whole.
+List<int> houseMistakes(Problem e) {
+  final n = e.parts[0].value, r = e.parts[1].value;
+  return [(n - r).abs(), math.max(n, r)];
 }
 
 // ── words the lines are made of ──
@@ -778,10 +783,14 @@ class ProblemModel {
     required this.steps,
     required this.tooSmall,
     required this.tooBig,
+    this.mistakes = const [],
   });
   final String unknown;
   final (String, String) frame;
   final List<int> Function(int? last) choices;
+
+  /// The answers the problem's mistakes give (QST-11: the wrong cards).
+  final List<int> mistakes;
   final Plate Function(int? value) plate;
   final List<String> hints, steps;
 
@@ -821,6 +830,7 @@ ProblemModel modelFor(Problem e) {
         unknown: miss,
         frame: frame(miss),
         choices: (last) => _cards(i, last, [w + pa, w, pa]),
+        mistakes: [w + pa, w, pa],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -872,6 +882,7 @@ ProblemModel modelFor(Problem e) {
         unknown: u,
         frame: frame(u),
         choices: (last) => _cards(i, last, [plus ? pa - d : pa + d, pa, d]),
+        mistakes: [plus ? pa - d : pa + d, pa, d],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -932,6 +943,7 @@ ProblemModel modelFor(Problem e) {
         unknown: add,
         frame: ('We add', '$n so they match.'),
         choices: (last) => _cards(i, last, [pa + pb, pa, pb]),
+        mistakes: [pa + pb, pa, pb],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -992,6 +1004,7 @@ ProblemModel modelFor(Problem e) {
         frame: frame(wl),
         choices: (last) =>
             _cards(i, last, [pa + d, u, plus ? pa + d + 1 : pa - d + 1]),
+        mistakes: [pa + d, u, plus ? pa + d + 1 : pa - d + 1],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -1038,6 +1051,7 @@ ProblemModel modelFor(Problem e) {
         unknown: wl,
         frame: frame(wl),
         choices: (last) => _cards(i, last, [(pa - pb).abs(), big]),
+        mistakes: [(pa - pb).abs(), big],
         plate: (raw) {
           final v = shown(raw);
           return Plate(

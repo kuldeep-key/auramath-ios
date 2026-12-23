@@ -47,11 +47,15 @@ class _Skill {
 }
 
 class TownSkills {
-  TownSkills(this.start);
+  TownSkills(this.start, {this.fiveInARow = false});
 
   /// The band the child's age gives. A child is never served below it
   /// but for a single easier question.
   final String start;
+
+  /// QST-11: in bands A–B, moving up also needs the last [window]
+  /// answers all right first time, in a row.
+  final bool fiveInARow;
   final _skills = <String, _Skill>{};
 
   /// The age's band [kept] skills were worked out from: for a visit when
@@ -112,10 +116,13 @@ class TownSkills {
       }
     }
     final i = bandOrder.indexOf(s.band);
+    final needed = fiveInARow && (s.band == 'A' || s.band == 'B')
+        ? window
+        : cleanNeeded;
     if (clean &&
         i < bandOrder.length - 1 &&
         s.recent.length == window &&
-        s.recent.where((r) => r.clean).length >= cleanNeeded &&
+        s.recent.where((r) => r.clean).length >= needed &&
         {for (final r in s.recent) r.day}.length >= daysNeeded) {
       s
         ..band = bandOrder[i + 1]

@@ -1,0 +1,66 @@
+import 'dart:math' as math;
+
+// Question spec v0.6 in the town, each part behind its own server flag.
+// All off (the default) is the town as the v5 demo has it, so a server
+// that sends none of these flags changes nothing.
+
+class TownSpec {
+  const TownSpec({
+    this.answerCards = false,
+    this.blockBars = false,
+    this.methodCheck = false,
+    this.therefore = false,
+  });
+
+  /// From the server's flags ([on] answers one by name).
+  factory TownSpec.fromFlags(bool Function(String) on) => TownSpec(
+    answerCards: on('answer_cards'),
+    blockBars: on('block_bars'),
+    methodCheck: on('method_check'),
+    therefore: on('therefore_sentence'),
+  );
+
+  /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
+  /// problem's mistakes, in random order; bands C–D get the spec's pad;
+  /// in bands A–B, moving up also needs 5 right first tries in a row.
+  final bool answerCards;
+
+  /// QST-09: bands A–B draw the bars as blocks (cubes, rods of ten).
+  final bool blockBars;
+
+  /// QST-12: after "I just knew it", one tap: "Which sum did you do?".
+  final bool methodCheck;
+
+  /// QST-13: the answer ends with "Therefore…", completed by a tap.
+  final bool therefore;
+}
+
+/// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
+int cardCount(String band) => band == 'A' ? 3 : 4;
+
+/// The answer cards by the spec (6.7.1): [answer] and, as the wrong cards,
+/// the values of the problem's [mistakes] in their priority order, never
+/// the answer, never twice, never below 1; shown in random order. Null
+/// when the mistakes don't give enough distinct cards for [band] (the
+/// spec doesn't serve such a problem; the caller keeps its own cards).
+List<int>? mistakeCards(
+  int answer,
+  List<int> mistakes,
+  String band,
+  math.Random random,
+) {
+  final wrong = <int>[];
+  for (final m in mistakes) {
+    if (m >= 1 && m != answer && !wrong.contains(m)) wrong.add(m);
+  }
+  final n = cardCount(band);
+  if (wrong.length < n - 1) return null;
+  return [answer, ...wrong.take(n - 1)]..shuffle(random);
+}
+
+/// Pad keys at least 1.5 × 1.5 cm (6.7.1: about 90–96 pt on the device).
+const padKeyMin = 92.0;
+
+/// The most digits the pad takes: one more than the biggest answer's
+/// (6.7.1).
+int padDigitsFor(int biggest) => '${biggest.abs()}'.length + 1;

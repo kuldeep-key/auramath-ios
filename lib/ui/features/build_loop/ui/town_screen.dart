@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
 import '../../lesson/views/break_views.dart' show LessonsPausedView;
+import '../data/town_spec.dart';
 import '../data/town_content.dart';
 import '../data/town_skill.dart';
 import '../flow/town_flow.dart';
@@ -48,6 +49,7 @@ class TownScreen extends StatefulWidget {
     this.now,
     this.visitOf,
     this.isHome = false,
+    this.spec = const TownSpec(),
   });
 
   /// Back to the app's Home (the tab bar's Home, and from Goodnight); for
@@ -107,6 +109,9 @@ class TownScreen extends StatefulWidget {
   /// For trying a site check out: carts, pegs or planks.
   final String? tryCheck;
   final DateTime Function()? now;
+
+  /// Question spec v0.6 parts the server has turned on.
+  final TownSpec spec;
 
   @override
   State<TownScreen> createState() => TownScreenState();
@@ -220,6 +225,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     final game = TownGame(sprites);
+    ui.spec = widget.spec;
     final flow = TownFlow(
       game: game,
       ui: ui,
