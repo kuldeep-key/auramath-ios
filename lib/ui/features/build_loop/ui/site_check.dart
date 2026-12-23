@@ -228,7 +228,7 @@ class CartsScene extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: const BoxDecoration(
-                color: Tk.blue,
+                color: Fv.leaf,
                 shape: BoxShape.circle,
               ),
               child: Text(
@@ -236,7 +236,7 @@ class CartsScene extends StatelessWidget {
                 style: Tk.text(
                   22,
                   weight: FontWeight.w900,
-                  color: Colors.white,
+                  color: Fv.cream,
                   height: 1.1,
                 ),
               ),
@@ -255,7 +255,7 @@ class CartsScene extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xE0FFFFFF),
+              color: const Color(0xE0FFFAF0),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text('Each stack is 10 bricks.', style: Tk.text(18)),
@@ -535,12 +535,9 @@ class _PlanksSceneState extends State<PlanksScene> {
     padding: const EdgeInsets.symmetric(horizontal: 8),
     margin: const EdgeInsets.symmetric(horizontal: 4),
     decoration: BoxDecoration(
-      color: done ? const Color(0xFFEAF7E3) : null,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: done ? const Color(0xFF74BB55) : Tk.blueLip,
-        width: 3,
-      ),
+      color: done ? Fv.leafSoft : Fv.creamHi,
+      borderRadius: BorderRadius.circular(Fv.rMark + 4),
+      border: Border.all(color: done ? Fv.leafRing : Fv.leafLip, width: 2),
     ),
     alignment: Alignment.center,
     child: Text(s, style: Tk.text(20, weight: FontWeight.w900, height: 1)),
@@ -576,10 +573,10 @@ class _PlanksSceneState extends State<PlanksScene> {
         constraints: const BoxConstraints(minHeight: 70),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: const Color(0xE0FFFFFF),
+          color: const Color(0xE0FFFAF0),
           borderRadius: BorderRadius.circular(18),
         ),
-        foregroundDecoration: const _Dashed(Color(0xFF9AA3B8), 18),
+        foregroundDecoration: const _Dashed(Fv.line, 18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -628,7 +625,7 @@ class _PlanksSceneState extends State<PlanksScene> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xEBFFFFFF),
+              color: const Color(0xEBFFFAF0),
               borderRadius: BorderRadius.circular(16),
             ),
             child: FittedBox(

@@ -1,0 +1,162 @@
+import 'dart:math' as math;
+
+import 'package:auramath/ui/features/build_loop/data/town_jobs.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'town_harness.dart';
+
+/// Today's jobs from the chief of staff (the v5 demo).
+void main() {
+  test('jobs open by the town’s day: two on day one, more each day', () {
+    expect([for (final j in jobsForDay(1)) j.id], ['home', 'post']);
+    expect([for (final j in jobsForDay(2)) j.id], contains('bakery'));
+    expect(jobsForDay(5), hasLength(townJobs.length));
+    expect(arrivesTomorrow(1), 'Nana Rosa');
+  });
+
+  test('every round, every band: whole-number answers that fit the story', () {
+    for (final band in ['A', 'B', 'C', 'D']) {
+      for (final job in townJobs.where((j) => !j.build)) {
+        for (var seed = 0; seed < 40; seed++) {
+          final qs = jobRound(job, band, math.Random(seed));
+          expect(qs, hasLength(job.questions), reason: '${job.id} $band');
+          for (final q in qs) {
+            expect(q.answer, greaterThanOrEqualTo(0), reason: q.text);
+            expect(q.steps, isNotEmpty);
+            expect(q.steps.last, contains('${q.answer}'), reason: q.text);
+            // a miss never says "Not quite" or "Nearly" (WRG-01)
+            for (final l in [q.hint, ...q.steps]) {
+              expect(l, isNot(contains('Not quite')));
+              expect(l, isNot(contains('Nearly')));
+            }
+          }
+        }
+      }
+    }
+  });
+
+  Future<TownHarness> toJobs(WidgetTester tester, String name) async {
+    final h = TownHarness(tester, name);
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    await tester.tap(find.byKey(const ValueKey('town-jobs')));
+    await h.settle(500, 3);
+    return h;
+  }
+
+  testWidgets('the clipboard lists today’s jobs, with no count', (
+    tester,
+  ) async {
+    final h = await toJobs(tester, 'jobs-list');
+    expect(find.text('Today’s jobs'), findsOneWidget);
+    expect(find.text('Sort the post with Ollie'), findsOneWidget);
+    expect(find.text('Build a home for a new family'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+ of \d+')), findsNothing);
+    await h.shot('list');
+    await h.close();
+  });
+
+  testWidgets('a job round: right answers tick it off and earn coins', (
+    tester,
+  ) async {
+    final h = await toJobs(tester, 'jobs-round');
+    final before = h.flow.session.seeds;
+    await h.tap('Sort the post with Ollie');
+    await h.settle(500, 3);
+    await h.shot('round');
+    final job = townJobs.firstWhere((j) => j.id == 'post');
+    for (var i = 0; i < job.questions; i++) {
+      final text = tester
+          .widget<Text>(find.byKey(const ValueKey('job-question')))
+          .data!;
+      // read the answer from the round's own numbers
+      final shown = RegExp(
+        r'\d+',
+      ).allMatches(text).map((m) => int.parse(m[0]!)).toList();
+      final step = shown[1] - shown[0];
+      final answer = shown.last + step;
+      for (final d in '$answer'.split('')) {
+        await tester.tap(find.byKey(ValueKey('job-key-$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('job-check')));
+      await h.settle(600, 4);
+    }
+    expect(find.text('Thank you, Mayor!'), findsOneWidget);
+    expect(find.text('You did them all on your own!'), findsOneWidget);
+    await h.shot('end');
+    await h.tap('Tick it off');
+    await h.settle(500, 4);
+    expect(h.flow.jobsDone, contains('post'));
+    expect(h.flow.session.seeds, before + 5);
+    final day = h.flow.snapshot()['day']! as Map;
+    expect(day['jobs'], contains('post'));
+    await h.close();
+  });
+
+  testWidgets('a miss is quiet and gives a hint; a second, the steps', (
+    tester,
+  ) async {
+    final h = await toJobs(tester, 'jobs-miss');
+    await h.tap('Sort the post with Ollie');
+    await h.settle(500, 3);
+    await tester.tap(find.byKey(const ValueKey('job-key-9')));
+    await tester.tap(find.byKey(const ValueKey('job-key-9')));
+    await tester.tap(find.byKey(const ValueKey('job-key-9')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('job-check')));
+    await h.settle(300, 2);
+    expect(find.textContaining('How much does each one go'), findsWidgets);
+    expect(find.textContaining('Not quite'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('job-key-9')));
+    await tester.tap(find.byKey(const ValueKey('job-key-9')));
+    await tester.tap(find.byKey(const ValueKey('job-key-9')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('job-check')));
+    await h.settle(300, 2);
+    expect(find.textContaining('work it out together'), findsWidgets);
+    await h.shot('steps');
+    await h.close();
+  });
+
+  testWidgets('pins over today’s jobs: tap one and it starts; a done job '
+      'loses its pin', (tester) async {
+    final h = TownHarness(tester, 'jobs-pins');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    final town = h.game.town;
+    expect(town.jobPinsVisible, isTrue);
+    expect([for (final p in town.jobPins) p.id], ['home', 'post']);
+    await h.shot('pins');
+    final post = town.jobPins.firstWhere((p) => p.id == 'post');
+    final c = town.toScreen(post.at + const Offset(0, -24));
+    h.flow.tapMap(c);
+    await h.settle(500, 3);
+    expect(find.byKey(const ValueKey('job-question')), findsOneWidget);
+    expect(town.jobPinsVisible, isFalse);
+    for (var i = 0; i < 2; i++) {
+      for (final d in '${h.flow.lastRound![i].answer}'.split('')) {
+        await tester.tap(find.byKey(ValueKey('job-key-$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('job-check')));
+      await h.settle(600, 4);
+    }
+    await h.tap('Tick it off');
+    await h.settle(800, 6);
+    expect([for (final p in town.jobPins) p.id], ['home']);
+    await h.close();
+  });
+
+  testWidgets('leaving a round early: the job waits', (tester) async {
+    final h = await toJobs(tester, 'jobs-leave');
+    await h.tap('Sort the post with Ollie');
+    await h.settle(500, 3);
+    await tester.tap(find.byKey(const ValueKey('job-back')));
+    await h.settle(500, 3);
+    expect(find.text('Ollie will wait for you.'), findsOneWidget);
+    expect(h.flow.jobsDone, isNot(contains('post')));
+    await h.close();
+  });
+}

@@ -215,13 +215,17 @@ void main() {
   });
 
   group('CheckEmail (653:144)', () {
-    Widget screen(Deps deps, {bool fromSetup = true, String? token}) =>
-        CheckEmailScreen(
-          deps: deps,
-          fromSetup: fromSetup,
-          devToken: 'tok123',
-          token: token,
-        );
+    Widget screen(
+      Deps deps, {
+      bool fromSetup = true,
+      String? token,
+      String? dev = 'tok123',
+    }) => CheckEmailScreen(
+      deps: deps,
+      fromSetup: fromSetup,
+      devToken: dev,
+      token: token,
+    );
 
     testWidgets('fits every size', (tester) async {
       final (deps, _) = await ready(tester);
@@ -258,10 +262,12 @@ void main() {
       expect(find.text('went to /kids'), findsOneWidget);
     });
 
-    testWidgets('the dev link signs in and finishes setup', (tester) async {
+    testWidgets('the dev link signs a tester in at once and finishes setup', (
+      tester,
+    ) async {
       final (deps, server) = await ready(tester);
       await show(tester, screen(deps));
-      await tapAndWait(tester, find.text('Open the link (dev only)'));
+      await settle(tester);
       expect(server.calls.first.$1, 'POST /api/auth/email-link/verify');
       expect(server.calls.first.$2, {'token': 'tok123'});
       expect(called(server), contains('POST /api/children'));
@@ -271,7 +277,7 @@ void main() {
     testWidgets('from SignIn it goes to the children', (tester) async {
       final (deps, server) = await ready(tester);
       await show(tester, screen(deps, fromSetup: false));
-      await tapAndWait(tester, find.text('Open the link (dev only)'));
+      await settle(tester);
       expect(called(server), ['POST /api/auth/email-link/verify']);
       expect(find.text('went to /kids'), findsOneWidget);
     });
@@ -293,7 +299,7 @@ void main() {
       tester,
     ) async {
       final (deps, server) = await ready(tester);
-      await show(tester, screen(deps));
+      await show(tester, screen(deps, dev: null));
       await tapAndWait(tester, find.text('I tapped the link'));
       expect(
         find.textContaining("hasn't opened on this phone"),

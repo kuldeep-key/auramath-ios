@@ -73,7 +73,9 @@ class _CheckEmailScreenState extends State<CheckEmailScreen> {
   @override
   void initState() {
     super.initState();
-    final token = widget.token;
+    // the emailed link opened the app; or a dev server sent the link back
+    // (a listed tester, or a laptop): follow it at once, no mailbox needed
+    final token = widget.token ?? widget.devToken;
     if (token != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _follow(token));
     }

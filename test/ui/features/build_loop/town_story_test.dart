@@ -69,9 +69,26 @@ void main() {
 
     await settle(300, 8);
     await settle(500, 3);
-    expect(find.textContaining('Welcome to Sunny Meadow'), findsOneWidget);
+    expect(find.textContaining('Welcome to Maple Valley'), findsOneWidget);
     await shot('arrive');
     await tap('Hello!');
+    await tap('Me?!');
+    await tap('Let’s do it');
+    await shot('name');
+    await tester.tap(
+      find
+              .byKey(const ValueKey('town-name-T00'))
+              .hitTestable()
+              .evaluate()
+              .isEmpty
+          ? find
+                .byWidgetPredicate((w) => '${w.key}'.contains('town-name-T'))
+                .first
+          : find.byKey(const ValueKey('town-name-T00')),
+    );
+    await settle();
+    await tap('That’s it!');
+    await settle(500, 3);
     await tap('Show me');
     await shot('plot');
 
@@ -150,13 +167,14 @@ void main() {
     await tap('Homes');
     await tap('Family cottage');
     await settle();
-    expect(find.text('You’ll work out'.toUpperCase()), findsOneWidget);
+    expect(find.text('You’ll work out'), findsOneWidget);
     await shot('learn');
     await tap('Place it');
     await settle(400, 4);
-    expect(find.text('✓ Place here'), findsOneWidget);
+    expect(find.textContaining('The Lee family is moving to'), findsWidgets);
+    expect(find.text('Place here'), findsOneWidget);
     await shot('placing');
-    await tap('✓ Place here');
+    await tap('Place here');
     await settle(400, 3);
     expect(
       find.textContaining('Great spot for the family cottage'),
@@ -180,11 +198,9 @@ void main() {
     await settle(600, 4);
     await shot('cottage-finished');
     await settle(900, 6);
-    expect(
-      find.textContaining('The family cottage is finished!'),
-      findsOneWidget,
-    );
-    await tap('Yay!');
+    // the new family moves in and says thank you
+    expect(find.textContaining('The Lee family has moved in!'), findsOneWidget);
+    await tap('Welcome to town!');
     await settle(600, 4);
     await shot('town-with-cottage');
     expect(flow.state.built, containsAll(['B01', 'B02']));

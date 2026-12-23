@@ -6,6 +6,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../routing/paths.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
+import '../../../core/theme/farm_valley.dart';
 import '../../../core/theme/tokens.dart';
 import 'setup_parts.dart';
 
@@ -99,7 +100,8 @@ class AgeChips extends StatelessWidget {
   }
 }
 
-/// A number to pick (Figma "Button · 7"): blue with a navy lip when chosen.
+/// A number to pick (the farm valley kit's age chip): round, butter with
+/// its lip when chosen.
 /// Also on the grown-ups' edit child screen.
 class AgeChip extends StatelessWidget {
   const AgeChip({
@@ -115,7 +117,8 @@ class AgeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
+    // the kit's round pick chip: butter with its lip when chosen
+    final radius = BorderRadius.circular(999);
     return Semantics(
       button: true,
       selected: selected,
@@ -129,24 +132,22 @@ class AgeChip extends StatelessWidget {
             height: 60,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? AuraColors.blue : AuraColors.white,
+              color: selected ? Fv.butter : Fv.creamHi,
               borderRadius: radius,
               border: Border.all(
-                color: selected ? AuraColors.navy : AuraColors.line,
+                color: selected ? Fv.butterLip : Fv.creamEdge,
                 width: 2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: selected ? AuraColors.navy : AuraColors.line,
+                  color: selected ? Fv.butterLip : Fv.creamLip,
                   offset: const Offset(0, 4),
                 ),
               ],
             ),
             child: Text(
               '$age',
-              style: AuraText.button.copyWith(
-                color: selected ? AuraColors.white : AuraColors.ink,
-              ),
+              style: AuraText.button.copyWith(color: Fv.ink),
             ),
           ),
         ),

@@ -43,6 +43,11 @@ class TownHarness {
     TownHelps? helps,
     void Function(String)? said,
     Future<int?> Function()? childAge,
+    bool restHalfway = false,
+    bool buyLand = false,
+    bool firstDay = false,
+    Future<void> Function()? onPickLook,
+    double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -59,7 +64,11 @@ class TownHarness {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
-            data: MediaQueryData(size: size, padding: padding),
+            data: MediaQueryData(
+              size: size,
+              padding: padding,
+              textScaler: TextScaler.linear(textScale),
+            ),
             child: RepaintBoundary(
               key: _boundary,
               child: TownScreen(
@@ -69,6 +78,9 @@ class TownHarness {
                 helpsFor: helps == null ? null : () async => helps,
                 startInTown: startInTown,
                 dayLength: dayLength,
+                restHalfway: restHalfway,
+                buyLand: buyLand,
+                firstDay: firstDay,
                 tryCheck: tryCheck,
                 repository: repository,
                 childId: childId,
@@ -76,6 +88,7 @@ class TownHarness {
                 visitOf: visitOf,
                 onHome: onHome ?? () {},
                 isHome: isHome,
+                onPickLook: onPickLook,
               ),
             ),
           ),
@@ -111,6 +124,26 @@ class TownHarness {
     expect(f, findsWidgets, reason: 'looking for "$text"');
     await tester.tap(f.last, warnIfMissed: false);
     await settle();
+  }
+
+  /// Grandpa Bramble's welcome and naming the town (the first sign), up
+  /// to "Every mayor needs a home".
+  Future<void> meet() async {
+    await tap('Hello!');
+    await tap('Me?!');
+    await tap('Let’s do it');
+    await tester.tap(
+      find
+          .byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('town-name-T'),
+          )
+          .first,
+    );
+    await settle();
+    await tap('That’s it!');
+    await settle(500, 3);
   }
 
   Future<void> tile(int v) async {

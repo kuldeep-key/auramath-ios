@@ -214,7 +214,7 @@ void main() {
     var h = TownHarness(tester, 'save');
     await h.open(repository: repo(), childId: 'c1');
     await h.settle(500, 3);
-    await h.tap('Hello!');
+    await h.meet();
     await h.tap('Show me');
     await h.tapPlot();
     await h.tap('Mayor\'s house');
@@ -267,8 +267,8 @@ void main() {
     h = TownHarness(tester, 'save2');
     await h.open(repository: repo(), childId: 'c1');
     await h.settle(500, 4);
-    expect(find.textContaining('Welcome to Sunny Meadow'), findsNothing);
-    expect(find.text('10'), findsOneWidget); // seeds
+    expect(find.textContaining('Welcome to Maple Valley'), findsNothing);
+    expect(h.flow.session.seeds, 10); // seeds kept, shown as a picture
     expect(find.text('Build'), findsOneWidget); // free play at once
     final p = h.game.town.placed.single;
     expect(
@@ -292,13 +292,6 @@ void main() {
     expect(find.textContaining('The pond is finished!'), findsOneWidget);
     await h.tap('Yay!');
     expect(h.flow.starsThisWeek, 2);
-
-    // neighbours: the valley as the server has it this week
-    await h.tap('Neighbours', exact: true);
-    expect(find.text('Clover Bay'), findsOneWidget);
-    expect(find.textContaining('Sunny Meadow (you)'), findsOneWidget);
-    await h.shot('neighbours');
-    await h.tap('OK', exact: true);
     await h.close();
   });
 
@@ -461,7 +454,7 @@ void main() {
     var h = TownHarness(tester, 'part');
     await h.open(repository: repo(), childId: 'c1');
     await h.settle(500, 3);
-    await h.tap('Hello!');
+    await h.meet();
     await h.tap('Show me');
     await h.tapPlot();
     await h.tap('Mayor\'s house');
@@ -479,7 +472,7 @@ void main() {
     await h.open(repository: repo(), childId: 'c1');
     await h.settle(500, 4);
     // no hello again; the walls stand; the house waits
-    expect(find.textContaining('Welcome to Sunny Meadow'), findsNothing);
+    expect(find.textContaining('Welcome to Maple Valley'), findsNothing);
     await h.shot('waiting');
     await h.tapPlot();
     expect(
@@ -502,7 +495,7 @@ void main() {
     await h.open(onHome: () => left++);
     await h.settle(500, 3);
     // the fox is talking: the way back is there all the same
-    expect(find.textContaining('Welcome to Sunny Meadow'), findsOneWidget);
+    expect(find.textContaining('Welcome to Maple Valley'), findsOneWidget);
     await h.shot('way-back');
     await tester.tap(find.byKey(const ValueKey('town-leave')));
     await h.settle(100, 1);
@@ -574,14 +567,8 @@ void main() {
     await h.settle(500, 3);
     expect(find.text('Goodnight, Mayor!'), findsNothing);
     expect(find.text('Build'), findsOneWidget);
-    await h.tap('Town days', exact: true);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.textContaining('days in Sunny Meadow'), findsOneWidget);
-    await h.tap('OK', exact: true);
-    // with no internet ever, only our own town shows
-    await h.tap('Neighbours', exact: true);
-    expect(find.textContaining('when the internet is back'), findsOneWidget);
-    await h.tap('OK', exact: true);
+    // no count of days on a child's screen (STK-02)
+    expect(find.textContaining('days in Sunny Meadow'), findsNothing);
     await h.close();
   });
 }

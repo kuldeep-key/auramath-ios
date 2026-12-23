@@ -1,3 +1,4 @@
+import 'mayor_card_sheet.dart';
 import 'package:flutter/material.dart';
 
 import '../data/town_content.dart';
@@ -43,11 +44,11 @@ class ChooseSheet extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 5),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF2F7FF),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Tk.blue, width: 3),
+            gradient: Fv.cardFace,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+            border: Border.all(color: Fv.leaf, width: 2.5),
             boxShadow: const [
-              BoxShadow(color: Color(0xFFC6D6FB), offset: Offset(0, 5)),
+              BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 4)),
             ],
           ),
           child: Row(
@@ -56,8 +57,8 @@ class ChooseSheet extends StatelessWidget {
                 width: 92,
                 height: 76,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDFF1D2),
-                  borderRadius: BorderRadius.circular(16),
+                  color: Fv.pictureWell,
+                  borderRadius: BorderRadius.circular(Fv.rKey),
                 ),
                 child: const CustomPaint(painter: _HouseIcon()),
               ),
@@ -69,7 +70,7 @@ class ChooseSheet extends StatelessWidget {
                   children: [
                     Text(name, style: Tk.text(22, weight: FontWeight.w900)),
                     Text(
-                      '$pieces pieces to build',
+                      'Build it piece by piece',
                       style: Tk.text(
                         16,
                         weight: FontWeight.w700,
@@ -153,6 +154,99 @@ class BreakSheet extends StatelessWidget {
   );
 }
 
+/// My goals (the demo's Goals tab): what the town would love next, in
+/// words. No counts, no ticks to tally and no level (PAR-03, BAN-07).
+class GoalsSheet extends StatelessWidget {
+  const GoalsSheet({
+    super.key,
+    required this.goals,
+    required this.onOk,
+    this.deeds = const {},
+    this.onCard,
+  });
+  final List<({String icon, String title, String line})> goals;
+  final VoidCallback onOk;
+
+  /// The Level road's lit stones.
+  final Set<String> deeds;
+
+  /// Opens the mayor card.
+  final VoidCallback? onCard;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SheetTitle('My goals', bottom: 12),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: LevelRoad(deeds: deeds),
+      ),
+      for (final g in goals)
+        Semantics(
+          container: true,
+          label: '${g.title}. ${g.line}',
+          child: ExcludeSemantics(
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+              decoration: BoxDecoration(
+                color: Fv.creamHi,
+                borderRadius: BorderRadius.circular(Fv.rControl),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: const BoxDecoration(
+                      color: Fv.pictureWell,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(g.icon, style: const TextStyle(fontSize: 26)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(g.title, style: Tk.text(17, height: 1.25)),
+                        const SizedBox(height: 2),
+                        Text(
+                          g.line,
+                          style: Tk.text(
+                            15,
+                            weight: FontWeight.w700,
+                            color: Tk.muted,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      const SizedBox(height: 6),
+      if (onCard != null) ...[
+        TownBtn(
+          'My mayor card',
+          key: const ValueKey('goals-card'),
+          kind: BtnKind.white,
+          onTap: onCard,
+          wide: true,
+        ),
+        const SizedBox(height: 8),
+      ],
+      TownBtn('Back to my town', onTap: onOk, wide: true),
+    ],
+  );
+}
+
 /// Town days: how many days the child has visited, and this week's lanterns.
 class TownDaysSheet extends StatelessWidget {
   const TownDaysSheet({
@@ -161,7 +255,9 @@ class TownDaysSheet extends StatelessWidget {
     required this.lit,
     required this.total,
     required this.onOk,
+    this.town = 'Sunny Meadow',
   });
+  final String town;
   final int days, lit, total;
   final VoidCallback onOk;
 
@@ -177,53 +273,49 @@ class TownDaysSheet extends StatelessWidget {
         children: [
           Text(
             '$days',
-            style: Tk.text(
-              52,
-              weight: FontWeight.w900,
-              color: Tk.blue,
-              height: 1,
-            ),
+            style: Fv.display.copyWith(color: Fv.leaf, fontSize: 52, height: 1),
           ),
           const SizedBox(width: 10),
-          Text(
-            '${days == 1 ? 'day' : 'days'} in Sunny Meadow',
-            style: Tk.text(18),
-          ),
+          Text('${days == 1 ? 'day' : 'days'} in $town', style: Tk.text(18)),
         ],
       ),
       const SizedBox(height: 14),
       const SheetHeading('This week’s lanterns'),
       Semantics(
         label: '$lit of $total lanterns lit this week',
+        // the lanterns share the row: each up to 62 wide, narrower on a
+        // small phone
         child: Row(
           children: [
             for (var i = 0; i < total; i++)
-              Container(
-                width: 62,
-                height: 72,
-                margin: const EdgeInsets.only(right: 10),
-                decoration: BoxDecoration(
-                  color: i < lit
-                      ? const Color(0xFFFFF1C7)
-                      : const Color(0xFFEEF1F7),
-                  borderRadius: BorderRadius.circular(20),
-                  border: i < lit
-                      ? Border.all(color: Tk.yellow, width: 3)
-                      : null,
-                  boxShadow: i < lit
-                      ? const [
-                          BoxShadow(
-                            color: Color(0x73FFC531),
-                            blurRadius: 18,
-                            offset: Offset(0, 6),
-                          ),
-                        ]
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Opacity(
-                  opacity: i < lit ? 1 : 0.3,
-                  child: const Text('🏮', style: TextStyle(fontSize: 34)),
+              Flexible(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 62),
+                  height: 72,
+                  margin: EdgeInsets.only(right: i < total - 1 ? 10 : 0),
+                  decoration: BoxDecoration(
+                    color: i < lit ? Fv.butterSoft : Fv.creamEdge,
+                    borderRadius: BorderRadius.circular(Fv.rKey + 4),
+                    border: i < lit
+                        ? Border.all(color: Fv.butter, width: 2.5)
+                        : null,
+                    boxShadow: i < lit
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x73FFD45E),
+                              blurRadius: 18,
+                              offset: Offset(0, 6),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Opacity(
+                    opacity: i < lit ? 1 : 0.3,
+                    child: const FittedBox(
+                      child: Text('🏮', style: TextStyle(fontSize: 34)),
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -282,9 +374,9 @@ class NeighboursSheet extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: r.me ? const Color(0xFFFFF1C7) : const Color(0xFFF5F7FB),
-            borderRadius: BorderRadius.circular(18),
-            border: r.me ? Border.all(color: Tk.yellow, width: 3) : null,
+            color: r.me ? Fv.butterSoft : Fv.creamHi,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+            border: r.me ? Border.all(color: Fv.butter, width: 2.5) : null,
           ),
           child: Row(
             children: [
@@ -302,8 +394,8 @@ class NeighboursSheet extends StatelessWidget {
         margin: const EdgeInsets.only(top: 4, bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFEAF6EC),
-          borderRadius: BorderRadius.circular(18),
+          color: Fv.leafSoft,
+          borderRadius: BorderRadius.circular(Fv.rControl),
         ),
         child: Text.rich(
           TextSpan(
@@ -339,76 +431,83 @@ class NeighboursSheet extends StatelessWidget {
   );
 }
 
-/// Sunset: what was built today, and what is waiting tomorrow.
+/// Night falls: "Today in {town}" (the v5 demo), a few lines with
+/// pictures about the day, then what the town would love next. Words
+/// only: no counts and no scores.
 class SunsetSheet extends StatelessWidget {
   const SunsetSheet({
     super.key,
     required this.built,
     required this.tomorrow,
     required this.onGoodnight,
+    this.town = 'Sunny Meadow',
   });
+  final String town;
   final List<String> built;
   final String tomorrow;
   final VoidCallback onGoodnight;
 
-  Widget _card(String title, String emoji, String body, bool warm) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.all(14),
-      margin: const EdgeInsets.only(bottom: 4),
-      decoration: BoxDecoration(
-        color: warm ? const Color(0xFFFFF6DE) : const Color(0xFFF2F7FF),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: warm ? const Color(0xFFF1DFA9) : const Color(0xFFD6E2FA),
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: Tk.text(
-              14,
-              weight: FontWeight.w900,
-              color: warm ? const Color(0xFF9A6A00) : Tk.blueLip,
-              spacing: 0.7,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(emoji, style: const TextStyle(fontSize: 34)),
-          const SizedBox(height: 4),
-          Text(body, style: Tk.text(17, height: 1.3)),
-        ],
-      ),
-    ),
-  );
+  static String _and(List<String> names) => names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+
+  /// The day's lines, as shown and read aloud.
+  static List<({String pic, String line})> linesFor(
+    String town,
+    List<String> built,
+    String tomorrow,
+  ) => [
+    if (built.isEmpty)
+      (pic: '🏡', line: '$town had a cozy day.')
+    else
+      (pic: '🏠', line: 'You built ${_and([for (final b in built) _the(b)])}!'),
+    (pic: '🌱', line: tomorrow),
+  ];
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('Sunset in Sunny Meadow'),
-      IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _card('Built today', '🏠', built.join(', '), false),
-            const SizedBox(width: 12),
-            _card('Waiting tomorrow', '🧺', tomorrow, true),
-          ],
+      SheetTitle('Today in $town'),
+      for (final l in linesFor(town, built, tomorrow))
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+          decoration: BoxDecoration(
+            color: Fv.creamHi,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: Fv.pictureWell,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(l.pic, style: const TextStyle(fontSize: 26)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(l.line, style: Tk.text(17, height: 1.3))),
+            ],
+          ),
         ),
+      const SizedBox(height: 4),
+      Text(
+        'Time to rest, Mayor. See you tomorrow!',
+        textAlign: TextAlign.center,
+        style: Tk.text(16, weight: FontWeight.w700, color: Tk.muted),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       TownBtn('🌙 Goodnight', onTap: onGoodnight, wide: true),
     ],
   );
 }
 
-/// Today in Sunny Meadow: the grown-ups' report of the session.
+/// Today in the town: the grown-ups' report of the session.
 class ReportSheet extends StatelessWidget {
   const ReportSheet({
     super.key,
@@ -419,7 +518,9 @@ class ReportSheet extends StatelessWidget {
     required this.onDone,
     required this.onLeave,
     this.leaveLabel = 'Leave the town',
+    this.town = 'Sunny Meadow',
   });
+  final String town;
   final TownSession session;
   final TownContent content;
   final List<String> strategies;
@@ -454,20 +555,27 @@ class ReportSheet extends StatelessWidget {
     final bold = Tk.text(16, weight: FontWeight.w900, height: 1.4);
     TableRow row(List<String> cells, {bool head = false}) => TableRow(
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Tk.line)),
+        border: Border(bottom: BorderSide(color: Fv.creamLipStrong)),
       ),
       children: [
         for (final c in cells)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Text(
-              c,
-              style: Tk.text(
-                14,
-                weight: head ? FontWeight.w900 : FontWeight.w700,
-                height: 1.25,
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            // a heading is one word: it shrinks rather than breaks
+            child: head
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      c,
+                      maxLines: 1,
+                      style: Tk.text(14, weight: FontWeight.w900, height: 1.25),
+                    ),
+                  )
+                : Text(
+                    c,
+                    style: Tk.text(14, weight: FontWeight.w700, height: 1.25),
+                  ),
           ),
       ],
     );
@@ -475,7 +583,7 @@ class ReportSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('Today in Sunny Meadow'),
+        SheetTitle('Today in $town'),
         Text.rich(
           TextSpan(
             style: body,
@@ -490,35 +598,34 @@ class ReportSheet extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        // plain words, no totals out of a maximum (J7 6.11)
         Text(
-          'Worked out $own of ${log.length} pieces on their own'
-          '${fixed > 0 ? ', including $fixed where they spotted their own mistake and fixed it (a good sign of growth)' : ''}.',
+          own == log.length
+              ? 'Worked out every piece on their own.'
+              : own > 0
+              ? 'Worked out some pieces on their own, and had help with others.'
+              : 'Had help with the pieces today, which is how new skills start.',
           style: body,
         ),
+        if (fixed > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Spotted their own mistake and fixed it (a good sign of growth).',
+            style: body,
+          ),
+        ],
         const SizedBox(height: 6),
         Table(
           columnWidths: const {
             0: FlexColumnWidth(2.2),
-            1: FlexColumnWidth(0.9),
-            2: FlexColumnWidth(0.9),
-            3: FlexColumnWidth(2.4),
+            1: FlexColumnWidth(2.4),
           },
           children: [
-            row(const ['Piece', 'Tries', 'Hints', 'How it went'], head: true),
+            row(const ['Piece', 'How it went'], head: true),
             for (final n in log)
-              row([
-                content.pieceLabel(n.id),
-                '${n.tries.length}',
-                '${n.hintsAsked}',
-                how[n.outcome ?? 'taught']!,
-              ]),
+              row([content.pieceLabel(n.id), how[n.outcome ?? 'taught']!]),
             for (final c in session.checks)
-              row([
-                checkNames[c.format] ?? 'Site check',
-                '${c.tries.length}',
-                '0',
-                checkHow[c.outcome]!,
-              ]),
+              row([checkNames[c.format] ?? 'Site check', checkHow[c.outcome]!]),
           ],
         ),
         const SizedBox(height: 18),
@@ -549,7 +656,7 @@ class ReportSheet extends StatelessWidget {
         ],
         if (wholeOrPart.isNotEmpty) ...[
           Text(
-            'Spotting which part is the whole: ${wholeOrPart.every((e) => e) ? 'got it straight away' : 'still learning (the number bond helps)'}.',
+            'Spotting which part is the whole: ${wholeOrPart.every((e) => e) ? 'got it right away' : 'still learning (the number bond helps)'}.',
             style: body,
           ),
           const SizedBox(height: 10),
@@ -589,7 +696,10 @@ class _Chip extends StatelessWidget {
       color: bg,
       borderRadius: BorderRadius.circular(999),
     ),
-    child: Text(text, style: Tk.text(13, color: fg, height: 1.2)),
+    child: Text(
+      text,
+      style: Fv.small.copyWith(color: fg, fontWeight: FontWeight.w800),
+    ),
   );
 }
 
@@ -601,10 +711,14 @@ class BuildMenuSheet extends StatefulWidget {
     required this.flow,
     required this.tab,
     required this.onPick,
+    this.onRoad,
   });
   final TownFlow flow;
   final String tab;
   final void Function(MenuPick?) onPick;
+
+  /// 🛤️ Draw a road: free, and always there.
+  final VoidCallback? onRoad;
 
   @override
   State<BuildMenuSheet> createState() => _BuildMenuSheetState();
@@ -616,23 +730,15 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
   Widget _chip(CatalogItem e) {
     final s = widget.flow.state;
     if (s.built.contains(e.id)) {
-      return const _Chip('✓ Built', Color(0xFF2F7D3E), Color(0xFFE3F5E6));
+      return const _Chip('✓ Built', Fv.leafLip, Fv.leafSoft);
     }
     if (s.onMap.contains(e.id)) {
-      return const _Chip('On the map', Tk.blueLip, Color(0xFFEEF3FF));
+      return const _Chip('On the map', Fv.ink2, Fv.creamEdge);
     }
     if (e.region == 'any' || s.explored.contains(e.region)) {
-      return _Chip(
-        '${e.pieces.length} pieces',
-        const Color(0xFF8A5E00),
-        const Color(0xFFFFF1C7),
-      );
+      return _Chip('${e.pieces.length} pieces', Fv.ink, Fv.butter);
     }
-    return _Chip(
-      'In ${regionNames[e.region]}',
-      Tk.muted,
-      const Color(0xFFF1F2F6),
-    );
+    return _Chip('In ${regionNames[e.region]}', Fv.ink2, Fv.creamEdge);
   }
 
   @override
@@ -648,9 +754,29 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
             const Expanded(
               child: SheetTitle('What shall we build?', bottom: 0),
             ),
+            // the kit's sheet header: the speaker, then the close key
+            SpeakKey(
+              key: const ValueKey('menu-speak'),
+              onTap: () => flow.ui.say(
+                'What shall we build? Tap one to learn about it.',
+                asked: true,
+              ),
+              size: 48,
+            ),
+            const SizedBox(width: 8),
             CloseKey(onTap: () => widget.onPick(null)),
           ],
         ),
+        if (widget.onRoad != null) ...[
+          const SizedBox(height: 12),
+          TownBtn(
+            '🛤️ Draw a road',
+            key: const ValueKey('menu-road'),
+            kind: BtnKind.white,
+            wide: true,
+            onTap: widget.onRoad,
+          ),
+        ],
         const SizedBox(height: 14),
         Row(
           children: [
@@ -666,16 +792,16 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
                       height: 48,
                       margin: const EdgeInsets.only(bottom: 3),
                       decoration: BoxDecoration(
-                        color: t.id == _tab ? Tk.blue : const Color(0xFFF2F5FB),
+                        gradient: t.id == _tab ? Fv.butterFace : Fv.cardFace,
                         borderRadius: BorderRadius.circular(999),
-                        boxShadow: t.id == _tab
-                            ? const [
-                                BoxShadow(
-                                  color: Tk.blueLip,
-                                  offset: Offset(0, 3),
-                                ),
-                              ]
-                            : null,
+                        boxShadow: [
+                          BoxShadow(
+                            color: t.id == _tab
+                                ? Fv.butterLip
+                                : Fv.creamLipStrong,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
                       alignment: Alignment.center,
                       child: FittedBox(
@@ -683,10 +809,7 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             '${t.icon} ${t.label}',
-                            style: Tk.text(
-                              16,
-                              color: t.id == _tab ? Colors.white : Tk.ink,
-                            ),
+                            style: Tk.text(16, color: Fv.ink),
                           ),
                         ),
                       ),
@@ -705,26 +828,38 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
         LayoutBuilder(
           builder: (context, box) {
             final w = (box.maxWidth - 12) / 2;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final e in items)
-                  SizedBox(
-                    width: w,
-                    child: _MenuCard(
-                      item: e,
-                      asset: flow.game.sprites.assetPath('cat-${e.art}'),
-                      live: flow.canPlace(e),
-                      chip: _chip(e),
-                      onLearn: () =>
-                          widget.onPick(MenuPick(e, _tab, learn: true)),
-                      onDrag: (at) => widget.onPick(
-                        MenuPick(e, _tab, from: at, drag: true),
+            // another tab's builds cross-fade in, never a hard swap
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              layoutBuilder: (cur, prev) => Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  for (final p in prev) IgnorePointer(child: p),
+                  ?cur,
+                ],
+              ),
+              child: Wrap(
+                key: ValueKey(_tab),
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final e in items)
+                    SizedBox(
+                      width: w,
+                      child: _MenuCard(
+                        item: e,
+                        asset: flow.game.sprites.assetPath('cat-${e.art}'),
+                        live: flow.canPlace(e),
+                        chip: _chip(e),
+                        onLearn: () =>
+                            widget.onPick(MenuPick(e, _tab, learn: true)),
+                        onDrag: (at) => widget.onPick(
+                          MenuPick(e, _tab, from: at, drag: true),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),
@@ -785,10 +920,13 @@ class _MenuCardState extends State<_MenuCard> {
           margin: const EdgeInsets.only(bottom: 4),
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F8EE),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(color: Color(0xFFDCE5CC), offset: Offset(0, 4)),
+            gradient: down ? Fv.butterFace : Fv.cardFace,
+            borderRadius: BorderRadius.circular(Fv.rControl),
+            boxShadow: [
+              BoxShadow(
+                color: down ? Fv.butterLip : Fv.creamLipStrong,
+                offset: const Offset(0, 4),
+              ),
             ],
           ),
           child: Column(
@@ -837,18 +975,25 @@ class LearnSheet extends StatelessWidget {
     final s = flow.state;
     final can = flow.canPlace(e);
     final small = MediaQuery.sizeOf(context).height < 700;
+    // a little phone: the pieces go on one line, so Place it stays on
+    // the screen (a child won't think to scroll for it)
+    // (bigger text from the phone's settings counts as a smaller screen)
+    final tiny =
+        MediaQuery.sizeOf(context).height /
+            MediaQuery.textScalerOf(context).scale(1) <
+        620;
     final line = '${e.name}. ${e.about} ${e.why}';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          height: small ? 132 : 190,
+          height: tiny ? 96 : (small ? 132 : 190),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFDDF1FF), Color(0xFFCFEBB8)],
+              colors: [Fv.creamHi, Fv.pictureWell],
             ),
             borderRadius: BorderRadius.circular(24),
           ),
@@ -857,7 +1002,7 @@ class LearnSheet extends StatelessWidget {
             widthFactor: 0.86,
             child: Image.asset(
               flow.game.sprites.assetPath('cat-${e.art}'),
-              height: small ? 120 : 176,
+              height: tiny ? 86 : (small ? 120 : 176),
               fit: BoxFit.contain,
               excludeFromSemantics: true,
             ),
@@ -885,21 +1030,24 @@ class LearnSheet extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const SheetHeading('You’ll work out'),
-        for (var i = 0; i < e.pieces.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: Text(
-              '${i + 1}.  ${e.pieces[i]}',
-              style: Tk.text(17, height: small ? 1.45 : 1.6),
+        if (tiny)
+          Text(_list(e.pieces), style: Tk.text(16, height: 1.35))
+        else
+          for (var i = 0; i < e.pieces.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Text(
+                '${i + 1}.  ${e.pieces[i]}',
+                style: Tk.text(17, height: small ? 1.45 : 1.6),
+              ),
             ),
-          ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 14,
           runSpacing: 8,
           children: [
             Text(
-              '🌱 ${e.seeds} seeds when it’s finished',
+              '🌱 Seeds when it’s finished',
               style: Tk.text(15, color: Tk.muted),
             ),
             Text(
@@ -943,4 +1091,15 @@ class LearnSheet extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "a, b, c and d".
+String _list(List<String> xs) => xs.length < 2
+    ? xs.join()
+    : '${xs.sublist(0, xs.length - 1).join(', ')} and ${xs.last}';
+
+/// "the pond", and "the mayor's house" (not "the the").
+String _the(String name) {
+  final n = name.toLowerCase();
+  return n.startsWith('the ') ? n : 'the $n';
 }

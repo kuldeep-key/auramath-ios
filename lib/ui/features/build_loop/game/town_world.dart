@@ -94,6 +94,9 @@ class Folk {
   /// A person (not a hen or a cow): people walk and stand, they do not hop.
   bool get person => art.startsWith('n-folk');
 
+  /// A cow: too heavy to hop.
+  bool get cow => art.startsWith('n-cow');
+
   // A walk, in world units and seconds. A unit is about nine px, and a
   // figure about twenty-three tall: a calm stroll, a short step, a moment
   // to get going and to slow, a rest at each end with a turn in it.
@@ -104,7 +107,10 @@ class Folk {
   /// - [face]: 1 as drawn, -1 turned round, between the two while turning;
   /// - [tilt]: its lean, in radians, about its feet;
   /// - [stride]: where the legs are in a step, 1 (as drawn) to -1 (the
-  ///   other leg forward); null for a figure whose legs do not move.
+  ///   other leg forward); null for a figure whose legs do not move;
+  /// - [art] the pose it mostly shows; [other], faded in by [mix] (0 to 1),
+  ///   the pose it is turning into or out of, so a change of pose is a
+  ///   cross-fade, never a jump.
   ({
     double wx,
     double wy,
@@ -113,6 +119,8 @@ class Folk {
     double tilt,
     double? stride,
     String art,
+    String? other,
+    double mix,
   })
   at(double t) {
     if (stroll > 0) return _walk(t);
@@ -128,19 +136,41 @@ class Folk {
         tilt: math.sin(t * 2.2 + phase) * (0.012 + 0.03 * wave),
         stride: null,
         art: art,
+        other: null,
+        mix: 0.0,
       );
     }
-    // an animal: a hop, every so often
+    // the second pose (a hen pecking, a cow grazing) comes and goes in
+    // about half a second each way
+    final s = math.sin(t * 0.45 + phase * 1.7);
+    final x = alt == null ? 0.0 : ((s - 0.25) / 0.2).clamp(0.0, 1.0);
+    final mix = x * x * (3 - 2 * x);
+    if (cow) {
+      // a cow is heavy: no hop, only a slow sway as it breathes and chews
+      return (
+        wx: wx,
+        wy: wy,
+        lift: 0.0,
+        face: 1,
+        tilt: math.sin(t * 0.9 + phase) * 0.018,
+        stride: null,
+        art: mix > 0.5 ? alt! : art,
+        other: mix > 0.5 ? art : alt,
+        mix: mix > 0.5 ? 1 - mix : mix,
+      );
+    }
+    // a hen: a hop now and then, only when it is not pecking
     final hop = math.pow(math.max(0.0, math.sin(t * 1.1 + phase)), 10) * 2.6;
-    final other = alt != null && math.sin(t * 0.45 + phase * 1.7) > 0.35;
     return (
       wx: wx,
       wy: wy,
-      lift: other ? 0.0 : hop.toDouble(),
+      lift: hop.toDouble() * (1 - mix),
       face: 1,
       tilt: 0,
       stride: null,
-      art: other ? alt! : art,
+      art: mix > 0.5 ? alt! : art,
+      other: mix > 0.5 ? art : alt,
+      mix: mix > 0.5 ? 1 - mix : mix,
     );
   }
 
@@ -155,6 +185,8 @@ class Folk {
     double tilt,
     double? stride,
     String art,
+    String? other,
+    double mix,
   })
   _walk(double t) {
     final length = stroll * 2;
@@ -199,6 +231,8 @@ class Folk {
       // standing, the feet are close together
       stride: c * k + 0.15 * (1 - k),
       art: art,
+      other: null,
+      mix: 0.0,
     );
   }
 }
@@ -321,6 +355,12 @@ class Placed {
   /// 0..1 as the beds first take the place of the finished picture.
   double beds = 1;
 
+  /// How big it has been made (the demo's Make it bigger): 1 to 3.
+  int size = 1;
+
+  /// 0..1 as it grows to its new size.
+  double grow = 1;
+
   bool get ready => done && (crop ?? 0) >= 2;
 
   Offset get origin => iso(i * 4.0, j * 4.0);
@@ -334,7 +374,11 @@ class _Prop {
   final bool inTown;
   bool visible = true;
   bool gone = false;
+
+  /// 1 as it stands; down to 0 as it is cleared away.
+  double fade = 1;
   late final Offset at = iso(wx, wy);
+  late final (int, int) tile = ((wx / 4).floor(), (wy / 4).floor());
 }
 
 /// The little building-site show on a plot: a stack of planks, a pile of
@@ -386,6 +430,110 @@ class TownWorld {
   final List<_Prop> _props = [];
   bool _dressed = false;
   final List<Placed> placed = [];
+
+  /// Today's jobs, a pin over each one's place (the demo's job pins).
+  List<({String id, String icon, Offset at})> jobPins = const [];
+  bool jobPinsVisible = false;
+  final _pinText = <String, TextPainter>{};
+
+  /// Where a job's pin stands, in world coordinates.
+  Offset jobPlace(String id) {
+    final a = (mayorPlot.i + 2) * 4.0, b = _crossLane * 4.0;
+    final square = iso(a + 2, b + 2);
+    return switch (id) {
+      'post' => plotCenter + const Offset(-26, -40),
+      'home' => square + const Offset(70, -10),
+      'bakery' => square + const Offset(-60, 6),
+      'market' => square + const Offset(-20, 34),
+      'station' => square + const Offset(40, 46),
+      'lane' => iso(a + 2, b - 14),
+      'queue' => square + const Offset(-90, 40),
+      _ => square,
+    };
+  }
+
+  /// The job whose pin is under screen point [p], if any.
+  String? jobPinAt(Offset p) {
+    if (!jobPinsVisible) return null;
+    final w = toWorld(p);
+    for (final pin in jobPins) {
+      final r = Rect.fromCenter(
+        center: pin.at + const Offset(0, -22),
+        width: 40,
+        height: 48,
+      );
+      if (_labelRect(r, pin.at).contains(w)) return pin.id;
+    }
+    return null;
+  }
+
+  void _renderPins(Canvas canvas) {
+    for (final (k, pin) in jobPins.indexed) {
+      _atLabelSize(canvas, pin.at, () {
+        final c = pin.at + Offset(0, -24 + math.sin(_t * 2.4 + k) * 3);
+        canvas.drawCircle(
+          c + const Offset(0, 2.5),
+          16,
+          flat(const Color(0xFFC98A2E)),
+        );
+        canvas.drawPath(
+          roundPoly([
+            c + const Offset(-6, 12),
+            c + const Offset(6, 12),
+            c + const Offset(0, 22),
+          ], 2),
+          flat(const Color(0xFFF4C04E)),
+        );
+        canvas.drawCircle(c, 16, flat(const Color(0xFFF4C04E)));
+        canvas.drawCircle(
+          c,
+          16,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = TownColors.white.withValues(alpha: 0.9),
+        );
+        final t = _pinText[pin.icon] ??= TextPainter(
+          text: TextSpan(text: pin.icon, style: const TextStyle(fontSize: 16)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        t.paint(canvas, c - Offset(t.width / 2, t.height / 2));
+      });
+    }
+  }
+
+  /// The roads the child has drawn, by tile.
+  final roads = <(int, int)>{};
+
+  /// Why a road can't go on tile (i, j); null when it can.
+  String? roadProblem(int i, int j) {
+    if (!_onIsland(i, j) || _isRiver(i, j) || _isLake(i, j)) {
+      return 'Roads can’t go on water.';
+    }
+    if (_isBeach(i, j)) return 'Roads can’t go on the sand.';
+    if (_isPlot(i, j) ||
+        placed.any(
+          (t) => i >= t.i && i < t.i + t.w && j >= t.j && j < t.j + t.h,
+        )) {
+      return 'There’s a building there.';
+    }
+    if (_isLane(i, j)) return 'There’s a lane there already.';
+    return null;
+  }
+
+  void _renderRoads(Canvas canvas) {
+    if (roads.isEmpty) return;
+    final fill = flat(TownColors.path);
+    for (final (i, j) in roads) {
+      final a0 = i * 4.0 - 0.15, b0 = j * 4.0 - 0.15;
+      final a1 = a0 + 4.3, b1 = b0 + 4.3;
+      canvas.drawPath(
+        roundPoly([iso(a0, b0), iso(a1, b0), iso(a1, b1), iso(a0, b1)], 2),
+        fill,
+      );
+    }
+  }
+
   final List<_Construction> _sites = [];
   HouseSpec? _houseSpec;
 
@@ -415,7 +563,7 @@ class TownWorld {
   /// Whether the sign over a build left part-way says how far along it
   /// is ("2/4"). Off for a grown-up looking in: there the sign is only
   /// the hammer, as nothing in the Family area counts or scores (PAR-03).
-  bool tagCounts = true;
+  bool tagCounts = false;
   bool fogVisible = true;
   final _clouds = <List<double>>[]; // x, y, size
   late final List<_Badge> _badges = [for (final r in regions) _Badge(r)];
@@ -751,7 +899,16 @@ class TownWorld {
     }
 
     _props.sort((a, b) => (a.wx + a.wy).compareTo(b.wx + b.wy));
+    _growth
+      ..clear()
+      ..addAll([
+        for (final p in _props)
+          if (!p.inTown) p.tile,
+      ]);
   }
+
+  /// The wild tiles with trees or bushes on them.
+  final _growth = <(int, int)>{};
 
   /// Puts the scenery out, once the house's art has loaded with it.
   void dressKit() => _dressed = true;
@@ -797,17 +954,92 @@ class TownWorld {
     return (i: ((r + i) / 2 / 4).floor(), j: ((i - r) / 2 / 4).floor());
   }
 
+  /// The wild ground round the town the child has cleared of its trees
+  /// (with one of Benny's questions): buildings may stand there too.
+  final cleared = <(int, int)>{};
+
+  /// Ground just outside the town, trees and bushes on it: it can be
+  /// cleared to build on, so the town never simply runs out of room.
+  bool _wild(int a, int b) =>
+      _onIsland(a, b) &&
+      !_inTown(a, b) &&
+      // a ring two tiles wide round the town, not out in the haze
+      (a - b).abs() <= 6 &&
+      a + b >= 6 &&
+      a + b <= 35 &&
+      // never over a land's sign
+      !regions.any((r) => (r.ai - a).abs() <= 1 && (r.aj - b).abs() <= 1) &&
+      !_isBeach(a, b) &&
+      !_isLane(a, b) &&
+      !_isRiver(a, b) &&
+      !_isLake(a, b);
+
+  /// Town ground, cleared ground, or bare grass in the ring round it (only
+  /// trees stand in the way, and only they need clearing).
+  bool _buildable(int a, int b) =>
+      _inTown(a, b) ||
+      cleared.contains((a, b)) ||
+      (_wild(a, b) && !_growth.contains((a, b)));
+
+  /// The wild tiles a [w]×[h] building at (i, j) needs cleared before it
+  /// can stand there: empty when it fits now, null when it can't stand
+  /// there even with them cleared.
+  List<(int, int)>? toClear(int i, int j, int w, int h) {
+    final wild = <(int, int)>[];
+    for (var a = i; a < i + w; a++) {
+      for (var b = j; b < j + h; b++) {
+        if (!_buildable(a, b)) {
+          if (!_wild(a, b)) return null;
+          wild.add((a, b));
+        }
+      }
+    }
+    final was = [...wild];
+    cleared.addAll(was);
+    final ok = fits(i, j, w, h);
+    cleared.removeAll(was);
+    return ok ? wild : null;
+  }
+
+  /// Clears [tiles] of their trees and bushes: the ground is the town's to
+  /// build on. With [fade] they fade away (a saved town's are just gone).
+  void clearWild(Iterable<(int, int)> tiles, {bool fade = false}) {
+    cleared.addAll(tiles);
+    final going = [
+      for (final p in _props)
+        if (!p.inTown && !p.gone && cleared.contains(p.tile)) p,
+    ];
+    if (!fade) {
+      for (final p in going) {
+        p.gone = true;
+      }
+      return;
+    }
+    tweens
+        .run(600, (e) {
+          for (final p in going) {
+            p.fade = 1 - e;
+          }
+        })
+        .then((_) {
+          for (final p in going) {
+            p.gone = true;
+          }
+        });
+  }
+
   /// Whether a [w]×[h] building can stand with its corner at tile (i, j).
   bool fits(int i, int j, int w, int h) {
     for (var a = i; a < i + w; a++) {
       for (var b = j; b < j + h; b++) {
         if (!_onIsland(a, b) ||
-            !_inTown(a, b) ||
+            !_buildable(a, b) ||
             _isBeach(a, b) ||
             _isLane(a, b) ||
             _isRiver(a, b) ||
             _isLake(a, b) ||
             _nearPlot(a, b) ||
+            roads.contains((a, b)) ||
             placed.any(
               (t) => a >= t.i && a < t.i + t.w && b >= t.j && b < t.j + t.h,
             )) {
@@ -1263,6 +1495,7 @@ class TownWorld {
     canvas.scale(scale);
 
     canvas.drawPicture(_ground);
+    _renderRoads(canvas);
     _renderRipples(canvas);
     final c = _calm == null ? 0.0 : _calmT;
     // the rest of the town: all there, fading, or gone while a build is on
@@ -1318,6 +1551,7 @@ class TownWorld {
         canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - c));
       }
       if (fogVisible) _renderFog(canvas);
+      if (jobPinsVisible) _renderPins(canvas);
       if (badgesVisible) {
         for (final b in _badges) {
           _atLabelSize(canvas, b.at, () => b.render(canvas));
@@ -1446,7 +1680,17 @@ class TownWorld {
             : 0.0;
         items.add((
           p.at.dy,
-          () => kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean),
+          p.fade >= 1
+              ? () => kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean)
+              : () {
+                  // fading away as it is cleared
+                  canvas.saveLayer(
+                    null,
+                    Paint()..color = Color.fromRGBO(0, 0, 0, p.fade),
+                  );
+                  kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean);
+                  canvas.restore();
+                },
         ));
       }
       for (final f in folk) {
@@ -1474,6 +1718,11 @@ class TownWorld {
                 _folkShade,
               );
             }
+            // a change of pose fades from one picture into the other: in a
+            // layer of their own, added together, so where both cover the
+            // animal it stays solid rather than going see-through
+            final fading = now.other != null && now.mix > 0;
+            if (fading) canvas.saveLayer(null, Paint());
             sprites.drawFigure(
               canvas,
               now.art,
@@ -1483,7 +1732,21 @@ class TownWorld {
               tilt: now.tilt,
               stride: now.stride,
               rig: f.rig,
+              opacity: 1 - now.mix,
             );
+            if (fading) {
+              sprites.drawFigure(
+                canvas,
+                now.other!,
+                at + Offset(0, -now.lift),
+                0.5,
+                face: now.face,
+                tilt: now.tilt,
+                opacity: now.mix,
+                blend: BlendMode.plus,
+              );
+              canvas.restore();
+            }
           },
         ));
       }
@@ -1616,7 +1879,28 @@ class TownWorld {
     if (p.sprite.isEmpty) return;
     final crop = p.crop;
     if (crop == null || !p.done) {
-      sprites.draw(canvas, p.sprite, p.origin, 0.5, scaleY: p.scaleY);
+      // made bigger: taller and a little wider, and at the top size a
+      // flag on top
+      final k = p.done && p.size > 1
+          ? 1 + 0.14 * (p.size - 1 - (1 - p.grow))
+          : 1.0;
+      sprites.draw(canvas, p.sprite, p.origin, 0.5 * k, scaleY: p.scaleY);
+      if (p.done && p.size >= 3) {
+        final top = sprites.bounds(p.sprite, p.origin, 0.5 * k).topCenter;
+        final a = p.grow;
+        canvas.drawRect(
+          Rect.fromLTWH(top.dx - 0.8, top.dy - 16 * a, 1.6, 16 * a),
+          flat(TownColors.woodDk),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(top.dx + 0.8, top.dy - 16 * a)
+            ..lineTo(top.dx + 0.8 + 10 * a, top.dy - 12.5 * a)
+            ..lineTo(top.dx + 0.8, top.dy - 9 * a)
+            ..close(),
+          flat(const Color(0xFFE5574B)),
+        );
+      }
       return;
     }
     // a finished patch is its beds, as far as the crop has grown
@@ -1971,6 +2255,7 @@ class TownWorld {
   void _renderPlacing(Canvas canvas, PlacingGhost p) {
     final ok = fits(p.i, p.j, p.w, p.h);
     p.fits = ok;
+    final clearable = !ok && (toClear(p.i, p.j, p.w, p.h)?.isNotEmpty ?? false);
     for (var o = p.i; o < p.i + p.w; o++) {
       for (var t = p.j; t < p.j + p.h; t++) {
         final path = roundPoly([
@@ -1981,7 +2266,15 @@ class TownWorld {
         ], 5);
         canvas.drawPath(
           path,
-          flat(ok ? const Color(0xFF9BE27A) : const Color(0xFFC9CCD6), 0.6),
+          flat(
+            ok
+                ? const Color(0xFF9BE27A)
+                // trees to clear: a warm yellow, as the lit Place here
+                : clearable
+                ? const Color(0xFFF2D46B)
+                : const Color(0xFFC9CCD6),
+            0.6,
+          ),
         );
         canvas.drawPath(
           path,

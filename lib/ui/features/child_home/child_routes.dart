@@ -26,6 +26,7 @@ import 'views/choose_today_screen.dart';
 import 'views/home_moments.dart';
 import 'views/home_screen.dart';
 import 'views/journey_screens.dart';
+import '../build_loop/ui/look_picker.dart';
 import '../../core/parts/journey_art.dart';
 import 'views/meet_partner_screen.dart';
 import 'views/path_screen.dart';
@@ -204,6 +205,13 @@ List<RouteBase> childRoutes(Deps deps) {
         : deps.looks.cached(id);
     for (final step in firstRunSteps) {
       if (!(look?.needsFirstRun.contains(step) ?? false)) continue;
+      // with the town on, as the v5 demo: the grown-up hands the phone
+      // straight to the town. No world, tutor or "Meet your tutor"; the
+      // look is picked in the town, after Grandpa Bramble's welcome.
+      if (deps.flags.on('build_loop')) {
+        await deps.looks.stepDone(id, step);
+        continue;
+      }
       switch (step) {
         case 'world' when !deps.journey.pickWorld:
         case 'tutor' when !deps.journey.pickTutor:
@@ -360,7 +368,7 @@ List<RouteBase> childRoutes(Deps deps) {
         if (firstRun != null) return firstRun;
         if (await pendingBadgeDue()) return Paths.badgeWaiting;
         // the town is home: no Home screen, and no Welcome back before it
-        if (townIsHome()) return Paths.buildLoop;
+        if (townIsHome()) return Paths.townHome;
         return await progress.welcomeBackDue() ? Paths.welcomeBack : null;
       },
       pageBuilder: (context, s) => MotionPage(
@@ -680,16 +688,40 @@ List<RouteBase> childRoutes(Deps deps) {
       pageBuilder: (context, s) {
         final first = s.uri.queryParameters['first'] == '1';
         final l = AppLocalizations.of(context)!;
+        // In the town the look is the mayor's, picked on the farm valley
+        // kit's "mayor-picker"; elsewhere on the journey's picker
+        Widget pickLook({
+          required String? current,
+          required List<Choice> choices,
+          required String? Function(Exception) failedText,
+          required Future<void> Function(String) onChoose,
+        }) => deps.flags.on('build_loop')
+            ? FarmLookPicker(
+                prompt: 'Every mayor looks different. Which one is you?',
+                current: current,
+                choices: choices,
+                chooseLabel: l.kidThisIsMe,
+                surpriseLabel: l.kidSurpriseMe,
+                onBack: first ? null : () => context.pop(),
+                failedText: (e) => failedText(e) ?? l.kidSaveFailed,
+                onChoose: onChoose,
+              )
+            : JourneyPicker(
+                prompt: deps.pack.policyLines['line.pick.look'] ?? l.kidMyLook,
+                firstRun: first,
+                surprise: true,
+                chooseLabel: l.kidThisIsMe,
+                current: current,
+                choices: choices,
+                failedText: failedText,
+                onChoose: onChoose,
+              );
         return MotionPage(
           key: s.pageKey,
           arrive: Arrive.rise,
           // ACC-12, AVT-01: the eight looks and Surprise me, in first run
           // and on the Me screen; never labelled or sorted by gender
-          child: JourneyPicker(
-            prompt: deps.pack.policyLines['line.pick.look'] ?? l.kidMyLook,
-            firstRun: first,
-            surprise: true,
-            chooseLabel: l.kidThisIsMe,
+          child: pickLook(
             current:
                 deps.looks.cached(deps.account.childId)?.avatarId ??
                 (progress.cachedAvatar == null
@@ -885,7 +917,9 @@ List<RouteBase> childRoutes(Deps deps) {
           served: intro == null
               ? PartnerIntroRepository.lines(deps.pack.policyLines, const [])
               : [intro],
-          readAloud: deps.flags.on('read_aloud'),
+          // AI-07: the "I'm an AI" line always plays, even with the
+          // child's mute or the grown-up's read-aloud off
+          readAloud: true,
           figure: TutorFigure(
             tutorId: tutor.id,
             kind: tutor.kind,
@@ -896,7 +930,7 @@ List<RouteBase> childRoutes(Deps deps) {
           onSay: (text, {required tapped}) => speak(
             text,
             intro == null ? 'line.intro.hello' : 'line.tutor.intro',
-            tapped: tapped,
+            tapped: true,
           ),
           onStart: () async {
             await PartnerIntroRepository(
