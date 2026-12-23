@@ -7,6 +7,7 @@ import '../../../../data/repositories/town_repository.dart';
 import '../../../../data/services/sound_effects.dart';
 import '../../../core/motion/motion.dart';
 import '../data/town_content.dart';
+import '../data/job_items.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
@@ -1179,7 +1180,7 @@ class TownFlow {
     if (go != 1) return;
     final job = townJobs.firstWhere((j) => j.id == 'land');
     final done = Completer<JobRoundResult>();
-    final qs = lastRound = jobRound(job, band, _random);
+    final qs = lastRound = _roundFor(job);
     ui.openSheet(
       (_) => JobRoundSheet(
         job: job,
@@ -1223,8 +1224,14 @@ class TownFlow {
   @visibleForTesting
   List<JobQuestion>? lastRound;
 
+  /// QST-07/31: with `job_pictures`, the demo's items for [job] (drawn
+  /// pictures, answer cards); a job the demo doesn't write keeps its own.
+  List<JobQuestion> _roundFor(TownJob job) =>
+      (ui.spec.jobPictures ? demoJobRound(job.id, band, _random) : null) ??
+      jobRound(job, band, _random);
+
   Future<void> _jobRound(TownJob job) async {
-    final qs = lastRound = jobRound(job, band, _random);
+    final qs = lastRound = _roundFor(job);
     final done = Completer<JobRoundResult>();
     ui.openSheet(
       (_) => JobRoundSheet(
@@ -1393,7 +1400,7 @@ class TownFlow {
       questions: 2,
       pays: false,
     );
-    final qs = lastRound = jobRound(job, band, _random);
+    final qs = lastRound = _roundFor(job);
     final done = Completer<JobRoundResult>();
     ui.openSheet(
       (_) => JobRoundSheet(
@@ -3112,7 +3119,7 @@ class TownFlow {
         questions: 1,
         pays: false,
       );
-      final qs = lastRound = jobRound(job, band, _random);
+      final qs = lastRound = _roundFor(job);
       final done = Completer<JobRoundResult>();
       ui.openSheet(
         (_) => JobRoundSheet(

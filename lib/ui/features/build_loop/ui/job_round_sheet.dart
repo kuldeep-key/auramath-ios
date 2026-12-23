@@ -4,6 +4,7 @@ import '../../../../data/services/sound_effects.dart';
 import '../../../core/motion/motion.dart';
 import '../data/town_jobs.dart';
 import '../flow/town_ui.dart';
+import 'job_pictures.dart';
 import 'town_kit.dart';
 
 /// How a job round went, for the flow (coins, the tick) and the report.
@@ -92,7 +93,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
     final v = int.parse(_typed);
     if (widget.basket) {
       // never put right on screen: it all goes in the basket
-      final right = v == _q.answer;
+      final right = _q.isRight(v);
       widget.onAnswer?.call(right, _clock.elapsedMilliseconds);
       AuraHaptics.snap();
       final line = right
@@ -107,7 +108,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       _nextQuestion();
       return;
     }
-    if (v == _q.answer) {
+    if (_q.isRight(v)) {
       AuraSound.right();
       AuraHaptics.snap();
       final line = _misses == 0
@@ -412,10 +413,13 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
             color: Fv.pictureWell,
             borderRadius: BorderRadius.circular(Fv.rControl),
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(q.pic, style: const TextStyle(fontSize: 26)),
-          ),
+          child: q.vis != null
+              // QST-31: the demo's picture, drawn from the question's numbers
+              ? JobPicture(q.vis!)
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(q.pic, style: const TextStyle(fontSize: 26)),
+                ),
         ),
         const SizedBox(height: 10),
         Row(
@@ -491,41 +495,102 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
             onTap: _nextStep,
           ),
         ] else ...[
-          Container(
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Fv.creamHi,
-              borderRadius: BorderRadius.circular(Fv.rControl),
-              border: Border.all(
-                color: _phase == _Phase.right && !widget.basket
-                    ? Fv.leaf
-                    : Fv.creamLipStrong,
-                width: 2.5,
+          if (q.choices == null)
+            Container(
+              height: 64,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Fv.creamHi,
+                borderRadius: BorderRadius.circular(Fv.rControl),
+                border: Border.all(
+                  color: _phase == _Phase.right && !widget.basket
+                      ? Fv.leaf
+                      : Fv.creamLipStrong,
+                  width: 2.5,
+                ),
+              ),
+              child: Text(
+                _typed.isEmpty ? '?' : _typed,
+                key: const ValueKey('job-typed'),
+                style: Fv.answer.copyWith(
+                  color: _typed.isEmpty ? Fv.line : Fv.ink,
+                ),
               ),
             ),
-            child: Text(
-              _typed.isEmpty ? '?' : _typed,
-              key: const ValueKey('job-typed'),
-              style: Fv.answer.copyWith(
-                color: _typed.isEmpty ? Fv.line : Fv.ink,
-              ),
-            ),
-          ),
           const SizedBox(height: 8),
-          _pad(),
-          const SizedBox(height: 6),
-          TownBtn(
-            '✓ Check',
-            key: const ValueKey('job-check'),
-            wide: true,
-            kind: _typed.isEmpty ? BtnKind.grey : BtnKind.yellow,
-            onTap: _typed.isEmpty || _phase != _Phase.ask ? null : _check,
-          ),
+          if (q.choices case final cards?) ...[
+            // QST-31: the demo's answer cards, one tap each
+            _cards(cards, q),
+            const SizedBox(height: 6),
+            TownBtn(
+              '✋ Help',
+              key: const ValueKey('job-help'),
+              wide: true,
+              kind: BtnKind.white,
+              onTap: _phase == _Phase.ask ? _help : null,
+            ),
+          ] else ...[
+            _pad(),
+            const SizedBox(height: 6),
+            TownBtn(
+              '✓ Check',
+              key: const ValueKey('job-check'),
+              wide: true,
+              kind: _typed.isEmpty ? BtnKind.grey : BtnKind.yellow,
+              onTap: _typed.isEmpty || _phase != _Phase.ask ? null : _check,
+            ),
+          ],
         ],
       ],
     );
   }
+
+  Widget _cards(List<int> cards, JobQuestion q) => Row(
+    children: [
+      for (final v in cards)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Pressable(
+              key: ValueKey('job-card-$v'),
+              onTap: _phase != _Phase.ask
+                  ? null
+                  : () {
+                      AuraHaptics.tap();
+                      setState(() => _typed = '$v');
+                      _check();
+                    },
+              travel: 3,
+              semanticLabel: q.labels?.call(v) ?? '$v',
+              builder: (context, down) => Container(
+                height: 64,
+                margin: EdgeInsets.only(
+                  top: down ? 3 : 0,
+                  bottom: down ? 0 : 3,
+                ),
+                decoration: BoxDecoration(
+                  color: _phase == _Phase.right && _typed == '$v'
+                      ? Fv.leafSoft
+                      : Fv.creamHi,
+                  borderRadius: BorderRadius.circular(Fv.rKey),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Fv.creamLipStrong,
+                      offset: Offset(0, down ? 0 : 3),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(q.labels?.call(v) ?? '$v', style: Fv.answer),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 /// Today's jobs from the chief of staff (the v5 demo): a clipboard of

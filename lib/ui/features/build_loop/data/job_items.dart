@@ -43,9 +43,13 @@ class _Item {
     this.choices,
     this.answer,
     this.hint,
-    this.why,
-  );
+    this.why, {
+    this.also,
+  });
   final String fmt, text, answer, hint, why;
+
+  /// A second right card (the demo's `any`).
+  final String? also;
   final JobVis vis;
   final List<String> choices;
 }
@@ -85,6 +89,10 @@ JobQuestion _question(_Item raw) {
     choices: choices,
     fmt: it.fmt,
     labels: labels,
+    alsoRight: [
+      if (it.also case final a?)
+        if (labels == null) int.parse(a) else it.choices.indexOf(a),
+    ],
   );
 }
 
@@ -114,7 +122,16 @@ _Item _dedupe(_Item it) {
       out.add(v);
     }
   }
-  return _Item(it.fmt, it.text, it.vis, out, it.answer, it.hint, it.why);
+  return _Item(
+    it.fmt,
+    it.text,
+    it.vis,
+    out,
+    it.answer,
+    it.hint,
+    it.why,
+    also: it.also,
+  );
 }
 
 const _ones = [
@@ -325,6 +342,7 @@ class _Gen {
           lo,
           'Count the tens and the ones. A ten can be swapped for 10 ones.',
           '$o = $lo = $u',
+          also: u,
         ),
       ];
     }

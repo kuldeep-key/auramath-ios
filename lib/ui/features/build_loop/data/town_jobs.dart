@@ -143,7 +143,13 @@ class JobQuestion {
     this.choices,
     this.fmt,
     this.labels,
+    this.alsoRight = const [],
   });
+
+  /// Another card that is right too ("Two can be right!").
+  final List<int> alsoRight;
+
+  bool isRight(int v) => v == answer || alsoRight.contains(v);
 
   /// QST-31: the drawn picture (behind `job_pictures`), else [pic].
   final JobVis? vis;

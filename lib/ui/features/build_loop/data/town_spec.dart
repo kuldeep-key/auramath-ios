@@ -16,6 +16,7 @@ class TownSpec {
     this.bankChecks = false,
     this.sideLessons = false,
     this.newActions = false,
+    this.jobPictures = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -28,6 +29,7 @@ class TownSpec {
     bankChecks: on('bank_checks'),
     sideLessons: on('side_lessons'),
     newActions: on('new_actions'),
+    jobPictures: on('job_pictures'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -60,6 +62,10 @@ class TownSpec {
   /// QST-28: "True or false?" and "Which question fits this bar?" after
   /// a clean build piece, in bands C–D once its kind is secure.
   final bool newActions;
+
+  /// QST-07/10/31: job rounds are the farm valley demo's items (formats
+  /// F1–F17), each with its drawn picture and answer cards.
+  final bool jobPictures;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
