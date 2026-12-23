@@ -408,8 +408,9 @@ class TownContent {
     this.problems,
     this.siteChecks,
     this._ageToBand,
-    this.crops,
-  ) {
+    this.crops, {
+    this.bankVersion = '',
+  }) {
     catalog = [
       for (final b in _builds)
         if (b['kind'] == 'build' && _catalog.containsKey(b['id']))
@@ -456,6 +457,9 @@ class TownContent {
   /// What grows where (assets/town/data/harvest.json).
   final List<CropDef> crops;
 
+  /// QST-22: the bank's name and when it was synced.
+  final String bankVersion;
+
   /// The crop that grows on [build] once it is finished, if one does.
   CropDef? cropOf(String build) {
     for (final c in crops) {
@@ -490,6 +494,8 @@ class TownContent {
           : const [],
       (c['age_to_band'] as Map?)?.cast<String, String>() ?? const {},
       [for (final k in h['crops'] as List) CropDef(k as Map<String, dynamic>)],
+      // QST-22: which bank every problem comes from
+      bankVersion: '${c['synced_from'] ?? ''}@${c['synced_at'] ?? ''}',
     );
   }
 
@@ -1147,6 +1153,8 @@ class SiteCheckLog {
 }
 
 class TownSession {
+  /// QST-22: the question bank these problems came from.
+  String bankVersion = '';
   final log = <PieceLog>[];
   final checks = <SiteCheckLog>[];
   int seeds = 0;

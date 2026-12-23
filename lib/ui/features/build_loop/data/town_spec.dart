@@ -14,6 +14,7 @@ class TownSpec {
     this.therefore = false,
     this.variety = false,
     this.helpOrder = false,
+    this.bankChecks = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -24,6 +25,7 @@ class TownSpec {
     therefore: on('therefore_sentence'),
     variety: on('variety_rules'),
     helpOrder: on('help_order'),
+    bankChecks: on('bank_checks'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -48,6 +50,9 @@ class TownSpec {
   /// QST-16: after a wrong answer, the help in 6.6.2's order (near miss,
   /// reflection, hints, worked example of a smaller twin, then a twin).
   final bool helpOrder;
+
+  /// QST-22: every build story is checked before it is served.
+  final bool bankChecks;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.

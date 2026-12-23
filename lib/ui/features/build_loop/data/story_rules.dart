@@ -137,3 +137,19 @@ List<String> storyProblems(String text, String band) {
   }
   return out;
 }
+
+/// The rules a story must pass to be served (QST-22's checks at serving,
+/// 8.2). Units by band and one fact per sentence aren't among them yet:
+/// the town's own stories don't meet them (see the 23 Dec report).
+const servingRules = [
+  'the question is not the last sentence',
+  'a question before the last sentence',
+  'asks about the unit, not the object',
+  'a brand or character name',
+  'for carrying',
+  'a weight beside',
+];
+
+/// Whether [text] may be served in [band].
+bool servable(String text, String band) =>
+    !storyProblems(text, band).any((p) => servingRules.any(p.contains));

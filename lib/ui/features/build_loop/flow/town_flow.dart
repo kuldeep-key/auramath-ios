@@ -10,6 +10,7 @@ import '../data/town_content.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
+import '../data/story_rules.dart';
 import '../data/town_mistakes.dart';
 import '../data/town_spec.dart';
 import '../game/build_site.dart';
@@ -148,7 +149,7 @@ class TownFlow {
   TownWorld get town => game.town;
   BuildSite get site => game.site;
 
-  final session = TownSession();
+  late final session = TownSession()..bankVersion = content.bankVersion;
   final state = TownState();
 
   /// How hard each kind of question is for this child. Kept with the town;
@@ -3289,6 +3290,21 @@ class TownFlow {
         );
         _lastSlots[u.def.id] = u.slots;
         lastServed = u;
+        // QST-22: a story that breaks the wording rules is reported as an
+        // app error (a piece's numbers all share its one story, so other
+        // numbers wouldn't help; the content test stops such a bank
+        // shipping). The child's build goes on.
+        if (ui.spec.bankChecks && !servable(u.text, u.band)) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: StateError(
+                'town story ${u.def.id}/${u.band} does not pass the bank checks '
+                '(${content.bankVersion})',
+              ),
+              library: 'town',
+            ),
+          );
+        }
         final d = modelFor(u);
         ui.step(title, r, c);
         final log = session.start(u);
