@@ -10,6 +10,7 @@ import '../data/town_content.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
+import '../data/side_lessons.dart';
 import '../data/story_rules.dart';
 import '../data/town_mistakes.dart';
 import '../data/town_spec.dart';
@@ -19,6 +20,7 @@ import '../game/house_sprite.dart';
 import '../game/town_game.dart';
 import '../game/town_world.dart';
 import '../ui/build_stage.dart';
+import '../ui/count_board.dart';
 import '../ui/job_round_sheet.dart';
 import '../ui/mayor_card_sheet.dart';
 import '../ui/name_town_sheet.dart';
@@ -2060,6 +2062,25 @@ class TownFlow {
     bool taught, {
     bool small = false,
   }) async {
+    // QST-18: a renaming slip steps back to its side lesson, right away
+    // when it is today's one new idea or a skill met before; then back to
+    // the same piece
+    final slip = diagnose(u, v);
+    if (ui.spec.sideLessons &&
+        slip != null &&
+        renamingSlips.contains(slip.type)) {
+      final skill = slip.type == 'carry_dropped'
+          ? addRenaming
+          : takeAwayRenaming;
+      if (_mayStepBack(skill)) {
+        await _sideLesson(skill);
+        return (ladder: ladder, taught: taught, coach: '');
+      }
+      // a second new idea today: the worked example now, and the side
+      // lesson first on the next day
+      _sideFirst[skill] = _ymd(_now());
+      ladder = 1 + d.hints.length;
+    }
     if (isNearMiss(v, u.answer)) {
       await ui.ask('Check your sum again.', const [
         HelperBtn('🔧 Fix it', BtnKind.yellow),
@@ -2105,6 +2126,105 @@ class TownFlow {
       ui.closePanel();
     }
     return (ladder: step, taught: true, coach: d.hints.last);
+  }
+
+  /// QST-18: skills this child has stepped back to (met), the day of
+  /// today's one new idea, and side lessons waiting for the next day.
+  final _metSkills = <String>{};
+  String? _newIdeaDay;
+  final _sideFirst = <String, String>{};
+
+  /// Whether a step back into [skill] may happen now: a skill met before
+  /// may; a new one only as the day's one new idea (journey J5).
+  bool _mayStepBack(String skill) {
+    if (_metSkills.contains(skill)) return true;
+    final today = _ymd(_now());
+    if (_newIdeaDay == today) return false;
+    _newIdeaDay = today;
+    _metSkills.add(skill);
+    return true;
+  }
+
+  /// A side lesson waiting from an earlier day, before the next piece.
+  Future<void> _sideLessonsDue() async {
+    final today = _ymd(_now());
+    for (final e in [..._sideFirst.entries]) {
+      if (e.value == today || !_mayStepBack(e.key)) continue;
+      _sideFirst.remove(e.key);
+      await _sideLesson(e.key);
+    }
+  }
+
+  /// The side lesson for [skill] (6.6.4) on the kit's tap and count
+  /// picture, with its own numbers: a step at a time, cards to answer. A
+  /// miss: "Look at the blocks again"; a second: the step's number is
+  /// shown and the lesson goes on.
+  /// For tests: run [skill]'s side lesson, and the one shown last.
+  @visibleForTesting
+  Future<void> sideLessonForTest(String skill) => _sideLesson(skill);
+  @visibleForTesting
+  SideLesson? lastSideLesson;
+  @visibleForTesting
+  bool mayStepBackForTest(String skill) => _mayStepBack(skill);
+
+  Future<void> _sideLesson(String skill) async {
+    final lesson = sideLessonFor(skill, _random);
+    lastSideLesson = lesson;
+    final picture = ValueNotifier(lesson.steps.first.picture);
+    _showCheck(
+      (_) => ValueListenableBuilder<CountPicture>(
+        valueListenable: picture,
+        builder: (_, p, _) => CountBoard(picture: p),
+      ),
+    );
+    try {
+      await ui.ask('${lesson.title}. Let’s look at it with blocks.', const [
+        HelperBtn('OK', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      for (final step in lesson.steps) {
+        picture.value = step.picture;
+        int? last;
+        for (var misses = 0; ;) {
+          final t = await ui.askTiles(
+            step.prompt,
+            const [],
+            sideCards(step.answer, _random),
+            last: last,
+          );
+          ui.closePanel();
+          if (t == step.answer) break;
+          last = t;
+          misses++;
+          if (misses >= 2) {
+            await ui.ask(
+              'It’s ${step.answer}. ${step.picture.described}.',
+              const [HelperBtn('Next', BtnKind.yellow)],
+            );
+            ui.hideHelper();
+            break;
+          }
+          await ui.ask('Look at the blocks again.', const [
+            HelperBtn('🔧 Fix it', BtnKind.yellow),
+          ]);
+          ui.hideHelper();
+        }
+      }
+      await ui.ask('Now back to your build!', const [
+        HelperBtn('OK', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+    } finally {
+      ui
+        ..closePanel()
+        ..siteCheckOn = false
+        ..change();
+      await wait(300);
+      ui
+        ..siteCheck = null
+        ..change();
+      picture.dispose();
+    }
   }
 
   /// QST-16: a twin of [u] (same piece, new numbers), answered once with
@@ -3279,6 +3399,7 @@ class TownFlow {
           session.checks.add(await _g(_siteCheck(check, firstCheck)));
           firstCheck = false;
         }
+        if (ui.spec.sideLessons) await _g(_sideLessonsDue());
         final at = skills.next(defs[r]);
         final u = makeProblem(
           defs[r],

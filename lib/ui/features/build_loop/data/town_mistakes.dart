@@ -29,6 +29,84 @@ String _the(String s) => RegExp(r'^(all|both|the) ').hasMatch(s) ? s : 'the $s';
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
+/// The renaming slips (6.6.1), whose help is a side lesson (QST-18), not
+/// a question.
+const renamingSlips = {
+  'sub_smaller_from_larger',
+  'renaming_tens_not_reduced',
+  'carry_dropped',
+};
+
+List<int> _digits(int n, int places) => [
+  for (var p = 0; p < places; p++) (n ~/ math.pow(10, p).toInt()) % 10,
+];
+
+int _fromDigits(List<int> d) {
+  var n = 0;
+  for (var p = d.length - 1; p >= 0; p--) {
+    n = n * 10 + d[p];
+  }
+  return n;
+}
+
+/// The slips of taking [y] from [x] where a place needs renaming: the
+/// smaller digit taken from the bigger in each column, and a ten opened
+/// for the ones without the tens going down. Empty when nothing renames.
+List<Mistake> takeAwaySlips(int x, int y) {
+  if (y >= x) return const [];
+  final places = '$x'.length;
+  final dx = _digits(x, places), dy = _digits(y, places);
+  if (![for (var p = 0; p < places; p++) dx[p] < dy[p]].contains(true)) {
+    return const [];
+  }
+  return [
+    Mistake(
+      'sub_smaller_from_larger',
+      'Took the smaller digit from the bigger in each column',
+      _fromDigits([for (var p = 0; p < places; p++) (dx[p] - dy[p]).abs()]),
+      '',
+    ),
+    if (dx[0] < dy[0])
+      Mistake(
+        'renaming_tens_not_reduced',
+        'Renamed but didn’t take one off the tens',
+        x - y + 10,
+        '',
+      ),
+  ];
+}
+
+/// The slip of adding [x] and [y] where a place makes ten or more: the
+/// renamed ten dropped.
+List<Mistake> addSlips(int x, int y) {
+  final places = math.max('$x'.length, '$y'.length);
+  final dx = _digits(x, places), dy = _digits(y, places);
+  if (![for (var p = 0; p < places; p++) dx[p] + dy[p] >= 10].contains(true)) {
+    return const [];
+  }
+  return [
+    Mistake(
+      'carry_dropped',
+      'Dropped the renamed ten when adding',
+      _fromDigits([for (var p = 0; p < places; p++) (dx[p] + dy[p]) % 10]),
+      '',
+    ),
+  ];
+}
+
+/// [e]'s renaming slips, if its sum renames.
+List<Mistake> renamingSlipsFor(Problem e) {
+  final r = e.slots;
+  return switch (e.family) {
+    'PM' => takeAwaySlips(r['w'] ?? r['whole']!, r['a']!),
+    'CMl' => takeAwaySlips(r['a']!, r['d']!),
+    'CE' => takeAwaySlips(r['a']!, r['b']!),
+    'CMm' => addSlips(r['a']!, r['d']!),
+    'PW' => addSlips(r['a']!, r['b']!),
+    _ => const [],
+  };
+}
+
 /// [e]'s mistakes, in the priority its cards take them.
 List<Mistake> mistakesFor(Problem e) {
   final r = e.slots, b = e.bars;
@@ -152,11 +230,12 @@ List<Mistake> mistakesFor(Problem e) {
   }
 }
 
-/// The mistake [given] shows on [e], if it is on the list.
+/// The mistake [given] shows on [e], if it is on the list: its family's
+/// own mistakes first, then a renaming slip.
 Mistake? diagnose(Problem e, int given) {
   if (given == e.answer) return null;
-  for (final m in mistakesFor(e)) {
-    if (m.value == given) return m;
+  for (final m in [...mistakesFor(e), ...renamingSlipsFor(e)]) {
+    if (m.value == given && m.value != e.answer) return m;
   }
   return null;
 }

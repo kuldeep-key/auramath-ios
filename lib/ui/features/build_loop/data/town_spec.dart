@@ -15,6 +15,7 @@ class TownSpec {
     this.variety = false,
     this.helpOrder = false,
     this.bankChecks = false,
+    this.sideLessons = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -26,6 +27,7 @@ class TownSpec {
     variety: on('variety_rules'),
     helpOrder: on('help_order'),
     bankChecks: on('bank_checks'),
+    sideLessons: on('side_lessons'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -53,6 +55,10 @@ class TownSpec {
 
   /// QST-22: every build story is checked before it is served.
   final bool bankChecks;
+
+  /// QST-18: a renaming slip steps back to its side lesson (tap and
+  /// count), then returns to the same piece. Works with [helpOrder].
+  final bool sideLessons;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
