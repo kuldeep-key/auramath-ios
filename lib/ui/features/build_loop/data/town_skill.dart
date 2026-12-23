@@ -142,6 +142,16 @@ class TownSkills {
     s.recent.last = (clean: false, day: s.recent.last.day);
   }
 
+  /// QST-28 (6.8.1): [def]'s kind is secure: its last 3 answers right
+  /// first time without help, over at least 2 days.
+  bool secure(PieceDef def) {
+    final s = _skills[_skill(def)];
+    if (s == null || s.recent.length < 3) return false;
+    final last = s.recent.sublist(s.recent.length - 3);
+    return last.every((r) => r.clean) &&
+        {for (final r in last) r.day}.length >= 2;
+  }
+
   /// The kinds of question a child is followed on.
   static const kinds = ['add', 'take', 'two-step', 'compare'];
 

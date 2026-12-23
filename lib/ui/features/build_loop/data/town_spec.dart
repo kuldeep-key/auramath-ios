@@ -16,6 +16,7 @@ class TownSpec {
     this.helpOrder = false,
     this.bankChecks = false,
     this.sideLessons = false,
+    this.newActions = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -28,6 +29,7 @@ class TownSpec {
     helpOrder: on('help_order'),
     bankChecks: on('bank_checks'),
     sideLessons: on('side_lessons'),
+    newActions: on('new_actions'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -59,6 +61,10 @@ class TownSpec {
   /// QST-18: a renaming slip steps back to its side lesson (tap and
   /// count), then returns to the same piece. Works with [helpOrder].
   final bool sideLessons;
+
+  /// QST-28: "True or false?" and "Which question fits this bar?" after
+  /// a clean build piece, in bands C–D once its kind is secure.
+  final bool newActions;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.

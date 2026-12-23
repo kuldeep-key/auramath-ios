@@ -107,6 +107,13 @@ class TwoCtrls extends Ctrls {
   final void Function(int) onPick;
 }
 
+/// Longer choices, one under another (QST-28's questions and sentences).
+class ListCtrls extends Ctrls {
+  const ListCtrls(this.labels, this.onPick);
+  final List<String> labels;
+  final void Function(int) onPick;
+}
+
 class WhyCtrls extends Ctrls {
   const WhyCtrls(this.onPick);
   final void Function(String?) onPick;
@@ -420,6 +427,22 @@ class TownUi extends ChangeNotifier {
       notifyListeners();
       await next.future;
     }
+  }
+
+  /// QST-28: a choice among longer [labels], one under another.
+  Future<int> choose(String line, List<String> labels) {
+    final done = Completer<int>();
+    stripHidden = true;
+    frameHidden = true;
+    coach = line;
+    say(line);
+    ctrls = ListCtrls(labels, (i) {
+      hush();
+      if (!done.isCompleted) done.complete(i);
+    });
+    panelOn = true;
+    notifyListeners();
+    return done.future;
   }
 
   /// A two-way choice (the demo's `decide`): 0 or 1.

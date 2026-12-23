@@ -10,6 +10,7 @@ import '../data/town_content.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
+import '../data/practice_actions.dart';
 import '../data/side_lessons.dart';
 import '../data/story_rules.dart';
 import '../data/town_mistakes.dart';
@@ -2227,6 +2228,70 @@ class TownFlow {
     }
   }
 
+  /// QST-28: one practice action on [u]'s finished model, in bands C–D
+  /// once its kind is secure, taking turns: "Which question fits this
+  /// bar?" and "True or false?". A wrong tap gets the reflection question,
+  /// never the answer. Practice: nothing is built, earned or counted.
+  /// Whether one ran.
+  Future<bool> _practice(Problem u, ProblemModel d) async {
+    if (!ui.spec.newActions ||
+        !(u.band == 'C' || u.band == 'D') ||
+        !skills.secure(u.def)) {
+      return false;
+    }
+    _practiceTurn++;
+    if (_practiceTurn.isOdd) {
+      final qs = whichQuestion(u, d, _random);
+      if (qs == null) return false;
+      final t = await ui.choose('Which question fits this bar?', [
+        for (final q in qs) q.text,
+      ]);
+      final line = qs[t].fits
+          ? 'Yes! That is the question the bar answers.'
+          : 'Look at the bar with the “?”. Which thing is it?';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
+      await wait(2000);
+      ui.closePanel();
+      return true;
+    }
+    final tf = trueOrFalse(u, d, _random);
+    if (tf == null) return false;
+    final t = await ui.decide(tf.sentence, const ['True', 'False']);
+    final saidTrue = t == 0;
+    if (saidTrue == tf.isTrue) {
+      if (!tf.isTrue) {
+        final p = await ui.choose('Which part isn’t that size?', tf.parts);
+        final line = tf.parts[p] == tf.wrongPart
+            ? 'Yes! That part isn’t that size.'
+            : 'Look at the bars again. Which one is the sentence about?';
+        ui
+          ..coachSay(line)
+          ..clearControls()
+          ..say(line);
+      } else {
+        const line = 'Yes! It is true.';
+        ui
+          ..coachSay(line)
+          ..clearControls()
+          ..say(line);
+      }
+    } else {
+      const line = 'Look at the bars again. Is that what they show?';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
+    }
+    await wait(2000);
+    ui.closePanel();
+    return true;
+  }
+
+  int _practiceTurn = 0;
+
   /// QST-16: a twin of [u] (same piece, new numbers), answered once with
   /// the reflection question as its help. It builds nothing.
   Future<void> _twin(Problem u, String band) async {
@@ -3388,6 +3453,7 @@ class TownFlow {
 
     _restage = restage;
     var rungs = 0;
+    var practised = false; // QST-28: once a build
     var firstCheck = !session.checks.any((k) => k.id.startsWith(n.id));
     _armLeave();
     ui.onBack = () => _takeBreak(n.name);
@@ -3504,6 +3570,11 @@ class TownFlow {
         }
         session.finishPiece(log, taught);
         _learned(u, log);
+        // QST-28: practice on the finished model, after the credit is
+        // kept (it changes none)
+        if (!taught && misses == 0 && !practised) {
+          practised = await _g(_practice(u, d));
+        }
         // QST-16: after a worked example, once the child has finished
         // their own problem, a twin: same structure, new numbers
         // QST-05: after a fixed mistake too

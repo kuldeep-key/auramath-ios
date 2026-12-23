@@ -1513,6 +1513,30 @@ class _Controls extends StatelessWidget {
             ],
           ],
         );
+      case ListCtrls():
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < c.labels.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              TownBtn(
+                c.labels[i],
+                onTap: () => c.onPick(i),
+                kind: BtnKind.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Text(
+                  c.labels[i],
+                  textAlign: TextAlign.center,
+                  style: Tk.text(17, height: 1.2),
+                ),
+              ),
+            ],
+          ],
+        );
       case WhyCtrls():
         Widget why(String key, Widget pic, String label) => Expanded(
           child: TownBtn(
