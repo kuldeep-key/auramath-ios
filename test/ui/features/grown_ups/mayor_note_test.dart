@@ -98,37 +98,4 @@ void main() {
       findsNothing,
     );
   });
-
-  testWidgets('QST-23: the curriculum codes, folded, only with the flag', (
-    tester,
-  ) async {
-    Future<void> pump(bool codes) async {
-      final g = await Gu.make(tester);
-      g.server.on('GET /api/children/child-1/town', {'state': state()});
-      await tester.pumpWidget(
-        shotApp(
-          MayorNoteScreen(
-            childId: 'child-1',
-            family: g.deps.family,
-            town: TownRepository(g.deps.client, g.store),
-            now: () => now,
-            content: () async => content,
-            curriculumCodes: codes,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    await pump(false);
-    expect(find.text('Getting steadier'), findsOneWidget);
-    expect(find.text('Curriculum codes'), findsNothing);
-
-    await pump(true);
-    await tester.ensureVisible(find.text('Curriculum codes'));
-    await tester.tap(find.text('Curriculum codes'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('AC9M1N08'), findsNWidgets(3));
-    expect(find.text(curriculumNote), findsOneWidget);
-  });
 }

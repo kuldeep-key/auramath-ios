@@ -204,12 +204,8 @@ List<RouteBase> grownUpRoutes(Deps deps) {
     GoRoute(
       path: '/grown-ups/children/:childId/mayor-note',
       redirect: (_, _) => deps.flags.on('build_loop') ? null : Paths.grownUps,
-      builder: (_, s) => MayorNoteScreen(
-        childId: child(s),
-        family: family,
-        town: town,
-        curriculumCodes: deps.flags.on('curriculum_codes'),
-      ),
+      builder: (_, s) =>
+          MayorNoteScreen(childId: child(s), family: family, town: town),
     ),
     GoRoute(
       path: '/grown-ups/children/:childId/edit',
