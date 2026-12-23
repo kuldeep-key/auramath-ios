@@ -81,3 +81,69 @@ List<({String text, bool fits})>? whichQuestion(
   ];
   return options..shuffle(random);
 }
+
+/// The one relation word "What changed?" swaps (6.8.1), by the problem's
+/// family: the bigger-unknown words become "shorter", and back by what the
+/// story measures ("tall", "long", "high").
+const _toSmaller = {
+  'taller': 'shorter',
+  'longer': 'shorter',
+  'higher': 'lower',
+};
+const _toBigger = {'tall': 'taller', 'long': 'longer', 'high': 'higher'};
+
+/// "What changed?" (QST-28, 6.8.1): [e]'s pair, the same story and numbers
+/// with one word changed, so the unknown flips between bigger (CMm) and
+/// smaller (CMl). Null when [e] isn't such a comparison or the pair fails
+/// the checks (whole and positive).
+Problem? whatChangedOf(Problem e) {
+  final b = e.def.band(e.band);
+  final String family, template;
+  if (e.family == 'CMm') {
+    final m = RegExp(
+      r'\{d\}( c?m)? (taller|longer|higher)\b',
+    ).firstMatch(b.template);
+    if (m == null) return null;
+    family = 'CMl';
+    template = b.template.replaceRange(
+      m.start,
+      m.end,
+      '{d}${m[1] ?? ''} ${_toSmaller[m[2]]}',
+    );
+  } else if (e.family == 'CMl') {
+    final m = RegExp(r'\{d\}( c?m)? (shorter|lower)\b').firstMatch(b.template);
+    final measure = RegExp(r'\b(tall|long|high)\b').firstMatch(b.template);
+    if (m == null || measure == null) return null;
+    family = 'CMm';
+    template = b.template.replaceRange(
+      m.start,
+      m.end,
+      '{d}${m[1] ?? ''} ${_toBigger[measure[1]]}',
+    );
+  } else {
+    return null;
+  }
+  if (answerFor(family, e.slots) <= 0) return null;
+  final def = PieceDef({
+    'id': e.def.id,
+    'build': e.def.build,
+    'piece': e.def.piece,
+    'piece_order': e.def.order,
+    'family': family,
+    'unit': e.def.unit,
+    'bar_orientation': e.def.upright ? 'upright' : 'flat',
+    'bars': e.def.bars,
+    'decide_prompt': e.def.decidePrompt,
+    'real_size_m': e.def.realSize,
+    'bands': {
+      e.band: {
+        'template': template,
+        'first_play': e.slots,
+        'sets': [e.slots],
+        'bars': b.bars,
+        'family': family,
+      },
+    },
+  });
+  return Problem(def, e.band, e.slots);
+}

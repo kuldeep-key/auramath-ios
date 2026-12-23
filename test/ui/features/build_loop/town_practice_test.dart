@@ -86,4 +86,40 @@ void main() {
     play('fixed', '2026-12-21');
     expect(s.secure(def), isFalse);
   });
+
+  test('what changed: the same story and numbers, one word swapped, the '
+      'unknown flipped between bigger and smaller', () {
+    var made = 0, flippedBack = 0;
+    for (final e in cd()) {
+      final p = whatChangedOf(e);
+      if (e.family != 'CMm' && e.family != 'CMl') {
+        expect(p, isNull);
+        continue;
+      }
+      if (p == null) {
+        // only when the pair's answer wouldn't be positive
+        expect(
+          answerFor(e.family == 'CMm' ? 'CMl' : 'CMm', e.slots),
+          lessThanOrEqualTo(0),
+          reason: e.text,
+        );
+        continue;
+      }
+      made++;
+      expect(p.family, e.family == 'CMm' ? 'CMl' : 'CMm');
+      expect(p.slots, e.slots);
+      expect(p.answer, greaterThan(0));
+      expect(p.answer, isNot(e.answer));
+      final a = e.text.split(' '), b = p.text.split(' ');
+      expect(b, hasLength(a.length), reason: p.text);
+      final diff = [
+        for (var i = 0; i < a.length; i++)
+          if (a[i] != b[i]) (a[i], b[i]),
+      ];
+      expect(diff, hasLength(1), reason: '${e.text}\n${p.text}');
+      if (whatChangedOf(p)?.text == e.text) flippedBack++;
+    }
+    expect(made, greaterThan(20));
+    expect(flippedBack, greaterThan(0));
+  });
 }

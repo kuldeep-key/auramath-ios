@@ -2203,6 +2203,56 @@ class TownFlow {
   /// bar?" and "True or false?". A wrong tap gets the reflection question,
   /// never the answer. Practice: nothing is built, earned or counted.
   /// Whether one ran.
+  /// QST-28: the comparison families met so far (for "What changed?",
+  /// which waits until both forms are met).
+  final _metCompare = <String>{};
+
+  /// "What changed?" (6.8.1): after a comparison, its pair with one word
+  /// changed and the same numbers. First a prediction tap (practice: no
+  /// credit), then the pair is solved as usual (it counts).
+  Future<bool> _whatChanged(Problem u) async {
+    if (!ui.spec.newActions ||
+        !(u.band == 'C' || u.band == 'D') ||
+        !_metCompare.containsAll(const ['CMm', 'CMl'])) {
+      return false;
+    }
+    final e = whatChangedOf(u);
+    if (e == null) return false;
+    final d = modelFor(e);
+    final known = e.parts.first.label;
+    await ui.ask('What changed? One word is different.', const [
+      HelperBtn('OK', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    final t = await ui.decide(
+      '${e.text} Is the “?” bar longer or shorter than ${_theOf(known)}?',
+      const ['Longer', 'Shorter'],
+    );
+    final right = (t == 0) == (e.family == 'CMm');
+    final line = right
+        ? 'Yes! That one word changes the bar.'
+        : 'Read the words again. Which word changed?';
+    ui
+      ..coachSay(line)
+      ..clearControls()
+      ..say(line);
+    await wait(2000);
+    ui.closePanel();
+    _metCompare.add(e.family);
+    await _solveExtra(e, d);
+    return true;
+  }
+
+  /// For tests: "What changed?" after [u], with both forms met.
+  @visibleForTesting
+  Future<bool> whatChangedForTest(Problem u) {
+    _metCompare.addAll(const ['CMm', 'CMl']);
+    return _whatChanged(u);
+  }
+
+  static String _theOf(String s) =>
+      RegExp(r'^(all|both|the) ').hasMatch(s) ? s : 'the $s';
+
   Future<bool> _practice(Problem u, ProblemModel d) async {
     if (!ui.spec.newActions ||
         !(u.band == 'C' || u.band == 'D') ||
@@ -2273,6 +2323,13 @@ class TownFlow {
       HelperBtn('OK', BtnKind.yellow),
     ]);
     ui.hideHelper();
+    await _solveExtra(e, d);
+  }
+
+  /// A problem served beside the build (a twin, a "What changed?" pair):
+  /// solved as usual, with the reflection question after a miss, three
+  /// tries; it counts as a problem like any other.
+  Future<void> _solveExtra(Problem e, ProblemModel d) async {
     final log = session.start(e);
     int? last;
     for (var tries = 0; ; tries++) {
@@ -3530,8 +3587,11 @@ class TownFlow {
         _learned(u, log);
         // QST-28: practice on the finished model, after the credit is
         // kept (it changes none)
+        if (u.family == 'CMm' || u.family == 'CMl') {
+          _metCompare.add(u.family);
+        }
         if (!taught && misses == 0 && !practised) {
-          practised = await _g(_practice(u, d));
+          practised = await _g(_whatChanged(u)) || await _g(_practice(u, d));
         }
         // QST-16: after a worked example, once the child has finished
         // their own problem, a twin: same structure, new numbers
