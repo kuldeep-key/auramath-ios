@@ -17,6 +17,7 @@ class TownSpec {
     this.sideLessons = false,
     this.newActions = false,
     this.jobPictures = false,
+    this.newActivities = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -30,6 +31,7 @@ class TownSpec {
     sideLessons: on('side_lessons'),
     newActions: on('new_actions'),
     jobPictures: on('job_pictures'),
+    newActivities: on('new_activities'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -66,6 +68,11 @@ class TownSpec {
   /// QST-07/10/31: job rounds are the farm valley demo's items (formats
   /// F1–F17), each with its drawn picture and answer cards.
   final bool jobPictures;
+
+  /// QST-19: a puzzle job with 6.8's new activity types (decoy number,
+  /// a number it doesn't need, more than one right answer, three addends,
+  /// missing digits, two ways, a story from a sum).
+  final bool newActivities;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.

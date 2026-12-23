@@ -545,52 +545,59 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
     );
   }
 
-  Widget _cards(List<int> cards, JobQuestion q) => Row(
-    children: [
-      for (final v in cards)
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Pressable(
-              key: ValueKey('job-card-$v'),
-              onTap: _phase != _Phase.ask
-                  ? null
-                  : () {
-                      AuraHaptics.tap();
-                      setState(() => _typed = '$v');
-                      _check();
-                    },
-              travel: 3,
-              semanticLabel: q.labels?.call(v) ?? '$v',
-              builder: (context, down) => Container(
-                height: 64,
-                margin: EdgeInsets.only(
-                  top: down ? 3 : 0,
-                  bottom: down ? 0 : 3,
-                ),
-                decoration: BoxDecoration(
-                  color: _phase == _Phase.right && _typed == '$v'
-                      ? Fv.leafSoft
-                      : Fv.creamHi,
-                  borderRadius: BorderRadius.circular(Fv.rKey),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Fv.creamLipStrong,
-                      offset: Offset(0, down ? 0 : 3),
-                    ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(q.labels?.call(v) ?? '$v', style: Fv.answer),
-                ),
+  Widget _cards(List<int> cards, JobQuestion q) {
+    String label(int v) => q.labels?.call(v) ?? '$v';
+    // a sentence or a story reads better a card to a line
+    final long = cards.any((v) => label(v).length > 12);
+    Widget card(int v) => Padding(
+      padding: const EdgeInsets.all(4),
+      child: Pressable(
+        key: ValueKey('job-card-$v'),
+        onTap: _phase != _Phase.ask
+            ? null
+            : () {
+                AuraHaptics.tap();
+                setState(() => _typed = '$v');
+                _check();
+              },
+        travel: 3,
+        semanticLabel: label(v),
+        builder: (context, down) => Container(
+          height: long ? null : 64,
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: long
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+              : EdgeInsets.zero,
+          margin: EdgeInsets.only(top: down ? 3 : 0, bottom: down ? 0 : 3),
+          decoration: BoxDecoration(
+            color: _phase == _Phase.right && _typed == '$v'
+                ? Fv.leafSoft
+                : Fv.creamHi,
+            borderRadius: BorderRadius.circular(Fv.rKey),
+            boxShadow: [
+              BoxShadow(
+                color: Fv.creamLipStrong,
+                offset: Offset(0, down ? 0 : 3),
               ),
-            ),
+            ],
           ),
+          alignment: long ? Alignment.centerLeft : Alignment.center,
+          child: long
+              ? Text(label(v), style: Tk.text(18, weight: FontWeight.w800))
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label(v), style: Fv.answer),
+                ),
         ),
-    ],
-  );
+      ),
+    );
+    return long
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final v in cards) card(v)],
+          )
+        : Row(children: [for (final v in cards) Expanded(child: card(v))]);
+  }
 }
 
 /// Today's jobs from the chief of staff (the v5 demo): a clipboard of

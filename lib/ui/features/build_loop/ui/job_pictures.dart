@@ -585,7 +585,10 @@ class _Column extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = vis.n('a') ?? 0, b = vis.n('b') ?? 0, op = vis.s('op') ?? '';
-    final r = math.max('$a'.length, '$b'.length);
+    // QST-19 missing digits: the sum is shown and one digit of a or b,
+    // named by `gap` ("a0" is a's first digit), is the "?"
+    final sum = vis.n('sum'), gap = vis.s('gap');
+    final r = [a, b, ?sum].map((n) => '$n'.length).reduce(math.max);
     final heads = const ['Hundreds', 'Tens', 'Ones'].sublist(3 - r);
     Widget cell(String t, {double size = 34, Color color = Fv.ink}) => SizedBox(
       width: 58,
@@ -609,12 +612,20 @@ class _Column extends StatelessWidget {
         ...cells,
       ],
     );
-    List<Widget> digits(int n) {
+    List<Widget> digits(int n, [String row = '']) {
       final s = '$n'.padLeft(r);
-      return [for (final ch in s.split('')) cell(ch.trim())];
+      final lead = r - '$n'.length;
+      return [
+        for (final (i, ch) in s.split('').indexed)
+          gap == '$row${i - lead}'
+              ? cell('?', color: _blueLip)
+              : cell(ch.trim()),
+      ];
     }
 
-    final ans = shown == null
+    final ans = sum != null
+        ? digits(sum)
+        : shown == null
         ? [for (var i = 0; i < r; i++) cell('?', color: _blueLip)]
         : [for (final ch in '$shown'.padLeft(r).split('')) cell(ch.trim())];
     return Container(
@@ -629,8 +640,8 @@ class _Column extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           row([for (final h in heads) cell(h, size: 11, color: Fv.ink2)]),
-          row(digits(a)),
-          row(digits(b), lead: op),
+          row(digits(a, 'a')),
+          row(digits(b, 'b'), lead: op),
           Container(
             height: 4,
             width: 58.0 * r,

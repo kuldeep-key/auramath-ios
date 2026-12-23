@@ -12,6 +12,7 @@ import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
 import '../data/practice_actions.dart';
+import '../data/puzzle_items.dart';
 import '../data/side_lessons.dart';
 import '../data/story_rules.dart';
 import '../data/town_mistakes.dart';
@@ -209,6 +210,8 @@ class TownFlow {
   List<TownJob> get jobsToday => [
     for (final j in jobsForDay(townDay))
       if (j.id != 'land' || forSale.isNotEmpty || _jobsDone.contains('land')) j,
+    // QST-19: the puzzle job, with the flag
+    if (ui.spec.newActivities && townDay >= puzzleJob.fromDay) puzzleJob,
   ];
   Set<String> get jobsDone => {..._jobsDone};
   bool _introSeen = false;
@@ -1226,9 +1229,10 @@ class TownFlow {
 
   /// QST-07/31: with `job_pictures`, the demo's items for [job] (drawn
   /// pictures, answer cards); a job the demo doesn't write keeps its own.
-  List<JobQuestion> _roundFor(TownJob job) =>
-      (ui.spec.jobPictures ? demoJobRound(job.id, band, _random) : null) ??
-      jobRound(job, band, _random);
+  List<JobQuestion> _roundFor(TownJob job) => job.id == puzzleJob.id
+      ? puzzleRound(band, _random)
+      : (ui.spec.jobPictures ? demoJobRound(job.id, band, _random) : null) ??
+            jobRound(job, band, _random);
 
   Future<void> _jobRound(TownJob job) async {
     final qs = lastRound = _roundFor(job);
