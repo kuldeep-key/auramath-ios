@@ -60,9 +60,13 @@ class TownHomeScreen extends StatefulWidget {
     required this.info,
     required this.onGo,
     required this.onGrownUps,
+    this.face,
   });
 
   final Future<TownHomeInfo> Function() info;
+
+  /// The child's mayor at a size; a smile when none is given.
+  final Widget Function(double size)? face;
   final VoidCallback onGo;
   final VoidCallback onGrownUps;
 
@@ -114,6 +118,10 @@ class _TownHomeScreenState extends State<TownHomeScreen>
     _fly.dispose();
     super.dispose();
   }
+
+  Widget _face(double size) =>
+      widget.face?.call(size) ??
+      Text('🙂', style: TextStyle(fontSize: size * 0.6));
 
   static String _mayor(TownHomeInfo i) =>
       i.nickname == null || i.nickname!.isEmpty
@@ -217,10 +225,8 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                                 shape: BoxShape.circle,
                               ),
                               alignment: Alignment.center,
-                              child: const Text(
-                                '🦊',
-                                style: TextStyle(fontSize: 20),
-                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: _face(32),
                             ),
                             const SizedBox(width: 8),
                             Flexible(
@@ -240,8 +246,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                 ],
               ),
               const Spacer(),
-              // the mayor (the Mayor maker's look comes with it; the fox
-              // helper until then)
+              // the mayor: the look the child picked
               Center(
                 child: Container(
                   width: 148,
@@ -253,7 +258,8 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                     boxShadow: Fv.cardShadow,
                   ),
                   alignment: Alignment.center,
-                  child: const Text('🦊', style: TextStyle(fontSize: 84)),
+                  clipBehavior: Clip.antiAlias,
+                  child: _face(128),
                 ),
               ),
               const SizedBox(height: 18),

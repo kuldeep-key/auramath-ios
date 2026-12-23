@@ -54,6 +54,20 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
     deps.account.role == Role.device ? Paths.signIn : Paths.grownUps,
   );
 
+  // the child's own mayor (the look they picked), never the fox: Grandpa
+  // Bramble is the helper, not the mayor
+  Widget mayorFace(double size) {
+    final look = deps.looks.cached(deps.account.childId);
+    return look == null
+        ? Text('🙂', style: TextStyle(fontSize: size * 0.6))
+        : LookPortrait(
+            lookId: look.avatarId,
+            world: look.world,
+            size: size,
+            framed: false,
+          );
+  }
+
   return [
     GoRoute(
       path: Paths.townHome,
@@ -62,6 +76,7 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
         key: state.pageKey,
         arrive: Arrive.fade,
         child: TownHomeScreen(
+          face: mayorFace,
           info: () async {
             final id = deps.account.childId;
             String? nickname;
@@ -113,17 +128,7 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             firstDay: true,
             // the demo's mayor maker: today's look picker, after the welcome
             onPickLook: () => context.push(Paths.avatar),
-            mayorFace: (size) {
-              final look = deps.looks.cached(deps.account.childId);
-              return look == null
-                  ? Text('🙂', style: TextStyle(fontSize: size * 0.6))
-                  : LookPortrait(
-                      lookId: look.avatarId,
-                      world: look.world,
-                      size: size,
-                      framed: false,
-                    );
-            },
+            mayorFace: mayorFace,
             dayLength: day == null
                 ? const Duration(minutes: ChildSettings.defaultTownMinutes)
                 : Duration(seconds: day),
