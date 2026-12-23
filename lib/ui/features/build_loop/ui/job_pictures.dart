@@ -80,6 +80,12 @@ class JobPicture extends StatelessWidget {
         return ('planks', _Planks(vis.n('n') ?? 0));
       case 'compare':
         return ('numbers to compare', _Compare(vis));
+      case 'graph':
+        final each = vis.n('each') ?? 1;
+        return (
+          'picture graph, each picture stands for $each',
+          _Graph(vis, each),
+        );
     }
     return ('', null);
   }
@@ -1178,4 +1184,76 @@ class _Planks extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// QST-29: a picture graph (6.8.1): two rows of at most 10 pictures, each
+/// standing for [each] (1 or 10), with its key. Not in the demo: drawn in
+/// the kit's style, 32 pt a picture (6.4.3).
+class _Graph extends StatelessWidget {
+  const _Graph(this.vis, this.each);
+  final JobVis vis;
+  final int each;
+
+  @override
+  Widget build(BuildContext context) {
+    final emoji = vis.s('emoji') ?? '🍋';
+    final rows = [
+      for (final r in vis.l('rows') ?? const [])
+        (r as Map).cast<String, Object?>(),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: _edge, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 86,
+                    child: Text(
+                      r['label'] as String? ?? '',
+                      style: _ts(15, color: Fv.ink2),
+                    ),
+                  ),
+                  // ten cells a row, so every picture is the same size and
+                  // the rows line up (6.4.3)
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final cell = c.maxWidth / 10;
+                        return Row(
+                          children: [
+                            for (
+                              var k = 0;
+                              k < ((r['value'] as num?)?.toInt() ?? 0) ~/ each;
+                              k++
+                            )
+                              SizedBox(
+                                width: cell,
+                                height: math.min(cell, 32),
+                                child: FittedBox(child: Text(emoji)),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Divider(height: 10, color: _edge),
+          Text('Each $emoji stands for $each.', style: _ts(15)),
+        ],
+      ),
+    );
+  }
 }

@@ -9,6 +9,8 @@ import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
 import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:auramath/ui/features/build_loop/ui/job_pictures.dart';
+import 'package:auramath/ui/features/build_loop/ui/job_round_sheet.dart';
+import 'package:flutter/material.dart' show MaterialApp, Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
@@ -33,7 +35,17 @@ void main() {
       for (var seed = 0; seed < 300; seed++) {
         final qs = puzzleRound(band, math.Random(seed));
         expect(qs, hasLength(3));
-        expect({for (final q in qs) q.fmt}, hasLength(3), reason: band);
+        if (qs.first.fmt == 'CH') {
+          // a chained pair: the second uses the first one's answer, and
+          // has an unchained stand-in
+          expect(qs[1].fmt, 'CH');
+          expect(qs[1].text, contains('${qs[0].answer} cm'));
+          expect(qs[1].unchained, isNotNull);
+          expect(qs[1].unchained!.text, isNot(contains('lemon')));
+          expect(qs[2].fmt, isNot('CH'));
+        } else {
+          expect({for (final q in qs) q.fmt}, hasLength(3), reason: band);
+        }
         for (final JobQuestion q in qs) {
           (fmts[band] ??= {}).add(q.fmt!);
           final cards = q.choices!;
@@ -78,6 +90,18 @@ void main() {
             case 'F17':
               final g = q.vis!.l('groups')!.cast<int>();
               expect(q.answer, g.reduce((a, b) => a + b));
+            case 'PG': // a picture graph: whole pictures, at most 10 a row
+              final each = q.vis!.n('each')!;
+              final rows = q.vis!.l('rows')!.cast<Map<String, Object?>>();
+              final v = [for (final r in rows) r['value']! as int];
+              for (final x in v) {
+                expect(x % each, 0);
+                expect(x ~/ each, inInclusiveRange(1, 10));
+              }
+              expect(
+                q.answer,
+                q.text.contains('in all') ? v[0] + v[1] : v[0] - v[1],
+              );
             case 'F11':
               final n = int.parse(RegExp(r'^\d+').firstMatch(q.text)![0]!);
               final m = RegExp(
@@ -92,7 +116,12 @@ void main() {
     }
     expect(fmts['A'], containsAll(['F17', 'F2', 'S1', 'F8']));
     expect(fmts['B'], contains('X'));
-    expect(fmts['C'], containsAll(['F16', 'F11', 'X', 'F8', 'F2', 'S1']));
+    expect(
+      fmts['C'],
+      containsAll(['F16', 'F11', 'X', 'F8', 'F2', 'S1', 'PG', 'CH']),
+    );
+    expect(fmts['A'], isNot(contains('PG')));
+    expect(fmts['A'], isNot(contains('CH')));
   });
 
   Future<TownHarness> day2(WidgetTester tester, TownSpec spec) async {
@@ -159,5 +188,59 @@ void main() {
     final h = await day2(tester, const TownSpec());
     expect([for (final j in h.flow.jobsToday) j.id], isNot(contains('puzzle')));
     await h.close();
+  });
+
+  group('a chained pair in the round sheet', () {
+    List<JobQuestion> pair() {
+      for (var seed = 0; ; seed++) {
+        final qs = puzzleRound('C', math.Random(seed));
+        if (qs.first.fmt == 'CH') return qs;
+      }
+    }
+
+    Future<void> pump(WidgetTester tester, List<JobQuestion> qs) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: JobRoundSheet(
+                job: puzzleJob,
+                questions: qs,
+                say: (_) {},
+                onDone: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<void> card(WidgetTester tester, int v) async {
+      await tester.ensureVisible(find.byKey(ValueKey('job-card-$v')));
+      await tester.tap(find.byKey(ValueKey('job-card-$v')));
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('right first try: the next one uses that answer', (
+      tester,
+    ) async {
+      final qs = pair();
+      await pump(tester, qs);
+      await card(tester, qs[0].answer);
+      expect(find.text(qs[1].text), findsOneWidget);
+    });
+
+    testWidgets('a miss first: the next one is served unchained', (
+      tester,
+    ) async {
+      final qs = pair();
+      await pump(tester, qs);
+      await card(tester, qs[0].choices!.firstWhere((c) => !qs[0].isRight(c)));
+      await card(tester, qs[0].answer);
+      expect(find.text(qs[1].text), findsNothing);
+      expect(find.text(qs[1].unchained!.text), findsOneWidget);
+    });
   });
 }

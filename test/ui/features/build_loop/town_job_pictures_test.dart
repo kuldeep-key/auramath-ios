@@ -108,6 +108,18 @@ const _cases = <String, (JobVis, String, String?)>{
     'numbers to compare',
     null,
   ),
+  'graph': (
+    JobVis('graph', {
+      'emoji': '🍋',
+      'each': 10,
+      'rows': [
+        {'label': 'Maria', 'value': 70},
+        {'label': 'Theo', 'value': 30},
+      ],
+    }),
+    'picture graph, each picture stands for 10',
+    null,
+  ),
 };
 
 void main() {

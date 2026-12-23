@@ -144,7 +144,13 @@ class JobQuestion {
     this.fmt,
     this.labels,
     this.alsoRight = const [],
+    this.unchained,
   });
+
+  /// QST-29: this question is chained to the one before (it uses that
+  /// answer); served only when that one was right first try without help,
+  /// else this unchained one is served instead.
+  final JobQuestion? unchained;
 
   /// Another card that is right too ("Two can be right!").
   final List<int> alsoRight;

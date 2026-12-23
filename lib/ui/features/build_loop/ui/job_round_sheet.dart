@@ -57,7 +57,12 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
     'Hooray! Just right!',
   ];
 
-  JobQuestion get _q => widget.questions[_i];
+  /// The round as served: a chained question becomes its unchained one
+  /// when the question before wasn't right first try without help (QST-29).
+  late final _qs = [...widget.questions];
+  bool _helped = false;
+
+  JobQuestion get _q => _qs[_i];
 
   @override
   void initState() {
@@ -79,6 +84,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
 
   void _help() {
     if (_phase != _Phase.ask) return;
+    _helped = true;
     if (widget.basket) {
       setState(() => _line = 'Give it a try! Every answer goes in the basket.');
       widget.say(_line!);
@@ -175,8 +181,12 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       );
       return;
     }
+    final clean = _misses == 0 && !_helped;
     setState(() {
       _i++;
+      final u = _qs[_i].unchained;
+      if (!clean && u != null) _qs[_i] = u;
+      _helped = false;
       _misses = 0;
       _typed = '';
       _line = null;

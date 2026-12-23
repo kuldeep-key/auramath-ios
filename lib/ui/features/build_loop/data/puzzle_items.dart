@@ -21,13 +21,17 @@ const puzzleJob = TownJob(
   whoPic: '👴',
 );
 
-/// Three different puzzles for [band].
+/// Three different puzzles for [band]. Bands C–D may open with a chained
+/// pair (QST-29), which takes two of the three.
 List<JobQuestion> puzzleRound(String band, math.Random r) {
   final low = band == 'A' || band == 'B';
   final kinds = low
       ? [_threeAddends, _pairs, _story, _decoy, if (band == 'B') _extra]
-      : [_missingDigit, _twoWays, _extra, _decoy, _pairs, _story];
+      : [_missingDigit, _twoWays, _extra, _decoy, _pairs, _story, _graph];
   kinds.shuffle(r);
+  if (!low && r.nextBool()) {
+    return [..._chain(band, r), kinds.first(band, r)];
+  }
   return [for (final k in kinds.take(3)) k(band, r)];
 }
 
@@ -266,4 +270,104 @@ JobQuestion _twoWays(String band, math.Random r) {
     why: '${t - 1} tens and ${o + 10} ones is $n too',
     r: r,
   );
+}
+
+/// A picture graph (QST-29, 6.8.1; bands C–D): the two amounts are read
+/// from a graph of two rows, each picture 1 (band C) or 10 (band D), at
+/// most 10 a row; then a comparison or a total as usual.
+JobQuestion _graph(String band, math.Random r) {
+  final each = band == 'C' ? 1 : 10;
+  final x = _in(r, 4, 10), y = _in(r, 1, x - 1);
+  final a = x * each, b = y * each;
+  final total = r.nextBool();
+  final s = total ? a + b : a - b;
+  return JobQuestion(
+    text: total
+        ? 'The graph shows the lemons Maria and Theo picked. '
+              'How many lemons did they pick in all?'
+        : 'The graph shows the lemons Maria and Theo picked. '
+              'How many more lemons did Maria pick than Theo?',
+    answer: s,
+    hint: each == 1
+        ? 'Count the lemons in each row first.'
+        : 'Each lemon stands for 10. Count each row in tens.',
+    steps: [
+      'Maria picked $a and Theo picked $b. '
+          '${total ? '$a + $b' : '$a − $b'} = $s',
+    ],
+    pic: '',
+    vis: JobVis('graph', {
+      'emoji': '🍋',
+      'each': each,
+      'rows': [
+        {'label': 'Maria', 'value': a},
+        {'label': 'Theo', 'value': b},
+      ],
+    }),
+    choices: _near(s, r, [total ? a - b : a + b]),
+    fmt: 'PG',
+  );
+}
+
+/// A chained pair (QST-29, 6.8.1; bands C–D): the second uses the first
+/// one's answer (never its total), says it again, and has the other
+/// structure. When the first isn't right first try without help, the
+/// second is served unchained, with its own numbers.
+List<JobQuestion> _chain(String band, math.Random r) {
+  final big = band == 'D';
+  final fig = big ? _in(r, 140, 380) : _in(r, 45, 90);
+  final d1 = big ? _in(r, 21, 99) : _in(r, 11, 29);
+  final lemon = fig - d1;
+  final d2 = big ? _in(r, 15, 60) : _in(r, 6, 19);
+  final gate = lemon + d2;
+  JobQuestion second(int tree, int d, {required bool chained}) => JobQuestion(
+    text: chained
+        ? 'The lemon tree is $tree cm tall. The gate is $d cm taller than '
+              'the lemon tree. How tall is the gate?'
+        : 'The plum tree is $tree cm tall. The gate is $d cm taller than '
+              'the plum tree. How tall is the gate?',
+    answer: tree + d,
+    hint: 'Taller means more. Find the tree first, then add.',
+    steps: ['$tree + $d = ${tree + d}'],
+    pic: '',
+    vis: JobVis('bars', {
+      'rows': [
+        {'label': chained ? 'lemon tree' : 'plum tree', 'value': tree},
+        {'label': 'gate', 'value': null, 'len': tree + d},
+      ],
+    }),
+    choices: _near(tree + d, r, [tree - d]),
+    fmt: 'CH',
+  );
+  final plum = big ? _in(r, 120, 300) : _in(r, 31, 70);
+  return [
+    JobQuestion(
+      text:
+          'The fig tree is $fig cm tall. The lemon tree is $d1 cm shorter. '
+          'How tall is the lemon tree?',
+      answer: lemon,
+      hint: 'Shorter means less. Take away from the fig tree.',
+      steps: ['$fig − $d1 = $lemon'],
+      pic: '',
+      vis: JobVis('bars', {
+        'rows': [
+          {'label': 'fig tree', 'value': fig},
+          {'label': 'lemon tree', 'value': null, 'len': lemon},
+        ],
+      }),
+      choices: _near(lemon, r, [fig + d1]),
+      fmt: 'CH',
+    ),
+    JobQuestion(
+      text: second(lemon, d2, chained: true).text,
+      answer: gate,
+      hint: 'Use the lemon tree’s height. Taller means more.',
+      steps: ['$lemon + $d2 = $gate'],
+      pic: '',
+      vis: second(lemon, d2, chained: true).vis,
+      choices: _near(gate, r, [lemon - d2]),
+      fmt: 'CH',
+      unchained: second(plum, d2, chained: false),
+    ),
+  ];
 }
