@@ -47,6 +47,7 @@ class TownHarness {
     bool buyLand = false,
     bool firstDay = false,
     Future<void> Function()? onPickLook,
+    double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -63,7 +64,11 @@ class TownHarness {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
-            data: MediaQueryData(size: size, padding: padding),
+            data: MediaQueryData(
+              size: size,
+              padding: padding,
+              textScaler: TextScaler.linear(textScale),
+            ),
             child: RepaintBoundary(
               key: _boundary,
               child: TownScreen(

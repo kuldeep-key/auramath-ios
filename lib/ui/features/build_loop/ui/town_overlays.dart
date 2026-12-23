@@ -790,7 +790,7 @@ class _HelperCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  SpeakKey(onTap: onSpeak, size: 44),
+                  SpeakKey(onTap: onSpeak, size: 48),
                   if (onClose case final close?) ...[
                     const SizedBox(width: 8),
                     CloseKey(key: const ValueKey('helper-close'), onTap: close),

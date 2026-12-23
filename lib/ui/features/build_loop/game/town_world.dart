@@ -374,7 +374,11 @@ class _Prop {
   final bool inTown;
   bool visible = true;
   bool gone = false;
+
+  /// 1 as it stands; down to 0 as it is cleared away.
+  double fade = 1;
   late final Offset at = iso(wx, wy);
+  late final (int, int) tile = ((wx / 4).floor(), (wy / 4).floor());
 }
 
 /// The little building-site show on a plot: a stack of planks, a pile of
@@ -895,7 +899,16 @@ class TownWorld {
     }
 
     _props.sort((a, b) => (a.wx + a.wy).compareTo(b.wx + b.wy));
+    _growth
+      ..clear()
+      ..addAll([
+        for (final p in _props)
+          if (!p.inTown) p.tile,
+      ]);
   }
+
+  /// The wild tiles with trees or bushes on them.
+  final _growth = <(int, int)>{};
 
   /// Puts the scenery out, once the house's art has loaded with it.
   void dressKit() => _dressed = true;
@@ -961,7 +974,12 @@ class TownWorld {
       !_isRiver(a, b) &&
       !_isLake(a, b);
 
-  bool _buildable(int a, int b) => _inTown(a, b) || cleared.contains((a, b));
+  /// Town ground, cleared ground, or bare grass in the ring round it (only
+  /// trees stand in the way, and only they need clearing).
+  bool _buildable(int a, int b) =>
+      _inTown(a, b) ||
+      cleared.contains((a, b)) ||
+      (_wild(a, b) && !_growth.contains((a, b)));
 
   /// The wild tiles a [w]×[h] building at (i, j) needs cleared before it
   /// can stand there: empty when it fits now, null when it can't stand
@@ -983,16 +1001,31 @@ class TownWorld {
     return ok ? wild : null;
   }
 
-  /// Clears [tiles] of their trees and bushes: they fade away and the
-  /// ground is the town's to build on.
-  void clearWild(Iterable<(int, int)> tiles) {
+  /// Clears [tiles] of their trees and bushes: the ground is the town's to
+  /// build on. With [fade] they fade away (a saved town's are just gone).
+  void clearWild(Iterable<(int, int)> tiles, {bool fade = false}) {
     cleared.addAll(tiles);
-    for (final p in _props) {
-      if (!p.inTown &&
-          cleared.contains(((p.wx / 4).floor(), (p.wy / 4).floor()))) {
+    final going = [
+      for (final p in _props)
+        if (!p.inTown && !p.gone && cleared.contains(p.tile)) p,
+    ];
+    if (!fade) {
+      for (final p in going) {
         p.gone = true;
       }
+      return;
     }
+    tweens
+        .run(600, (e) {
+          for (final p in going) {
+            p.fade = 1 - e;
+          }
+        })
+        .then((_) {
+          for (final p in going) {
+            p.gone = true;
+          }
+        });
   }
 
   /// Whether a [w]×[h] building can stand with its corner at tile (i, j).
@@ -1647,7 +1680,17 @@ class TownWorld {
             : 0.0;
         items.add((
           p.at.dy,
-          () => kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean),
+          p.fade >= 1
+              ? () => kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean)
+              : () {
+                  // fading away as it is cleared
+                  canvas.saveLayer(
+                    null,
+                    Paint()..color = Color.fromRGBO(0, 0, 0, p.fade),
+                  );
+                  kit.draw(canvas, p.kind, p.at, far: !p.inTown, lean: lean);
+                  canvas.restore();
+                },
         ));
       }
       for (final f in folk) {
@@ -2212,6 +2255,7 @@ class TownWorld {
   void _renderPlacing(Canvas canvas, PlacingGhost p) {
     final ok = fits(p.i, p.j, p.w, p.h);
     p.fits = ok;
+    final clearable = !ok && (toClear(p.i, p.j, p.w, p.h)?.isNotEmpty ?? false);
     for (var o = p.i; o < p.i + p.w; o++) {
       for (var t = p.j; t < p.j + p.h; t++) {
         final path = roundPoly([
@@ -2222,7 +2266,15 @@ class TownWorld {
         ], 5);
         canvas.drawPath(
           path,
-          flat(ok ? const Color(0xFF9BE27A) : const Color(0xFFC9CCD6), 0.6),
+          flat(
+            ok
+                ? const Color(0xFF9BE27A)
+                // trees to clear: a warm yellow, as the lit Place here
+                : clearable
+                ? const Color(0xFFF2D46B)
+                : const Color(0xFFC9CCD6),
+            0.6,
+          ),
         );
         canvas.drawPath(
           path,

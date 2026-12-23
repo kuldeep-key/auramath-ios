@@ -54,7 +54,8 @@ class LevelRoad extends StatelessWidget {
           for (final (i, d) in levelRoad.indexed) ...[
             if (i > 0)
               Expanded(
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
                   height: 4,
                   color: deeds.contains(d.id) ? Fv.butter : Fv.creamEdge,
                 ),

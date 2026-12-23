@@ -7,23 +7,30 @@ import 'town_harness.dart';
 // day, start to finish, with nothing overflowing (an overflow is an error
 // in a test) and every button where a finger can reach it.
 void main() {
-  for (final (name, size, padding) in const [
-    ('a small phone', Size(320, 568), EdgeInsets.only(top: 20)),
+  for (final (name, size, padding, scale) in const [
+    ('a small phone', Size(320, 568), EdgeInsets.only(top: 20), 1.0),
+    // a grown-up's phone with the text made bigger in Settings
+    ('a phone with big text', Size(375, 667), EdgeInsets.only(top: 20), 1.3),
     (
       'a narrow tall phone',
       Size(360, 780),
       EdgeInsets.only(top: 44, bottom: 20),
+      1.0,
     ),
-    ('a tablet', Size(820, 1180), EdgeInsets.only(top: 24, bottom: 20)),
+    ('a tablet', Size(820, 1180), EdgeInsets.only(top: 24, bottom: 20), 1.0),
     (
       'a tablet on its side',
       Size(1180, 820),
       EdgeInsets.only(top: 24, bottom: 20),
+      1.0,
     ),
   ]) {
     testWidgets('the town on $name', (tester) async {
-      final h = TownHarness(tester, 'size-${size.width.round()}');
-      await h.open(size: size, padding: padding);
+      final h = TownHarness(
+        tester,
+        'size-${size.width.round()}${scale == 1 ? '' : '-big'}',
+      );
+      await h.open(size: size, padding: padding, textScale: scale);
       await h.settle(500, 3);
       await h.shot('arrive');
       await h.meet();
@@ -59,7 +66,7 @@ void main() {
           find.text(label, findRichText: true).last,
         );
         // one line of 13 px type is about 14 px tall; two are twice that
-        expect(box.size.height, lessThan(20), reason: '"$label" on $name');
+        expect(box.size.height, lessThan(20 * scale), reason: '"$label" on $name');
       }
 
       // the catalogue, a build's page, placing, and a build's questions

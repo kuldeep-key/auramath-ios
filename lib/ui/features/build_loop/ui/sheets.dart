@@ -761,7 +761,7 @@ class _BuildMenuSheetState extends State<BuildMenuSheet> {
                 'What shall we build? Tap one to learn about it.',
                 asked: true,
               ),
-              size: 44,
+              size: 48,
             ),
             const SizedBox(width: 8),
             CloseKey(onTap: () => widget.onPick(null)),
@@ -977,7 +977,11 @@ class LearnSheet extends StatelessWidget {
     final small = MediaQuery.sizeOf(context).height < 700;
     // a little phone: the pieces go on one line, so Place it stays on
     // the screen (a child won't think to scroll for it)
-    final tiny = MediaQuery.sizeOf(context).height < 620;
+    // (bigger text from the phone's settings counts as a smaller screen)
+    final tiny =
+        MediaQuery.sizeOf(context).height /
+            MediaQuery.textScalerOf(context).scale(1) <
+        620;
     final line = '${e.name}. ${e.about} ${e.why}';
     return Column(
       mainAxisSize: MainAxisSize.min,

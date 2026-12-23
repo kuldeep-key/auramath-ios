@@ -2792,7 +2792,7 @@ class TownFlow {
     }
     if (_disposed) return;
     if (cleared) {
-      town.clearWild(wild);
+      town.clearWild(wild, fade: true);
       g.fits = town.fits(g.i, g.j, g.w, g.h);
       save();
       AuraSound.snap();
