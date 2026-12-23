@@ -62,7 +62,7 @@ const _bodies = [
   'child',
   'kid',
   'baby',
-  'mum',
+  'mom',
   'dad',
   'friend',
   'cat',
