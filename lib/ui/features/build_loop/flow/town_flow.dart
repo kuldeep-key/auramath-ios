@@ -2008,6 +2008,34 @@ class TownFlow {
     await wait(2200);
   }
 
+  /// QST-13: Julia's "Therefore…" (6.7.3). The answer's sentence in the
+  /// story's words, completed by tapping the object it belongs to among
+  /// the problem's [objects]. A wrong tap shows the right object and costs
+  /// nothing: the answer still counts as the child earned it.
+  Future<void> _therefore(
+    String unknown,
+    List<String> objects,
+    int answer,
+    String tail,
+  ) async {
+    final options = objects.toSet().toList()..shuffle(_random);
+    if (options.length < 2) return;
+    String the(String s) =>
+        RegExp(r'^(all|both|the) ').hasMatch(s) ? s : 'the $s';
+    final verb = isAre(unknown);
+    final t = await ui.decide('Therefore, ___ $verb $answer $tail', [
+      for (final o in options) the(o),
+    ]);
+    final line = 'Therefore, ${the(unknown)} $verb $answer $tail';
+    final said = options[t] == unknown ? 'Yes! $line' : line;
+    ui
+      ..coachSay(said)
+      ..clearControls()
+      ..say(said);
+    await wait(2200);
+    ui.closePanel();
+  }
+
   /// Opens the question panel for [e] and waits for an answer (the demo's
   /// `solve`).
   Future<int> _solve(
@@ -2160,6 +2188,17 @@ class TownFlow {
       if (right) {
         session.finishPiece(r, false);
         _learned(e, r);
+        if (ui.spec.therefore) {
+          ui.closePanel();
+          await _g(
+            _therefore(
+              e.wholeLabel,
+              [...e.parts.map((p) => p.label), e.wholeLabel],
+              i,
+              houseFrame(e).$2,
+            ),
+          );
+        }
         await ui.ask(
           misses > 0
               ? 'You spotted it and fixed it! The ${e.wholeLabel} is $i ${e.unit}.'
@@ -3202,6 +3241,16 @@ class TownFlow {
           last = v;
         }
         ui.setPlate(ModelPlate(d.plate(u.answer), u.unit, band: u.band));
+        if (!taught && ui.spec.therefore) {
+          await _g(
+            _therefore(
+              d.unknown,
+              [for (final k in d.plate(null).keys) k.label],
+              u.answer,
+              d.frame.$2,
+            ),
+          );
+        }
         session.finishPiece(log, taught);
         _learned(u, log);
         if (!picking) {
