@@ -1,3 +1,4 @@
+import 'package:auramath/ui/features/build_loop/data/town_mistakes.dart';
 import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,7 +57,12 @@ void main() {
     // 1: the reflection question, with no "Show me"
     await h.tile(wrongCard(tester, log.answer));
     said.add(helper());
-    expect(find.textContaining('Look at the bars again'), findsWidgets);
+    // the mistake's own question (QST-15), or the bars' plain one
+    final m = diagnose(h.flow.lastServed!, log.tries.last);
+    expect(
+      find.textContaining(m?.help ?? 'Look at the bars again'),
+      findsWidgets,
+    );
     expect(find.textContaining('Show me'), findsNothing);
     await h.tap('Fix it');
 

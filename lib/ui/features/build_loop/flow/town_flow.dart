@@ -10,6 +10,7 @@ import '../data/town_content.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
+import '../data/town_mistakes.dart';
 import '../data/town_spec.dart';
 import '../game/build_site.dart';
 import '../game/gfx.dart';
@@ -1957,6 +1958,10 @@ class TownFlow {
   /// change.
   final _lastSlots = <String, Map<String, int>>{};
 
+  /// The build piece served last (for tests).
+  @visibleForTesting
+  Problem? lastServed;
+
   Future<void> _howDidYou(Problem p) async {
     final e = await _g(ui.why());
     if (e == 'knew' && ui.spec.methodCheck) {
@@ -2063,7 +2068,10 @@ class TownFlow {
     }
     final step = ladder + 1;
     if (step == 1) {
-      await ui.ask(v < u.answer ? d.tooSmall : d.tooBig, const [
+      // QST-15: the mistake's own reflection question, when it is on the
+      // family's list; else the bars' plain one
+      final m = diagnose(u, v);
+      await ui.ask(m?.help ?? (v < u.answer ? d.tooSmall : d.tooBig), const [
         HelperBtn('🔧 Fix it', BtnKind.yellow),
       ]);
       ui.hideHelper();
@@ -3280,6 +3288,7 @@ class TownFlow {
           rnd: _random,
         );
         _lastSlots[u.def.id] = u.slots;
+        lastServed = u;
         final d = modelFor(u);
         ui.step(title, r, c);
         final log = session.start(u);
