@@ -7,7 +7,7 @@ import 'town_harness.dart';
 
 // QST-16: after a wrong answer, the help 6.6.2 sets, in order (behind
 // help_order): the reflection question, the hint ladder, a worked example
-// of a smaller twin, the child's own problem finished, then a twin. A near
+// of this problem's own steps (the demo's Show me), then a twin. A near
 // miss gets "Check your sum again". No line says the answer.
 
 void main() {
@@ -43,7 +43,7 @@ void main() {
       .firstWhere((v) => v != answer && !isNearMiss(v, answer));
 
   testWidgets('wrong again and again: reflection, every hint, then a '
-      'smaller worked example, then the child\'s own, then a twin', (
+      'worked example on this problem, then a twin', (
     tester,
   ) async {
     final h = await toPatch(tester, 'B');
@@ -69,30 +69,34 @@ void main() {
     // 2…: a hint a rung at a time, until the worked example
     var guard = 0;
     while (find
-        .textContaining('Let’s work one out together')
+        .textContaining('Let’s work it out together')
         .evaluate()
         .isEmpty) {
       expect(guard++, lessThan(6), reason: 'the worked example never came');
       await h.tile(wrongCard(tester, log.answer));
-      said.add(helper());
+      if (find
+          .textContaining('Let’s work it out together')
+          .evaluate()
+          .isEmpty) {
+        said.add(helper());
+      }
       if (find.textContaining('Fix it').evaluate().isNotEmpty) {
         await h.tap('Fix it');
       }
     }
     expect(guard, greaterThanOrEqualTo(2), reason: 'hints come first');
-    // the worked example is a smaller twin: never this problem's answer
+    // no hint before the worked example says the answer
     for (final s in said) {
       expect(s, isNot(contains('is ${log.answer} ')), reason: s);
     }
     while (find.text('Next step').evaluate().isNotEmpty) {
       await h.tap('Next step', exact: true);
     }
-    await h.tap('Now yours');
-    await h.settle(500, 3);
-
-    // the child finishes their own problem: logged taught
-    await h.tile(log.answer);
+    // the worked example walks this problem (the demo's "Show me") and
+    // the piece ends taught; then a twin
+    await h.tap('Build it');
     await h.settle(600, 4);
+    expect(log.outcome, 'taught');
     expect(find.textContaining('Let’s try one like it'), findsWidgets);
     await h.close();
   });

@@ -2025,8 +2025,8 @@ class TownFlow {
   /// step further each miss: a near miss (swapped digits) gets "Check your
   /// sum again" and moves nothing on; otherwise the reflection question
   /// that points at the bars, then the hint ladder a rung at a time, then
-  /// a worked example of a smaller twin, after which the child finishes
-  /// their own problem (taught). No line says the answer.
+  /// the worked example on this problem's own steps (taught), as the
+  /// demo's "Show me" does.
   Future<({int ladder, bool taught, String coach})> _helpAfterMiss(
     Problem u,
     ProblemModel d,
@@ -2034,6 +2034,7 @@ class TownFlow {
     int ladder,
     bool taught, {
     bool small = false,
+    String done = 'Build it',
   }) async {
     // QST-18: a renaming slip steps back to its side lesson, right away
     // when it is today's one new idea or a skill met before; then back to
@@ -2079,25 +2080,15 @@ class TownFlow {
       ui.hideHelper();
       return (ladder: step, taught: taught, coach: hint);
     }
-    if (!taught) {
-      // the same structure with smaller numbers, worked beside the
-      // child's own problem; then the child finishes theirs
-      final e = makeProblem(
-        u.def,
-        u.band,
-        gentle: true,
-        avoid: u.slots,
-        rnd: _random,
-      );
-      await ui.teachSteps(
-        'Let’s work one out together.',
-        modelFor(e).steps,
-        'Now yours',
-        (_) {},
-        small: small,
-      );
-      ui.closePanel();
-    }
+    // the worked example walks this problem's own steps, as the farm
+    // valley demo's "Show me" does; the piece ends taught
+    await ui.teachSteps(
+      'Let’s work it out together.',
+      d.steps,
+      done,
+      (_) {},
+      small: small,
+    );
     return (ladder: step, taught: true, coach: d.hints.last);
   }
 
@@ -3481,12 +3472,21 @@ class TownFlow {
           if (ui.spec.helpOrder) {
             // QST-16: the help the mistake sets, in 6.6.2's order
             final h = await _g(
-              _helpAfterMiss(u, d, v, ladder, taught, small: p < 700),
+              _helpAfterMiss(
+                u,
+                d,
+                v,
+                ladder,
+                taught,
+                small: p < 700,
+                done: picking ? 'Pick them' : 'Build it',
+              ),
             );
             ladder = h.ladder;
             taught = h.taught;
             coach = h.coach;
             last = v;
+            if (taught) break;
             continue;
           }
           if (misses >= 2) {
