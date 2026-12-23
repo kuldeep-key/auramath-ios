@@ -225,7 +225,9 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     final game = TownGame(sprites);
-    ui.spec = widget.spec;
+    ui
+      ..spec = widget.spec
+      ..band = band;
     final flow = TownFlow(
       game: game,
       ui: ui,

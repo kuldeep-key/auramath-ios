@@ -9,6 +9,7 @@ import '../../../../data/services/voice.dart' show Reading;
 import '../../../core/parts/speak_button.dart' show ReadAloud;
 import '../data/town_content.dart';
 import '../flow/town_ui.dart';
+import '../data/spoken_math.dart';
 import 'block_overlay.dart';
 import 'site_check.dart' show DashedBorder;
 import 'town_kit.dart';
@@ -142,7 +143,13 @@ Widget _barLabel(String s, {double size = 17}) => FittedBox(
   ),
 );
 
-Widget _qm({double top = 0}) => Transform.translate(
+Widget _qm({double top = 0}) => Semantics(
+  label: SpokenWords.unknown,
+  excludeSemantics: true,
+  child: _qmMark(top: top),
+);
+
+Widget _qmMark({double top = 0}) => Transform.translate(
   offset: Offset(0, top),
   child: Container(
     width: 30,
@@ -331,6 +338,7 @@ class BarPlate extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Text(
           sentence,
+          semanticsLabel: spokenMath(sentence, _band ?? 'B'),
           maxLines: 1,
           style: Tk.text(19, weight: FontWeight.w900, height: 1.3),
         ),
@@ -1487,12 +1495,19 @@ class _Controls extends StatelessWidget {
             for (var i = 0; i < c.labels.length; i++) ...[
               if (i > 0) const SizedBox(width: 10),
               Expanded(
-                child: TownBtn(
-                  c.labels[i],
+                // QST-32: a sum on a card is read in words
+                child: Semantics(
+                  label: spokenSymbols(c.labels[i], ui.band),
+                  button: true,
+                  excludeSemantics: true,
                   onTap: () => c.onPick(i),
-                  kind: BtnKind.white,
-                  tall: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: TownBtn(
+                    c.labels[i],
+                    onTap: () => c.onPick(i),
+                    kind: BtnKind.white,
+                    tall: true,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
                 ),
               ),
             ],

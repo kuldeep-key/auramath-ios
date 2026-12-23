@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/town_content.dart';
+import '../data/spoken_math.dart';
 import '../data/town_spec.dart';
 import '../ui/build_stage.dart';
 
@@ -180,11 +181,15 @@ class TownUi extends ChangeNotifier {
   /// town as the demo has it).
   TownSpec spec = const TownSpec();
 
+  /// The child's band, for the words a sum is said in (QST-32).
+  String band = 'B';
+
   /// Reads [text] aloud (the demo's `B`): by itself only with Read aloud
   /// on; always when [asked] for.
   void say(String text, {bool asked = false}) {
     if (text.trim().isEmpty || !(readAloud || asked)) return;
-    speaker?.call(text);
+    // QST-32: symbols said as words, never by their names
+    speaker?.call(spokenSymbols(text, band));
   }
 
   void hush() => silencer?.call();
