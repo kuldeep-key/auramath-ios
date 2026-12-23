@@ -173,4 +173,30 @@ void main() {
       expect(pieces, greaterThan(0));
     });
   });
+  group('QST-05: twins', () {
+    test('a twin is the same piece with new numbers, the bigger number '
+        'moved where the piece allows', () {
+      var twisted = 0, twins = 0;
+      for (final def in content.problems) {
+        for (final band in def.bands.keys) {
+          for (final set in def.band(band).sets) {
+            final u = Problem(def, band, set);
+            final t = twinOf(u, band, math.Random(1));
+            if (t == null) continue;
+            twins++;
+            expect(t.def.id, u.def.id);
+            expect(t.slots, isNot(equals(u.slots)));
+            expect(t.slots.values, isNot(contains(t.answer)));
+            final a = u.slots['a'], b = u.slots['b'];
+            final ta = t.slots['a'], tb = t.slots['b'];
+            if (a != null && b != null && ta != null && tb != null) {
+              if ((a > b) != (ta > tb)) twisted++;
+            }
+          }
+        }
+      }
+      expect(twins, greaterThan(0));
+      expect(twisted, greaterThan(0));
+    });
+  });
 }

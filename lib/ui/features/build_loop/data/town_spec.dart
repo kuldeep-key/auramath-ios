@@ -107,3 +107,26 @@ bool isNearMiss(int given, int answer) {
   if (given == answer || answer < 10) return false;
   return '$given' == '$answer'.split('').reversed.join();
 }
+
+/// QST-05: a twin of [u] (6.6.3): the same piece, so the same structure,
+/// with new numbers and at most one twist. The twist tried is "the bigger
+/// number second": a set whose first number is smaller than its second
+/// when [u]'s was bigger (or the other way); otherwise new numbers only.
+/// Null when the piece has no other set in [band].
+Problem? twinOf(Problem u, String band, math.Random random) {
+  final sets = u.def
+      .band(band)
+      .sets
+      .where((s) => !_same(s, u.slots))
+      .where((s) => !s.values.contains(answerFor(u.family, s)))
+      .toList();
+  if (sets.isEmpty) return null;
+  bool bigFirst(Map<String, int> s) =>
+      s['a'] != null && s['b'] != null && s['a']! > s['b']!;
+  final twisted = sets.where((s) => bigFirst(s) != bigFirst(u.slots)).toList();
+  final pool = twisted.isNotEmpty ? twisted : sets;
+  return Problem(u.def, band, pool[random.nextInt(pool.length)]);
+}
+
+bool _same(Map<String, int> a, Map<String, int> b) =>
+    a.length == b.length && a.entries.every((e) => b[e.key] == e.value);

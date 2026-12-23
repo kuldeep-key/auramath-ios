@@ -2101,7 +2101,9 @@ class TownFlow {
   /// QST-16: a twin of [u] (same piece, new numbers), answered once with
   /// the reflection question as its help. It builds nothing.
   Future<void> _twin(Problem u, String band) async {
-    final e = makeProblem(u.def, band, avoid: u.slots, rnd: _random);
+    final e =
+        twinOf(u, band, _random) ??
+        makeProblem(u.def, band, avoid: u.slots, rnd: _random);
     final d = modelFor(e);
     await ui.ask('Let’s try one like it, with new numbers.', const [
       HelperBtn('OK', BtnKind.yellow),
@@ -3358,7 +3360,10 @@ class TownFlow {
         _learned(u, log);
         // QST-16: after a worked example, once the child has finished
         // their own problem, a twin: same structure, new numbers
-        if (taught && ui.spec.helpOrder) await _g(_twin(u, at.band));
+        // QST-05: after a fixed mistake too
+        if ((taught || misses > 0) && ui.spec.helpOrder) {
+          await _g(_twin(u, at.band));
+        }
         if (!picking) {
           final stageArt = _art(l, defs[r].id);
           await _setArt(

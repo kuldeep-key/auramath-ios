@@ -109,4 +109,15 @@ void main() {
     expect(find.textContaining('Look at the bars again'), findsNothing);
     await h.close();
   });
+
+  testWidgets('a mistake fixed: a twin follows', (tester) async {
+    final h = await toPatch(tester, 'B');
+    final log = h.flow.session.log.last;
+    await h.tile(wrongCard(tester, log.answer));
+    await h.tap('Fix it');
+    await h.tile(log.answer);
+    await h.settle(600, 4);
+    expect(find.textContaining('Let’s try one like it'), findsWidgets);
+    await h.close();
+  });
 }
