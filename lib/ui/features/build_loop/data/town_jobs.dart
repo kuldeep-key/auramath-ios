@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'job_vis.dart';
+
 // Today's jobs from the chief of staff (the v5 demo's day plan). Jobs
 // open by the town's day: day 1 has two, and the list grows. A job round
 // is three questions for the child's band (A..D, the demo's grades 1..4).
@@ -137,7 +139,24 @@ class JobQuestion {
     required this.hint,
     required this.steps,
     required this.pic,
+    this.vis,
+    this.choices,
+    this.fmt,
+    this.labels,
   });
+
+  /// QST-31: the drawn picture (behind `job_pictures`), else [pic].
+  final JobVis? vis;
+
+  /// QST-31: answer cards in the demo's order (behind `job_pictures`),
+  /// else the number pad.
+  final List<int>? choices;
+
+  /// The demo's item format (F1–F17, BM, X1, X2, Q4, Q10).
+  final String? fmt;
+
+  /// How a card reads when it isn't the bare number (e.g. 3 → "3rd").
+  final String Function(int)? labels;
 
   final String text;
   final int answer;
