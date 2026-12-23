@@ -102,6 +102,13 @@ void main() {
                 q.answer,
                 q.text.contains('in all') ? v[0] + v[1] : v[0] - v[1],
               );
+            case 'HA': // the hidden amount: answer, showing and whole
+              final showing = q.vis!.n('showing')!;
+              expect(
+                cards,
+                containsAll([q.answer, showing, q.answer + showing]),
+              );
+              expect(cards, hasLength(band == 'A' ? 3 : 4));
             case 'F11':
               final n = int.parse(RegExp(r'^\d+').firstMatch(q.text)![0]!);
               final m = RegExp(
@@ -114,7 +121,7 @@ void main() {
         }
       }
     }
-    expect(fmts['A'], containsAll(['F17', 'F2', 'S1', 'F8']));
+    expect(fmts['A'], containsAll(['F17', 'F2', 'S1', 'F8', 'HA']));
     expect(fmts['B'], contains('X'));
     expect(
       fmts['C'],
@@ -242,5 +249,43 @@ void main() {
       expect(find.text(qs[1].text), findsNothing);
       expect(find.text(qs[1].unchained!.text), findsOneWidget);
     });
+  });
+
+  testWidgets('the hidden amount: a wrong card leaves the rock, a right '
+      'one lifts it', (tester) async {
+    late JobQuestion q;
+    for (var seed = 0; ; seed++) {
+      final qs = puzzleRound('A', math.Random(seed));
+      if (qs.first.fmt == 'HA') {
+        q = qs.first;
+        break;
+      }
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: JobRoundSheet(
+              job: puzzleJob,
+              questions: [q, q],
+              say: (_) {},
+              onDone: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('🪨'), findsOneWidget);
+    final wrong = q.choices!.firstWhere((c) => c != q.answer);
+    await tester.tap(find.byKey(ValueKey('job-card-$wrong')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('🪨'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('job-card-${q.answer}')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('🪨'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

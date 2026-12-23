@@ -425,7 +425,11 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
           ),
           child: q.vis != null
               // QST-31: the demo's picture, drawn from the question's numbers
-              ? JobPicture(q.vis!)
+              ? JobPicture(
+                  q.vis!,
+                  // the "?" fills in once the answer is in (the demo's)
+                  shown: _phase == _Phase.right ? q.answer : null,
+                )
               : FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(q.pic, style: const TextStyle(fontSize: 26)),

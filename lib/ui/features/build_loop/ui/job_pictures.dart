@@ -80,6 +80,13 @@ class JobPicture extends StatelessWidget {
         return ('planks', _Planks(vis.n('n') ?? 0));
       case 'compare':
         return ('numbers to compare', _Compare(vis));
+      case 'hidden':
+        return (
+          shown == null
+              ? '${vis.n('showing')} showing and a rock'
+              : '${vis.n('showing')} showing and $shown under the rock',
+          _Hidden(vis, lifted: shown != null),
+        );
       case 'graph':
         final each = vis.n('each') ?? 1;
         return (
@@ -1254,6 +1261,67 @@ class _Graph extends StatelessWidget {
           Text('Each $emoji stands for $each.', style: _ts(15)),
         ],
       ),
+    );
+  }
+}
+
+/// QST-28 "Hidden amount" (6.8.1): the part showing, and a rock over the
+/// rest; the rock lifts only once the answer is in.
+class _Hidden extends StatelessWidget {
+  const _Hidden(this.vis, {required this.lifted});
+  final JobVis vis;
+  final bool lifted;
+
+  @override
+  Widget build(BuildContext context) {
+    final emoji = vis.s('emoji') ?? '🐚';
+    final showing = vis.n('showing') ?? 0, hidden = vis.n('hidden') ?? 0;
+    Widget group(Widget child) => Container(
+      constraints: const BoxConstraints(maxWidth: 190),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xB3FFFFFF),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: child,
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 18,
+      runSpacing: 12,
+      children: [
+        group(
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (var i = 0; i < showing; i++) _Obj(emoji, gone: false),
+            ],
+          ),
+        ),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 400),
+          child: lifted
+              ? group(
+                  Wrap(
+                    key: const ValueKey('lifted'),
+                    alignment: WrapAlignment.center,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (var i = 0; i < hidden; i++) _Obj(emoji, gone: false),
+                    ],
+                  ),
+                )
+              : Text(
+                  '🪨',
+                  key: const ValueKey('rock'),
+                  style: _ts(72, height: 1),
+                ),
+        ),
+      ],
     );
   }
 }

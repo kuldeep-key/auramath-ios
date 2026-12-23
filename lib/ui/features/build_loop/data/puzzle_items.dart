@@ -26,7 +26,14 @@ const puzzleJob = TownJob(
 List<JobQuestion> puzzleRound(String band, math.Random r) {
   final low = band == 'A' || band == 'B';
   final kinds = low
-      ? [_threeAddends, _pairs, _story, _decoy, if (band == 'B') _extra]
+      ? [
+          _threeAddends,
+          _pairs,
+          _story,
+          _decoy,
+          _hidden,
+          if (band == 'B') _extra,
+        ]
       : [_missingDigit, _twoWays, _extra, _decoy, _pairs, _story, _graph];
   kinds.shuffle(r);
   if (!low && r.nextBool()) {
@@ -370,4 +377,38 @@ List<JobQuestion> _chain(String band, math.Random r) {
       unchained: second(plum, d2, chained: false),
     ),
   ];
+}
+
+/// The hidden amount (QST-28, 6.8.1; bands A–B): a missing part as a
+/// picture, "10 shells, 6 showing: how many are under the rock?", on 3
+/// cards in band A (the answer, the part showing, the whole), 4 in B. The
+/// rock lifts only after a right card.
+JobQuestion _hidden(String band, math.Random r) {
+  final whole = band == 'A' ? _in(r, 5, 10) : _in(r, 11, 20);
+  var showing = _in(r, 1, whole - 2);
+  // the part showing and the hidden one differ, so the cards are three
+  while (showing * 2 == whole) {
+    showing = _in(r, 1, whole - 2);
+  }
+  final hidden = whole - showing;
+  final cards = {hidden, showing, whole};
+  for (var d = 1; band == 'B' && cards.length < 4; d++) {
+    cards.add(hidden + d);
+  }
+  return JobQuestion(
+    text:
+        'Ollie has $whole shells. $showing are showing. '
+        'How many are under the rock?',
+    answer: hidden,
+    hint: 'Count on from $showing to $whole.',
+    steps: ['$showing and $hidden make $whole'],
+    pic: '',
+    vis: JobVis('hidden', {
+      'emoji': '🐚',
+      'showing': showing,
+      'hidden': hidden,
+    }),
+    choices: cards.toList()..sort(),
+    fmt: 'HA',
+  );
 }
