@@ -20,6 +20,7 @@ class TownSpec {
     this.newActivities = false,
     this.lanterns = false,
     this.scrapbook = false,
+    this.trickyOne = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -36,6 +37,7 @@ class TownSpec {
     newActivities: on('new_activities'),
     lanterns: on('lanterns'),
     scrapbook: on('scrapbook'),
+    trickyOne: on('tricky_one'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -86,6 +88,11 @@ class TownSpec {
   /// Handoff 6: My Scrapbook is not in version one's feature list ("ask
   /// before building it"), so the mayor card leaves it out unless on.
   final bool scrapbook;
+
+  /// Design docs 3, 4, 6 and 9: after a building with no miss, a "Tricky
+  /// one" bubble waits over it: one harder question, a band up, if the
+  /// child wants it (Proposed in the docs; r53 asks at once).
+  final bool trickyOne;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
