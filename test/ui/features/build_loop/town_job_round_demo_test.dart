@@ -67,21 +67,36 @@ Future<TownHarness> _toBenny(WidgetTester tester, TownSpec spec) async {
   return h;
 }
 
+Future<void> _type(WidgetTester tester, TownHarness h, int v) async {
+  for (final d in '$v'.split('')) {
+    await tester.tap(find.byKey(ValueKey('job-key-$d')));
+    await h.settle(60, 1);
+  }
+  final check = find.byKey(const ValueKey('job-check'));
+  await tester.ensureVisible(check);
+  await h.settle(100, 1);
+  await tester.tap(check);
+}
+
 void main() {
-  testWidgets('with the flag: a picture, answer cards, no pad; right cards '
-      'finish the round', (tester) async {
+  testWidgets('with the flag: a picture on every question; a number is '
+      'typed on the pad, and only a name, place or order is a card to tap '
+      '(handoff 3); right answers finish the round', (tester) async {
     final h = await _toBenny(tester, const TownSpec(jobPictures: true));
     final qs = h.flow.lastRound!;
-    expect(qs.every((q) => q.vis != null && q.choices != null), isTrue);
+    expect(qs.every((q) => q.vis != null), isTrue);
     for (var i = 0; i < qs.length; i++) {
       final q = h.flow.lastRound![i];
       expect(find.byType(JobPicture), findsOneWidget);
       await h.shot('q$i');
-      expect(find.byKey(const ValueKey('job-key-5')), findsNothing);
-      for (final c in q.choices!) {
-        expect(find.byKey(ValueKey('job-card-$c')), findsOneWidget);
+      if (q.labels != null) {
+        expect(find.byKey(const ValueKey('job-key-5')), findsNothing);
+        await tester.tap(find.byKey(ValueKey('job-card-${q.answer}')));
+      } else {
+        // a number answer: the pad, and no cards to pick from
+        expect(find.byKey(ValueKey('job-card-${q.answer}')), findsNothing);
+        await _type(tester, h, q.answer);
       }
-      await tester.tap(find.byKey(ValueKey('job-card-${q.answer}')));
       await h.settle(600, 4);
     }
     await h.tap('Tick it off');
@@ -91,13 +106,13 @@ void main() {
     await h.close();
   });
 
-  testWidgets('with the flag: a wrong card gets a way to look again', (
+  testWidgets('with the flag: a wrong typed number gets a way to look again', (
     tester,
   ) async {
     final h = await _toBenny(tester, const TownSpec(jobPictures: true));
     final q = h.flow.lastRound!.first;
-    final wrong = q.choices!.firstWhere((c) => !q.isRight(c));
-    await tester.tap(find.byKey(ValueKey('job-card-$wrong')));
+    expect(q.labels, isNull);
+    await _type(tester, h, q.answer + 1);
     await h.settle(300, 2);
     expect(find.textContaining(q.hint), findsWidgets);
     await h.close();
@@ -121,11 +136,9 @@ void main() {
       choices: [0, 1, 2, 3],
       alsoRight: [2],
     );
-    expect([for (final v in q.choices!) q.isRight(v)], [
-      false,
-      true,
-      true,
-      false,
-    ]);
+    expect(
+      [for (final v in q.choices!) q.isRight(v)],
+      [false, true, true, false],
+    );
   });
 }

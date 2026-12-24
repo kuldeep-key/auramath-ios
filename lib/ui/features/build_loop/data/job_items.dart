@@ -63,11 +63,13 @@ JobQuestion _question(_Item raw) {
   final it = _dedupe(raw);
   final nums = it.choices.map(int.tryParse).toList();
   final ords = it.choices.map((c) => _ordinal.firstMatch(c)).toList();
-  List<int> choices;
+  List<int>? choices;
   int answer;
   String Function(int)? labels;
   if (nums.every((n) => n != null) && int.tryParse(it.answer) != null) {
-    choices = nums.cast<int>();
+    // a number is always typed, never picked from a list (handoff 1 and
+    // 3, Decided by Apoorv on 14 Dec 2026): no cards, the pad
+    choices = null;
     answer = int.parse(it.answer);
   } else if (ords.every((m) => m != null) && _ordinal.hasMatch(it.answer)) {
     choices = [for (final m in ords) int.parse(m![1]!)];

@@ -37,11 +37,14 @@ void main() {
           expect(round, hasLength(3), reason: where);
           for (final q in round) {
             final w = '$where: ${q.text}';
-            final cs = q.choices!;
-            expect(cs.where((c) => c == q.answer), hasLength(1), reason: w);
-            expect(cs.toSet(), hasLength(cs.length), reason: w);
-            expect(cs.every((c) => c >= 0), isTrue, reason: w);
-            expect(cs.length, anyOf(3, 4), reason: w);
+            // a number is typed; only a name, place or order has cards
+            expect(q.choices == null, q.labels == null, reason: w);
+            if (q.choices case final cs?) {
+              expect(cs.where((c) => c == q.answer), hasLength(1), reason: w);
+              expect(cs.toSet(), hasLength(cs.length), reason: w);
+              expect(cs.every((c) => c >= 0), isTrue, reason: w);
+              expect(cs.length, anyOf(3, 4), reason: w);
+            }
             expect(_kinds, contains(q.vis!.k), reason: w);
             expect(q.fmt, isNotEmpty, reason: w);
             expect(q.steps, hasLength(1), reason: w);
@@ -55,10 +58,12 @@ void main() {
     }
   });
 
-  test('band A has three cards each, except the line-up names', () {
+  test('band A: three cards for each tapped answer, except the line-up '
+      'names', () {
     for (final job in _jobs.where((j) => j != 'queue')) {
       for (var seed = 0; seed < 50; seed++) {
         for (final q in demoJobRound(job, 'A', math.Random(seed))!) {
+          if (q.choices == null) continue;
           expect(q.choices, hasLength(3), reason: '$job ${q.text}');
         }
       }
