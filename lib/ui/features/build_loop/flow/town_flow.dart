@@ -2389,7 +2389,7 @@ class TownFlow {
             (v) => ui.setFrame(frame, v),
             onHelp,
             go: go,
-            maxDigits: spec ? padDigitsFor(_biggestAnswer(e)) : 4,
+            maxDigits: spec ? padDigitsFor(_biggestAnswer(e)) : 5,
             keyHeight: spec ? padKeyMin : null,
           );
     ui

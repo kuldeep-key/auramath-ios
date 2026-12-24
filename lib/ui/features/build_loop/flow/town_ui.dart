@@ -67,7 +67,7 @@ class SlotCtrls extends Ctrls {
     this.onType,
     this.onHelp, {
     this.go = 'Build',
-    this.maxDigits = 4,
+    this.maxDigits = 5,
     this.keyHeight,
   });
   final String unit;

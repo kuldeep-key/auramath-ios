@@ -141,4 +141,16 @@ void main() {
       [false, true, true, false],
     );
   });
+
+  testWidgets('the pad takes five digits, so 10,000 fits (design doc 3)', (
+    tester,
+  ) async {
+    final h = await _toBenny(tester, const TownSpec());
+    for (final d in '123456'.split('')) {
+      await tester.tap(find.byKey(ValueKey('job-key-$d')));
+      await h.settle(60, 1);
+    }
+    expect(find.text('12345'), findsOneWidget);
+    await h.close();
+  });
 }

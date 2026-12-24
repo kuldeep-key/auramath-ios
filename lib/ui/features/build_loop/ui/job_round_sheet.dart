@@ -76,7 +76,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
     setState(() {
       if (k == '⌫') {
         if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
-      } else if (_typed.length < 4) {
+      } else if (_typed.length < 5) {
         _typed = _typed == '0' ? k : '$_typed$k';
       }
     });

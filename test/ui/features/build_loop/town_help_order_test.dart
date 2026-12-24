@@ -105,4 +105,17 @@ void main() {
     expect(find.textContaining('Let’s try one like it'), findsNothing);
     await h.close();
   });
+
+  testWidgets('the building pad takes five digits (design doc 3)', (
+    tester,
+  ) async {
+    final h = await toPatch(tester, 'D');
+    for (final d in '123456'.split('')) {
+      await tester.tap(find.byKey(ValueKey('pad-$d')));
+      await tester.pump();
+    }
+    expect(find.textContaining('12345'), findsWidgets);
+    expect(find.textContaining('123456'), findsNothing);
+    await h.close();
+  });
 }
