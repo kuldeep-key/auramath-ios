@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'worked_steps.dart';
+
 // The town's content, as the v5 demo ships it (assets/town/data): the
 // builds, each build's pieces with their problem templates and number
 // sets per band, and the site checks. Read as data, so new builds and
@@ -1129,6 +1131,70 @@ List<String> houseSteps(Problem e) {
         : 'Now add the other part, $i.',
     '${t.value} + ${n.value} = ${e.answer}. ${f.$1} ${e.answer} ${f.$2}',
   ];
+}
+
+/// The worked steps the design docs set for [e] (doc 3, "Worked steps:
+/// the words for each type"): the opening lines, each sum split (bands
+/// A–B by the small-step tables, C–D a place at a time), then
+/// [sentence], the answer. The two "from … up to …" lines are for A–B.
+List<WorkStep> workedSteps(Problem e, String sentence) {
+  final r = e.slots, u = e.unit, a = e.bars;
+  final small = e.band == 'A' || e.band == 'B';
+  String isOf(String? label, int v) {
+    final s = label ?? '';
+    return '${_cap(_the(s))} ${isAre(s)} ${withCommas(v)} $u';
+  }
+
+  List<WorkStep> split(Sum s, {bool gap = false}) {
+    final out = small ? smallSteps(s, gap: gap) : placeSteps(s);
+    return out.isEmpty
+        ? [WorkStep(s.text, answer: s.value, sum: s, count: sumBlocks(s))]
+        : out;
+  }
+
+  final List<WorkStep> lines;
+  switch (e.family) {
+    case 'PM':
+      final w = r['w'] ?? r['whole']!, pa = r['a']!;
+      lines = [
+        WorkStep('${isOf(a['w'] ?? a['whole'] ?? 'whole', w)} in all.'),
+        WorkStep('${isOf(a['a'] ?? 'part', pa)}.'),
+        ...split(Sum(w, pa, plus: false)),
+      ];
+    case 'CMm' || 'CMl' || 'CTm' || 'CTl':
+      final pa = r['a']!, d = r['d']!;
+      final plus = e.family.endsWith('m');
+      final second = Sum(pa, d, plus: plus);
+      lines = [
+        WorkStep('${isOf(a['a'], pa)}.'),
+        WorkStep('${isOf(a['b'], d)} ${plus ? 'more' : 'less'}.'),
+        ...split(second),
+        if (e.family.startsWith('CT')) ...[
+          const WorkStep('Now put both together.'),
+          ...split(Sum(pa, second.value, plus: true)),
+        ],
+      ];
+    case 'CE':
+      final pa = r['a']!, pb = r['b']!;
+      lines = [
+        WorkStep('${isOf(a['a'], pa)}. ${isOf(a['b'], pb)}.'),
+        if (small) WorkStep('The gap is from $pb up to $pa.'),
+        ...split(Sum(pa, pb, plus: false), gap: true),
+      ];
+    default:
+      final pa = r['a']!, pb = r['b']!;
+      final big = math.max(pa, pb);
+      lines = [
+        WorkStep('${isOf(a['a'], pa)}. ${isOf(a['b'], pb)}.'),
+        WorkStep(
+          pa == pb
+              ? 'Start at ${withCommas(pa)}.'
+              : 'Start at the bigger one, ${withCommas(big)}.',
+        ),
+        ...split(Sum(pa, pb, plus: true)),
+      ];
+  }
+  return [...lines, WorkStep(sentence)];
 }
 
 // ── the session log (the demo's `va`) ──

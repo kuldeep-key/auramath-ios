@@ -745,7 +745,18 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           curve: Curves.easeOutCubic,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: size.height * (small ? 0.7 : 0.64),
+                              maxHeight: switch (ui.ctrls) {
+                                // typed worked steps: the sheet grows until
+                                // the scene is down to 120 (kit 3.6), and
+                                // the blocks of tap and count take its place
+                                StepCtrls(slot: _?, :final count) =>
+                                  LessonPanel.stepsSheet(
+                                    size.height,
+                                    sat,
+                                    counting: count != null,
+                                  ),
+                                _ => size.height * (small ? 0.7 : 0.64),
+                              },
                             ),
                             child: SizeReporter(
                               onChange: _panelSized,

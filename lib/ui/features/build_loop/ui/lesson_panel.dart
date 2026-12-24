@@ -11,6 +11,7 @@ import '../data/town_content.dart';
 import '../flow/town_ui.dart';
 import '../data/spoken_math.dart';
 import 'block_overlay.dart';
+import 'count_board.dart';
 import 'site_check.dart' show DashedBorder;
 import 'town_kit.dart';
 
@@ -760,6 +761,15 @@ class LessonPanel extends StatefulWidget {
   final TownUi ui;
   final double safeBottom;
 
+  /// The tallest the sheet grows with typed worked steps, on a screen
+  /// [height] high under a safe area of [top]: down to the top row and a
+  /// scene card of 120, or with [counting] the top row alone.
+  static double stepsSheet(
+    double height,
+    double top, {
+    bool counting = false,
+  }) => height - top - 72 - (counting ? 0 : 120);
+
   @override
   State<LessonPanel> createState() => _LessonPanelState();
 }
@@ -1461,32 +1471,77 @@ class _Controls extends StatelessWidget {
       case StepCtrls():
         // the kit's worked steps: they appear one at a time, each under
         // the last; the one now on a butter mark, the ones before quiet
+        final count = c.count, slot = c.slot;
+        final lines = <Widget>[
+          for (var i = 0; i <= c.now && i < c.steps.length; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: EdgeInsets.only(bottom: small ? 2 : 4),
+              padding: small
+                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
+                  : const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: i == c.now ? Fv.butterSoft : null,
+                borderRadius: BorderRadius.circular(Fv.rKey),
+              ),
+              child: Text(
+                _nbsp(c.steps[i]),
+                style: (small ? Fv.questionSmall : Fv.question).copyWith(
+                  fontSize: small ? 16 : 18,
+                  color: i == c.now ? Fv.ink : Fv.ink2,
+                  height: small ? 1.22 : 1.3,
+                ),
+              ),
+            ),
+        ];
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i <= c.now && i < c.steps.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: EdgeInsets.only(bottom: small ? 2 : 4),
-                padding: small
-                    ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
-                    : const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: i == c.now ? Fv.butterSoft : null,
-                  borderRadius: BorderRadius.circular(Fv.rKey),
+            // tap and count: a tap anywhere on the card lights the next
+            // block, so the child never has to aim; the count is never
+            // printed, nor read by the screen reader
+            if (count != null) ...[
+              GestureDetector(
+                key: const ValueKey('count-card'),
+                behavior: HitTestBehavior.opaque,
+                onTap: c.onCount,
+                child: CountBoard(picture: count, label: 'Tap the green ones'),
+              ),
+              SizedBox(height: small ? 6 : 8),
+            ],
+            if (slot == null)
+              ...lines
+            else
+              // the list scrolls, the newest step showing, so the answer
+              // box and the whole pad stay on screen (kit 3.6)
+              ConstrainedBox(
+                // the sheet less its padding, the line, the box and the pad
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                    60,
+                    LessonPanel.stepsSheet(
+                          MediaQuery.sizeOf(context).height,
+                          MediaQuery.paddingOf(context).top,
+                        ) -
+                        (ui.biggerKeys ? 500 : 460),
+                  ),
                 ),
-                child: Text(
-                  _nbsp(c.steps[i]),
-                  style: (small ? Fv.questionSmall : Fv.question).copyWith(
-                    fontSize: small ? 16 : 18,
-                    color: i == c.now ? Fv.ink : Fv.ink2,
-                    height: small ? 1.22 : 1.3,
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: lines,
                   ),
                 ),
               ),
             SizedBox(height: small ? 6 : 8),
-            TownBtn(c.label, onTap: c.onNext, wide: true),
+            if (slot != null)
+              // a new box for each try, so a miss clears what was typed
+              _Slot(slot, ui.biggerKeys, key: ObjectKey(slot))
+            else
+              TownBtn(c.label, onTap: c.onNext, wide: true),
           ],
         );
       case TwoCtrls():
@@ -1619,7 +1674,7 @@ class _MiniBond extends CustomPainter {
 
 /// Bands C–D type the answer: a number box, the unit, and Build.
 class _Slot extends StatefulWidget {
-  const _Slot(this.c, this.big);
+  const _Slot(this.c, this.big, {super.key});
   final SlotCtrls c;
   final bool big;
 

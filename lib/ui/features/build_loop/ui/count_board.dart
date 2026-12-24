@@ -210,8 +210,12 @@ class CountPicture {
 /// The picture well with [picture] on it, rods on top, cubes below in
 /// rows of ten (a wider gap after five), sized down to fit.
 class CountBoard extends StatelessWidget {
-  const CountBoard({super.key, required this.picture});
+  const CountBoard({super.key, required this.picture, this.label});
   final CountPicture picture;
+
+  /// What the screen reader says (null: what the picture shows). Tap and
+  /// count gives its own, because saying the count would give it away.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +236,7 @@ class CountBoard extends StatelessWidget {
       ],
     );
     return Semantics(
-      label: picture.described,
+      label: label ?? picture.described,
       excludeSemantics: true,
       child: Container(
         width: 345,
