@@ -499,6 +499,9 @@ class TownTabBar extends StatelessWidget {
             : Stack(
                 clipBehavior: Clip.none,
                 alignment: Alignment.topCenter,
+                // the key keeps the tab's full width, like its neighbours
+                // (a loose Stack shrank Build to its icon and label)
+                fit: StackFit.passthrough,
                 children: [
                   _key(icon, label, onTap),
                   Positioned(
