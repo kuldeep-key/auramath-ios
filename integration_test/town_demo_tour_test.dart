@@ -179,6 +179,19 @@ void main() {
       final round = flow.lastRound ?? const [];
       final now = round.where((x) => x.text == text).firstOrNull;
       if (now == null) return false;
+      // with the question spec's cards (job_pictures): tap a card, no pad
+      final choices = now.choices;
+      if (choices != null) {
+        final wrong = choices.where((c) => !now.isRight(c)).firstOrNull;
+        if (missFirst && wrong != null) {
+          await tapKey('job-card-$wrong');
+          await hold(800);
+          await shot('a miss on a card: the hint');
+        }
+        await tapKey('job-card-${now.answer}');
+        await hold(1800);
+        return true;
+      }
       if (missFirst) {
         for (final d in '${now.answer + 1}'.split('')) {
           await tapKey('job-key-$d');
@@ -205,6 +218,11 @@ void main() {
         final home = flow.state.built.contains('B01');
         if (home && ui.tabBar && h == null && !ui.sheetOpen && !ui.panelOn) {
           return;
+        }
+        // the mayor's look, a page over the town: the one picked
+        if (await tapText('This is me!')) {
+          await hold(1200);
+          continue;
         }
         if (ui.sheetOpen) {
           if (await answerRound()) continue;
@@ -368,6 +386,35 @@ void main() {
       await hold(3000);
       await shot('it got bigger');
       await tapText('Hooray!');
+    }
+
+    // a later day (the town's day 6): the jobs that open later. With the
+    // question spec's flags on they come with pictures and cards, and the
+    // puzzle job is on the list.
+    final today = DateTime.now();
+    flow.visits.insertAll(0, [
+      for (var d = 5; d >= 1; d--)
+        DateTime(today.year, today.month, today.day - d),
+    ]);
+    for (final id in ['bakery', 'market', 'puzzle']) {
+      final job = flow.jobsToday.where((j) => j.id == id).firstOrNull;
+      if (job == null || flow.jobsDone.contains(id)) continue;
+      await tapKey('town-jobs');
+      await hold(800);
+      final row = find.text(job.title);
+      if (row.evaluate().isEmpty) continue;
+      await tester.ensureVisible(row.first);
+      await hold(400);
+      await shot('day 6 jobs');
+      await tapText(job.title);
+      await hold(1200);
+      for (var q = 0; q < (flow.lastRound?.length ?? job.questions); q++) {
+        await shot('$id question ${q + 1}');
+        if (!await answerRound(missFirst: q == 0)) break;
+      }
+      await shot('$id done');
+      await tapText('Tick it off ✓');
+      await hold(2500);
     }
     await shot('end');
     // ignore: avoid_print
