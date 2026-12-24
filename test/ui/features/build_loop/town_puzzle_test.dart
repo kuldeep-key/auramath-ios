@@ -180,6 +180,8 @@ void main() {
     await h.settle(500, 3);
     await h.tap('Puzzles with Grandpa Bramble');
     await h.settle(500, 3);
+    // Grandpa Bramble is the town's fox, not a grandpa face
+    expect(find.text('👴'), findsNothing);
     for (var i = 0; i < 3; i++) {
       final q = h.flow.lastRound![i];
       expect(find.byType(JobPicture), findsOneWidget);

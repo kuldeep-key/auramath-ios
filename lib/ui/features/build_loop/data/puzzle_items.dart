@@ -18,7 +18,7 @@ const puzzleJob = TownJob(
   place: 'The town square',
   fromDay: 2,
   who: 'Grandpa Bramble',
-  whoPic: '👴',
+  whoPic: '🦊',
 );
 
 /// Three different puzzles for [band]. Bands C–D may open with a chained
