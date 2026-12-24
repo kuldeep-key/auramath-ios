@@ -6,6 +6,7 @@ import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
 import 'package:auramath/ui/features/build_loop/ui/lesson_panel.dart';
 import 'package:flutter/widgets.dart';
+import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
@@ -65,6 +66,10 @@ Future<void> _carryOn(TownHarness h) async {
   await h.settle(700, 6);
 }
 
+/// These tests cover the site checks, which sit behind a switch that
+/// starts off (the design docs leave them out): the switch is on here.
+const _checksOn = TownSpec(siteChecks: true);
+
 void main() {
   testWidgets('the last build of a land opens the next one', (tester) async {
     final h = TownHarness(tester, 'land');
@@ -72,7 +77,7 @@ void main() {
       done: ['B01', 'B02'],
       going: {'id': 'B03', 'i': 6, 'j': 9, 'stage': 3},
     );
-    await h.open(repository: repo, now: () => _now);
+    await h.open(repository: repo, now: () => _now, spec: _checksOn);
     await h.settle(500, 4);
     expect(h.flow.state.explored, {'R0'});
     // the bar is full only when every build stands: two of fourteen
@@ -106,6 +111,7 @@ void main() {
   ) async {
     final h = TownHarness(tester, 'land-buy');
     await h.open(
+      spec: _checksOn,
       repository: await _kept(done: ['B01', 'B02', 'B03'], seeds: 30),
       now: () => _now,
       buyLand: true,
@@ -147,6 +153,7 @@ void main() {
   ) async {
     final h = TownHarness(tester, 'land-poor');
     await h.open(
+      spec: _checksOn,
       repository: await _kept(done: ['B01', 'B02', 'B03'], seeds: 10),
       now: () => _now,
       buyLand: true,
@@ -163,6 +170,7 @@ void main() {
   testWidgets('a town from before the lands opened catches up', (tester) async {
     final h = TownHarness(tester, 'land-old');
     await h.open(
+      spec: _checksOn,
       repository: await _kept(done: ['B01', 'B02', 'B03', 'B04', 'B05']),
       now: () => _now,
     );
@@ -177,7 +185,7 @@ void main() {
     final h = TownHarness(tester, 'mill');
     const all = ['B01', 'B02', 'B03', 'B04', 'B05', 'B06'];
     // the piece the ordering comes before
-    await h.open(band: 'C');
+    await h.open(band: 'C', spec: _checksOn);
     final check = h.flow.content.siteChecks.firstWhere(
       (c) => c.id == 'B07-S-C',
     );
@@ -186,6 +194,7 @@ void main() {
         .indexWhere((p) => p.id == check.before);
     await h.close();
     await h.open(
+      spec: _checksOn,
       band: 'C',
       repository: await _kept(
         done: all,
@@ -241,6 +250,7 @@ void main() {
     final h = TownHarness(tester, 'band-up');
     final going = {'id': 'B02', 'i': 6, 'j': 9, 'stage': 0};
     await h.open(
+      spec: _checksOn,
       repository: await _kept(
         done: ['B01'],
         going: going,
@@ -279,6 +289,7 @@ void main() {
     Future<void> go(bool on) async {
       said.clear();
       await h.open(
+        spec: _checksOn,
         repository: await _kept(
           done: ['B01'],
           going: {'id': 'B02', 'i': 6, 'j': 9, 'stage': 0},

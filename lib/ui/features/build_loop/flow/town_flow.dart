@@ -1873,7 +1873,7 @@ class TownFlow {
     for (var n = _houseAt; n < a.length; n++) {
       var c = a[n];
       final key = keys[n];
-      final check = n > 0 && _checkAt == null
+      final check = ui.spec.siteChecks && n > 0 && _checkAt == null
           ? content.checkBefore(c.def.id, band) ??
                 (n == 1 ? content.checkToTry(tryCheck, band) : null)
           : null;
@@ -3456,7 +3456,9 @@ class TownFlow {
     ui.onBack = () => _takeBreak(n.name);
     try {
       for (var r = picking ? 0 : t.stage; r < c; r++) {
-        final check = picking ? null : content.checkBefore(defs[r].id, band);
+        final check = picking || !ui.spec.siteChecks
+            ? null
+            : content.checkBefore(defs[r].id, band);
         if (check != null && !session.checks.any((k) => k.id == check.id)) {
           ui.stepCheck(n.name, r, c);
           session.checks.add(await _g(_siteCheck(check, firstCheck)));

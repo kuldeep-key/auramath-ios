@@ -1,5 +1,6 @@
 import 'package:auramath/ui/features/build_loop/data/town_content.dart';
 import 'package:flutter/material.dart';
+import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'town_harness.dart';
@@ -8,12 +9,16 @@ import 'town_harness.dart';
 // with a site check, two wrong answers (worked steps), leaving part-way
 // and coming back, sunset and the grown-ups' report, typed answers
 // (bands C–D), and the other two site checks.
+/// These tests cover the site checks, which sit behind a switch that
+/// starts off (the design docs leave them out): the switch is on here.
+const _checksOn = TownSpec(siteChecks: true);
+
 void main() {
   testWidgets('a vegetable patch: site check, worked steps, a break', (
     tester,
   ) async {
     final h = TownHarness(tester, 'veg');
-    await h.open(startInTown: true);
+    await h.open(startInTown: true, spec: _checksOn);
     await h.settle(500, 3);
 
     // no day count and no board of other towns for the child (V52-11)
@@ -203,6 +208,7 @@ void main() {
     final h = TownHarness(tester, 'night');
     var gate = 0;
     await h.open(
+      spec: _checksOn,
       startInTown: true,
       dayLength: Duration.zero,
       onHome: () => gate++,
@@ -234,7 +240,7 @@ void main() {
     tester,
   ) async {
     final h = TownHarness(tester, 'bandc');
-    await h.open(band: 'C', tryCheck: 'planks');
+    await h.open(band: 'C', tryCheck: 'planks', spec: _checksOn);
     await h.settle(500, 3);
     await h.meet();
     await h.tap('Show me');
@@ -297,7 +303,7 @@ void main() {
 
   testWidgets('the next planting peg', (tester) async {
     final h = TownHarness(tester, 'pegs');
-    await h.open(tryCheck: 'pegs');
+    await h.open(tryCheck: 'pegs', spec: _checksOn);
     await h.settle(500, 3);
     await h.meet();
     await h.tap('Show me');
@@ -345,7 +351,7 @@ void main() {
 
   testWidgets('two empty pegs, set one after the other', (tester) async {
     final h = TownHarness(tester, 'pegs2');
-    await h.open(band: 'C', tryCheck: 'pegs');
+    await h.open(band: 'C', tryCheck: 'pegs', spec: _checksOn);
     await typedWalls(h, tester);
     final set = h.flow.content.checkToTry('pegs', 'C')!.firstPlay;
     expect(set.pegAnswers, hasLength(2));
@@ -366,7 +372,7 @@ void main() {
 
   testWidgets('band D sorts boxes of 100 too', (tester) async {
     final h = TownHarness(tester, 'hundreds');
-    await h.open(band: 'D', tryCheck: 'planks');
+    await h.open(band: 'D', tryCheck: 'planks', spec: _checksOn);
     await typedWalls(h, tester);
     expect(find.text('Hundreds'), findsOneWidget);
     await h.shot('planks-hundreds');
@@ -401,6 +407,36 @@ void main() {
     await h.tile(set.planksTotal);
     expect(find.textContaining('The planks are ready!'), findsOneWidget);
     await h.tap('Next');
+    await h.close();
+  });
+
+  testWidgets('switch off (the design docs\' start): no site check '
+      'between the pieces', (tester) async {
+    final h = TownHarness(tester, 'nochecks');
+    await h.open(band: 'C', tryCheck: 'planks');
+    await h.settle(500, 3);
+    await h.meet();
+    await h.tap('Show me');
+    await tester.tapAt(h.game.town.toScreen(h.game.town.plotCenter));
+    await h.settle();
+    await h.tap('Mayor\'s house');
+    await h.settle(500, 3);
+    await h.tap('Let’s build');
+    await h.settle(600, 5);
+    await h.tap('A part');
+    await h.settle(800, 5);
+    // the walls, then straight on: no planks to sort before the roof
+    expect(find.byKey(const ValueKey('pad-rub')), findsOneWidget);
+    await _type(tester, h.game.site.truth.walls.round());
+    await h.settle(200, 1);
+    await h.tap('Build', exact: true);
+    await h.settle(600, 8);
+    if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
+    await h.settle(500, 3);
+    expect(find.text('Tens'), findsNothing);
+    expect(h.flow.session.checks, isEmpty);
+    // the roof's question is up, its pad ready
+    expect(find.byKey(const ValueKey('pad-rub')), findsOneWidget);
     await h.close();
   });
 }

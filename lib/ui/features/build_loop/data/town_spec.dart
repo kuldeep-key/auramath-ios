@@ -20,6 +20,7 @@ class TownSpec {
     this.newActivities = false,
     this.lanterns = false,
     this.scrapbook = false,
+    this.siteChecks = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -36,6 +37,7 @@ class TownSpec {
     newActivities: on('new_activities'),
     lanterns: on('lanterns'),
     scrapbook: on('scrapbook'),
+    siteChecks: on('site_checks'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -86,6 +88,11 @@ class TownSpec {
   /// Handoff 6: My Scrapbook is not in version one's feature list ("ask
   /// before building it"), so the mayor card leaves it out unless on.
   final bool scrapbook;
+
+  /// Site checks, a short extra question between pieces: the design docs
+  /// leave them out (doc 1, open for Apoorv), so they wait behind a switch
+  /// that starts off.
+  final bool siteChecks;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
