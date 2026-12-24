@@ -1,6 +1,5 @@
 import 'package:auramath/ui/features/build_loop/data/town_mistakes.dart';
 import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'town_harness.dart';
