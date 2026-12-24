@@ -84,8 +84,18 @@ void main() {
     await h.tap('Fix it');
     await h.tile(wrongCard(tester, log.answer));
     expect(find.textContaining('Let’s work it out together'), findsWidgets);
-    while (find.text('Next step').evaluate().isNotEmpty) {
-      await h.tap('Next step', exact: true);
+    // the child types each step's number (the design docs' steps)
+    while (find.text('Build it').evaluate().isEmpty) {
+      final v = h.flow.ui.stepNow!.answer;
+      if (v == null) {
+        await h.tap('Next step', exact: true);
+        continue;
+      }
+      for (final d in '$v'.split('')) {
+        await tester.tap(find.byKey(ValueKey('pad-$d')).last);
+        await tester.pump();
+      }
+      await h.tap('Check', exact: true);
     }
     await h.tap('Build it');
     await h.settle(600, 4);

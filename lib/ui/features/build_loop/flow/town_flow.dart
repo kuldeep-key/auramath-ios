@@ -2083,13 +2083,15 @@ class TownFlow {
           ? (ladder: step, taught: taught, coach: d.hints.first, shown: true)
           : (ladder: step, taught: taught, coach: '', shown: false);
     }
-    // the second miss: the worked steps walk this problem's own numbers
-    await ui.teachSteps(
+    // the second miss: the worked steps walk this problem's own numbers,
+    // and the child types each sum (doc 3; the last of the read-only
+    // steps is the answer sentence)
+    await ui.workSteps(
       'Let’s work it out together.',
-      d.steps,
+      workedSteps(u, d.steps.last),
       done,
-      (_) {},
       small: small,
+      grade: u.band,
     );
     return (ladder: step, taught: true, coach: '', shown: false);
   }
@@ -2499,14 +2501,24 @@ class TownFlow {
           ..setPlate(HousePlate(e, null))
           ..showBond(parts, null, 'fill');
         layoutSite();
+        void fill() => ui
+          ..setPlate(HousePlate(e, e.answer))
+          ..showBond(parts, e.answer, 'done');
+        final f = houseFrame(e);
         await _g(
-          ui.teachSteps('Let’s do it together.', steps, 'Build it', (t) {
-            if (t == steps.length - 1) {
-              ui
-                ..setPlate(HousePlate(e, e.answer))
-                ..showBond(parts, e.answer, 'done');
-            }
-          }, small: site.screen.height < 700),
+          ui.spec.helpOrder
+              // the design docs' steps: the child types each sum
+              ? ui.workSteps(
+                  'Let’s do it together.',
+                  workedSteps(e, '${f.$1} ${e.answer} ${f.$2}'),
+                  'Build it',
+                  small: site.screen.height < 700,
+                  grade: e.band,
+                  onLast: fill,
+                )
+              : ui.teachSteps('Let’s do it together.', steps, 'Build it', (t) {
+                  if (t == steps.length - 1) fill();
+                }, small: site.screen.height < 700),
         );
         ui
           ..closePanel()
