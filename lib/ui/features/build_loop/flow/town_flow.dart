@@ -55,6 +55,7 @@ class TownFlow {
     required this.content,
     required this.band,
     required this.onLeaveTown,
+    this.grade,
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
     this.pickLook,
@@ -84,6 +85,10 @@ class TownFlow {
   /// or typed (C–D).
   final String band;
   final VoidCallback onLeaveTown;
+
+  /// The child's school grade as a band (Grades 1–4 are A–D, from the
+  /// age); null: [band]. The "Tricky one" never goes above it (doc 3).
+  final String? grade;
 
   /// The town is the app's home: leaving it is the grown-ups' way to the
   /// Family area, and is named so.
@@ -358,6 +363,8 @@ class TownFlow {
         if (_rested) 'rested': true,
         if (_jobsDone.isNotEmpty) 'jobs': _jobsDone.toList(),
         'built': _builtIds,
+        if (_trickyOffers > 0) 'tricky': _trickyOffers,
+        if (_trickyOn != null) 'trickyOn': _trickyOn,
       },
       'log': [
         for (final l in session.log)
@@ -526,6 +533,8 @@ class TownFlow {
       _rested = day['rested'] == true;
       _jobsDone.addAll((at<List>(day['jobs']) ?? const []).whereType());
       _builtIds.addAll((at<List>(day['built']) ?? const []).whereType());
+      _trickyOffers = (at<num>(day['tricky'])?.toInt() ?? 0).clamp(0, 3);
+      if (!_night) _trickyOn = at<String>(day['trickyOn']);
       for (final l in (at<List>(j['log']) ?? const []).whereType<Map>()) {
         final id = l['id'];
         if (id is! String) continue;
@@ -565,6 +574,11 @@ class TownFlow {
     // the fox is asking: the map waits for the answer (a second card over
     // the first would lose it, and the story with it)
     if (_foxAsking) return;
+    // the "Tricky one" stands over its building: the bubble takes the tap
+    if (town.jobPinAt(p) == _trickyPin) {
+      _only(_trickyAsk);
+      return;
+    }
     final hit = town.placedAt(p);
     final pin = hit == null ? town.jobPinAt(p) : null;
     if (pin != null) {
@@ -692,16 +706,22 @@ class TownFlow {
         town.visible;
     town.jobPinsVisible = show;
     if (!show) return;
+    final tricky = _trickyPlaced;
     final want = [
       for (final j in jobsToday)
         if (!_jobsDone.contains(j.id) && j.id != 'land') j,
-    ].take(4).toList();
+    ].take(tricky == null ? 4 : 3).toList();
     final ids = [for (final p in town.jobPins) p.id];
-    if (ids.length == want.length &&
-        [for (final j in want) j.id].every(ids.contains)) {
+    final wantIds = [
+      if (tricky != null) _trickyPin,
+      for (final j in want) j.id,
+    ];
+    if (ids.length == wantIds.length && wantIds.every(ids.contains)) {
       return;
     }
     town.jobPins = [
+      // doc 6: "Tricky one" before the jobs, a star over its building
+      if (tricky != null) (id: _trickyPin, icon: '⭐', at: town.over(tricky)),
       for (final j in want) (id: j.id, icon: j.icon, at: town.jobPlace(j.id)),
     ];
   }
@@ -1017,7 +1037,11 @@ class TownFlow {
     if (state.explored.length > 1) (icon: '🧭', name: 'Land Explorer'),
     if (ui.spec.lanterns && visits.length >= 3)
       (icon: '🏮', name: 'Three Lanterns'),
-    if (deeds.contains('land') && buyLand) (icon: '🏆', name: 'Tricky Champ'),
+    // doc 4: one right "Tricky one" (the demo gave it for buying land)
+    if (ui.spec.trickyOne
+        ? deeds.contains('tricky')
+        : deeds.contains('land') && buyLand)
+      (icon: '🏆', name: 'Tricky Champ'),
   ];
 
   /// The Scrapbook's stickers: a townsperson helped, once each.
@@ -1708,6 +1732,144 @@ class TownFlow {
       _signsTalk = false;
     }
     await _houseLoop();
+  }
+
+  // ── the harder question (docs 3, 4, 6 and 9: the "Tricky one") ──
+
+  /// The finished building the "Tricky one" bubble stands over, by id
+  /// (doc 10's day.trickyOn); null: no bubble. It goes when the question
+  /// is answered or refused, and at goodnight.
+  String? _trickyOn;
+
+  /// Today's bubbles shown, answered or not; a new day starts at 0.
+  int _trickyOffers = 0;
+  static const trickyADay = 3;
+  static const _trickyPin = 'tricky';
+
+  /// The last building finished had no miss in any piece.
+  bool _cleanBuild = false;
+
+  Placed? get _trickyPlaced => _trickyOn == null || !ui.spec.trickyOne
+      ? null
+      : town.placed.where((p) => p.id == _trickyOn && p.done).firstOrNull;
+
+  /// The band the "Tricky one" on [e] asks from, or null when there is
+  /// none: one up from the band its last piece plays at, never above the
+  /// school grade.
+  String? _trickyBandFor(Placed e) =>
+      trickyBand(skills.next(content.piecesOf(e.id).last).band, grade ?? band);
+
+  /// After [e] is finished (not an upgrade, not a crop picked): with no
+  /// miss in it, fewer than 3 today and a band to go up to, the bubble
+  /// waits over it. Showing it uses one of the day's 3.
+  void _offerTricky(Placed e) {
+    if (!ui.spec.trickyOne ||
+        !_cleanBuild ||
+        _trickyOffers >= trickyADay ||
+        _trickyBandFor(e) == null) {
+      return;
+    }
+    _trickyOn = e.id;
+    _trickyOffers++;
+    save();
+  }
+
+  /// A tap on the bubble: "Want a tricky one?". "Not now" takes the
+  /// bubble away; ‹ on the question leaves it there.
+  Future<void> _trickyAsk() async {
+    final e = _trickyPlaced;
+    if (e == null) return;
+    const ask = 'You got them all! Want a tricky one?';
+    ui.say(ask);
+    final yes = await ui.ask(ask, const [
+      HelperBtn('Not now', BtnKind.white),
+      HelperBtn('Yes, tricky!', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    if (yes != 1) {
+      _trickyOn = null;
+      save();
+      return;
+    }
+    // (if the band moved up since the bubble showed, the grade is the
+    // limit)
+    final def = content.piecesOf(e.id).last;
+    final u = makeProblem(
+      def,
+      _trickyBandFor(e) ?? grade ?? band,
+      rnd: _random,
+    );
+    final d = modelFor(u);
+    lastServed = u;
+    ui
+      ..building = true
+      ..buildLite = true
+      ..change();
+    town.calmAround(e, true);
+    final stage = BuildStage.of(town.screen, safeTop, 0);
+    ui.stage = stage;
+    await _frame(
+      e,
+      stage.centre.dx / town.screen.width,
+      stage.centre.dy / town.screen.height,
+      stage.radius * BuildStage.artFill,
+    );
+    ui
+      ..say('Here comes a tricky one!')
+      ..step(content.item(e.id).name, 0, 1);
+    _armLeave();
+    // ‹ goes straight back to the town, with no "Take a break?"
+    ui.onBack = () {
+      final l = _leave;
+      if (l != null && !l.isCompleted) l.complete();
+    };
+    var right = false;
+    try {
+      // one try, no Help
+      final v = await _g(_solve(u, model: d, go: 'Check'));
+      _trickyOn = null;
+      right = v == u.answer;
+      ui.closePanel();
+      if (!right) {
+        // nothing is lost, and the answer is never shown or said
+        await _g(
+          ui.teachSteps(
+            'That one was tricky! Let’s look at it together.',
+            trickySteps(d.steps, u.answer),
+            'OK',
+            (_) {},
+            small: town.screen.height < 700,
+          ),
+        );
+      }
+    } on LeftBuild {
+      // the bubble stays until goodnight
+    } finally {
+      _disarmLeave();
+      ui
+        ..onBack = null
+        ..closePanel()
+        ..hideChrome()
+        ..building = false
+        ..buildLite = false
+        ..change();
+      town
+        ..calmAround(e, false)
+        ..badgesVisible = true;
+    }
+    await town.lookAt(e.i, e.j, e.w, e.h, toScale: 1.4, fy: 0.5);
+    if (right) _deed('tricky');
+    save();
+    if (!right) return;
+    // a line, not a card
+    const won = 'Wow, you did the tricky one!';
+    ui.say(won);
+    unawaited(ui.ask(won));
+    unawaited(
+      wait(2600).then((_) {
+        if (ui.helper?.text == won) ui.hideHelper();
+      }),
+    );
   }
 
   // ── leaving a build part-way ("Take a break?") ──
@@ -2850,6 +3012,7 @@ class TownFlow {
     await ui.closeSheet();
     _night = true;
     _deed('night');
+    _trickyOn = null; // goodnight takes the "Tricky one" bubble (doc 6)
     save();
     ui
       ..goodnight = true
@@ -3338,6 +3501,7 @@ class TownFlow {
       ui.hideHelper();
       await after();
       town.fogVisible = true;
+      _offerTricky(e);
       await _openLands();
     } else {
       final line =
@@ -3461,6 +3625,9 @@ class TownFlow {
     }
 
     _restage = restage;
+    // no miss in any piece, from the first (doc 3: the "Tricky one")
+    var clean = !picking && t.stage == 0;
+    _cleanBuild = false;
     var rungs = 0;
     var practised = false; // QST-28: once a build
     var firstCheck = !session.checks.any((k) => k.id.startsWith(n.id));
@@ -3524,6 +3691,7 @@ class TownFlow {
           );
           if (session.attempt(log, v)) break;
           misses++;
+          clean = false;
           final o = v < u.answer ? 'short' : 'long';
           final off = _art(l, defs[r].id, o);
           if (!picking && game.sprites.has(off)) await _setArt(t, off);
@@ -3697,6 +3865,7 @@ class TownFlow {
       ..onBack = null
       ..hideChrome();
     t.done = true;
+    _cleanBuild = clean;
     // a patch is planted as it is finished: its beds take the place of
     // the finished picture, and start to grow
     if (content.cropOf(n.id) != null) {

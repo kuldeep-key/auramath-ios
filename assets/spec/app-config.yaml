@@ -109,6 +109,7 @@ flags:                          # PLAT-06. Remote flags; defaults shown
   lanterns: false                 # Design docs 2 and 4: lanterns, their festival and the Three Lanterns trophy, behind a switch that starts off
   scrapbook: false                # Design doc 6: My Scrapbook is not in version one unless switched on
   site_checks: false              # Design doc 1: site checks (a short extra question between pieces) are left out; behind a switch that starts off
+  tricky_one: false               # Design docs 3, 4, 6, 9: the "Tricky one" bubble after a building with no miss, one harder question a band up
   weight_stories: false         # CON-11 (M3): the selector skips stories whose quantity is mass while off
   # v0.5.0 rewards and celebrations (rewards/rules.yaml, D-51)
   habit_badges: false           # REW-10
