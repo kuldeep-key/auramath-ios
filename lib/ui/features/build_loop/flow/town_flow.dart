@@ -1015,7 +1015,8 @@ class TownFlow {
     if (state.built.contains('B01')) (icon: '🧱', name: 'First Brick'),
     if (state.built.length >= 3) (icon: '🔨', name: 'Busy Builder'),
     if (state.explored.length > 1) (icon: '🧭', name: 'Land Explorer'),
-    if (visits.length >= 3) (icon: '🏮', name: 'Three Lanterns'),
+    if (ui.spec.lanterns && visits.length >= 3)
+      (icon: '🏮', name: 'Three Lanterns'),
     if (deeds.contains('land') && buyLand) (icon: '🏆', name: 'Tricky Champ'),
   ];
 
@@ -1049,7 +1050,7 @@ class TownFlow {
   Future<void> runFestival() => _festival();
 
   Future<void> _festival() async {
-    if (lanterns < 4) return;
+    if (!ui.spec.lanterns || lanterns < 4) return;
     final week = 'fest-${_ymd(_weekOf(_now()))}';
     if (deeds.contains(week)) return;
     deeds
@@ -1079,8 +1080,8 @@ class TownFlow {
           deeds: roadDeeds,
           plants: plants,
           trophies: trophies,
-          stickers: stickers,
-          lanterns: lanterns,
+          stickers: ui.spec.scrapbook ? stickers : null,
+          lanterns: ui.spec.lanterns ? lanterns : null,
           face: mayorFace,
           voiceOn: ui.readAloud,
           onVoice: (on) {
@@ -1466,6 +1467,7 @@ class TownFlow {
   }
 
   Future<void> townDays([int lanterns = 4]) async {
+    if (!ui.spec.lanterns) lanterns = 0;
     final now = _now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     final lit = visits.where((v) => !v.isBefore(monday)).length;
@@ -1481,7 +1483,9 @@ class TownFlow {
       ),
     );
     ui.say(
-      '$n ${n == 1 ? 'day' : 'days'} in $townName. $lit of $lanterns lanterns are lit this week.',
+      lanterns == 0
+          ? '$n ${n == 1 ? 'day' : 'days'} in $townName.'
+          : '$n ${n == 1 ? 'day' : 'days'} in $townName. $lit of $lanterns lanterns are lit this week.',
     );
     await done.future;
     await ui.closeSheet();

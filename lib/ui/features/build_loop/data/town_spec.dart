@@ -18,6 +18,8 @@ class TownSpec {
     this.newActions = false,
     this.jobPictures = false,
     this.newActivities = false,
+    this.lanterns = false,
+    this.scrapbook = false,
   });
 
   /// From the server's flags ([on] answers one by name).
@@ -32,6 +34,8 @@ class TownSpec {
     newActions: on('new_actions'),
     jobPictures: on('job_pictures'),
     newActivities: on('new_activities'),
+    lanterns: on('lanterns'),
+    scrapbook: on('scrapbook'),
   );
 
   /// QST-11: band A shows 3 cards and band B 4, the wrong ones from the
@@ -73,6 +77,15 @@ class TownSpec {
   /// a number it doesn't need, more than one right answer, three addends,
   /// missing digits, two ways, a story from a sum).
   final bool newActivities;
+
+  /// Handoff 2 and 4: lanterns, their weekly festival and the Three
+  /// Lanterns trophy sit behind a switch that starts off ("Do lanterns
+  /// stay?" is open for Apoorv; the mayor card he approved has none).
+  final bool lanterns;
+
+  /// Handoff 6: My Scrapbook is not in version one's feature list ("ask
+  /// before building it"), so the mayor card leaves it out unless on.
+  final bool scrapbook;
 }
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
