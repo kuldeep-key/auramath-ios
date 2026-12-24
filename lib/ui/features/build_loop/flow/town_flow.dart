@@ -2036,13 +2036,12 @@ class TownFlow {
     await wait(2200);
   }
 
-  /// QST-16: after a wrong answer [v] to [u], the help 6.6.2 sets, one
-  /// step further each miss: a near miss (swapped digits) gets "Check your
-  /// sum again" and moves nothing on; otherwise the reflection question
-  /// that points at the bars, then the hint ladder a rung at a time, then
-  /// the worked example on this problem's own steps (taught), as the
-  /// demo's "Show me" does.
-  Future<({int ladder, bool taught, String coach})> _helpAfterMiss(
+  /// The help after a wrong answer [v] to [u], as the design docs set it
+  /// (doc 1, step 5; doc 3, "What each miss does"): the first miss offers
+  /// "Fix it", back to the question with no line so the child tries first,
+  /// or "Show me", back with hint 1; the second miss works this problem's
+  /// own steps, and the piece ends taught. Help never says the answer.
+  Future<({int ladder, bool taught, String coach, bool shown})> _helpAfterMiss(
     Problem u,
     ProblemModel d,
     int v,
@@ -2063,40 +2062,28 @@ class TownFlow {
           : takeAwayRenaming;
       if (_mayStepBack(skill)) {
         await _sideLesson(skill);
-        return (ladder: ladder, taught: taught, coach: '');
+        return (ladder: ladder, taught: taught, coach: '', shown: false);
       }
-      // a second new idea today: the worked example now, and the side
-      // lesson first on the next day
+      // a second new idea today: the side lesson first on the next day
       _sideFirst[skill] = _ymd(_now());
-      ladder = 1 + d.hints.length;
-    }
-    if (isNearMiss(v, u.answer)) {
-      await ui.ask('Check your sum again.', const [
-        HelperBtn('🔧 Fix it', BtnKind.yellow),
-      ]);
-      ui.hideHelper();
-      return (ladder: ladder, taught: taught, coach: '');
     }
     final step = ladder + 1;
     if (step == 1) {
-      // QST-15: the mistake's own reflection question, when it is on the
-      // family's list; else the bars' plain one
-      final m = diagnose(u, v);
-      await ui.ask(m?.help ?? (v < u.answer ? d.tooSmall : d.tooBig), const [
-        HelperBtn('🔧 Fix it', BtnKind.yellow),
-      ]);
+      // QST-15: the mistake's own question, when it is on the family's
+      // list; else the bars' plain one
+      final pick = await ui.ask(
+        slip?.help ?? (v < u.answer ? d.tooSmall : d.tooBig),
+        const [
+          HelperBtn('🔧 Fix it', BtnKind.yellow),
+          HelperBtn('✋ Show me', BtnKind.small),
+        ],
+      );
       ui.hideHelper();
-      return (ladder: step, taught: taught, coach: '');
+      return pick == 1
+          ? (ladder: step, taught: taught, coach: d.hints.first, shown: true)
+          : (ladder: step, taught: taught, coach: '', shown: false);
     }
-    final rung = step - 2;
-    if (rung < d.hints.length) {
-      final hint = d.hints[rung];
-      await ui.ask(hint, const [HelperBtn('🔧 Fix it', BtnKind.yellow)]);
-      ui.hideHelper();
-      return (ladder: step, taught: taught, coach: hint);
-    }
-    // the worked example walks this problem's own steps, as the farm
-    // valley demo's "Show me" does; the piece ends taught
+    // the second miss: the worked steps walk this problem's own numbers
     await ui.teachSteps(
       'Let’s work it out together.',
       d.steps,
@@ -2104,7 +2091,7 @@ class TownFlow {
       (_) {},
       small: small,
     );
-    return (ladder: step, taught: true, coach: d.hints.last);
+    return (ladder: step, taught: true, coach: '', shown: false);
   }
 
   /// QST-18: skills this child has stepped back to (met), the day of
@@ -2319,20 +2306,6 @@ class TownFlow {
   }
 
   int _practiceTurn = 0;
-
-  /// QST-16: a twin of [u] (same piece, new numbers), answered once with
-  /// the reflection question as its help. It builds nothing.
-  Future<void> _twin(Problem u, String band) async {
-    final e =
-        twinOf(u, band, _random) ??
-        makeProblem(u.def, band, avoid: u.slots, rnd: _random);
-    final d = modelFor(e);
-    await ui.ask('Let’s try one like it, with new numbers.', const [
-      HelperBtn('OK', BtnKind.yellow),
-    ]);
-    ui.hideHelper();
-    await _solveExtra(e, d);
-  }
 
   /// A problem served beside the build (a twin, a "What changed?" pair):
   /// solved as usual, with the reflection question after a miss, three
@@ -3557,6 +3530,7 @@ class TownFlow {
             ladder = h.ladder;
             taught = h.taught;
             coach = h.coach;
+            if (h.shown) log.hintsAsked++;
             last = v;
             if (taught) break;
             continue;
@@ -3600,12 +3574,6 @@ class TownFlow {
         }
         if (!taught && misses == 0 && !practised) {
           practised = await _g(_whatChanged(u)) || await _g(_practice(u, d));
-        }
-        // QST-16: after a worked example, once the child has finished
-        // their own problem, a twin: same structure, new numbers
-        // QST-05: after a fixed mistake too
-        if ((taught || misses > 0) && ui.spec.helpOrder) {
-          await _g(_twin(u, at.band));
         }
         if (!picking) {
           final stageArt = _art(l, defs[r].id);

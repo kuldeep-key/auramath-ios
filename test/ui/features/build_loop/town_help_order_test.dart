@@ -5,10 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'town_harness.dart';
 
-// QST-16: after a wrong answer, the help 6.6.2 sets, in order (behind
-// help_order): the reflection question, the hint ladder, a worked example
-// of this problem's own steps (the demo's Show me), then a twin. A near
-// miss gets "Check your sum again". No line says the answer.
+// The help after a wrong answer, as the design docs set it (behind
+// help_order; docs 1 and 3): the first miss offers "Fix it", back to the
+// question with no line, or "Show me", back with hint 1; the second miss
+// works this problem's own steps and the piece ends taught. No twin
+// follows, and no line says the answer.
 
 void main() {
   test('a near miss is the answer\'s digits swapped', () {
@@ -42,92 +43,66 @@ void main() {
       .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
       .firstWhere((v) => v != answer && !isNearMiss(v, answer));
 
-  testWidgets('wrong again and again: reflection, every hint, then a '
-      'worked example on this problem, then a twin', (
-    tester,
-  ) async {
+  testWidgets('first miss: the question about the bars, with Fix it and '
+      'Show me; Fix it goes back with no line', (tester) async {
     final h = await toPatch(tester, 'B');
     final log = h.flow.session.log.last;
-    final said = <String>[];
-    String helper() => tester
-        .widgetList<Text>(find.byType(Text))
-        .map((t) => t.data ?? '')
-        .join(' | ');
-
-    // 1: the reflection question, with no "Show me"
     await h.tile(wrongCard(tester, log.answer));
-    said.add(helper());
-    // the mistake's own question (QST-15), or the bars' plain one
     final m = diagnose(h.flow.lastServed!, log.tries.last);
     expect(
       find.textContaining(m?.help ?? 'Look at the bars again'),
       findsWidgets,
     );
-    expect(find.textContaining('Show me'), findsNothing);
+    expect(find.textContaining('Show me'), findsWidgets);
     await h.tap('Fix it');
+    await h.settle(300, 2);
+    // the child tries first: no help line on the question
+    expect(h.flow.ui.coach, isEmpty);
+    expect(log.hintsAsked, 0);
+    await h.close();
+  });
 
-    // 2…: a hint a rung at a time, until the worked example
-    var guard = 0;
-    while (find
-        .textContaining('Let’s work it out together')
-        .evaluate()
-        .isEmpty) {
-      expect(guard++, lessThan(6), reason: 'the worked example never came');
-      await h.tile(wrongCard(tester, log.answer));
-      if (find
-          .textContaining('Let’s work it out together')
-          .evaluate()
-          .isEmpty) {
-        said.add(helper());
-      }
-      if (find.textContaining('Fix it').evaluate().isNotEmpty) {
-        await h.tap('Fix it');
-      }
-    }
-    expect(guard, greaterThanOrEqualTo(2), reason: 'hints come first');
-    // no hint before the worked example says the answer
-    for (final s in said) {
-      expect(s, isNot(contains('is ${log.answer} ')), reason: s);
-    }
+  testWidgets('Show me goes back with hint 1, and counts as help', (
+    tester,
+  ) async {
+    final h = await toPatch(tester, 'B');
+    final log = h.flow.session.log.last;
+    await h.tile(wrongCard(tester, log.answer));
+    await h.tap('Show me');
+    await h.settle(300, 2);
+    expect(h.flow.ui.coach, isNotEmpty);
+    expect(h.flow.ui.coach, isNot(contains('${log.answer}')));
+    expect(log.hintsAsked, 1);
+    await h.close();
+  });
+
+  testWidgets('second miss: the worked steps on this problem, taught, and '
+      'no twin after', (tester) async {
+    final h = await toPatch(tester, 'B');
+    final log = h.flow.session.log.last;
+    await h.tile(wrongCard(tester, log.answer));
+    await h.tap('Fix it');
+    await h.tile(wrongCard(tester, log.answer));
+    expect(find.textContaining('Let’s work it out together'), findsWidgets);
     while (find.text('Next step').evaluate().isNotEmpty) {
       await h.tap('Next step', exact: true);
     }
-    // the worked example walks this problem (the demo's "Show me") and
-    // the piece ends taught; then a twin
     await h.tap('Build it');
     await h.settle(600, 4);
     expect(log.outcome, 'taught');
-    expect(find.textContaining('Let’s try one like it'), findsWidgets);
+    expect(find.textContaining('Let’s try one like it'), findsNothing);
     await h.close();
   });
 
-  testWidgets('a near miss: "Check your sum again"', (tester) async {
-    final h = await toPatch(tester, 'D');
-    final answer = h.flow.session.log.last.answer;
-    final swapped = '$answer'.split('').reversed.join();
-    if (answer < 10 || swapped == '$answer' || swapped.startsWith('0')) {
-      markTestSkipped('this answer has no near miss');
-      await h.close();
-      return;
-    }
-    for (final d in swapped.split('')) {
-      await tester.tap(find.byKey(ValueKey('pad-$d')));
-      await tester.pump();
-    }
-    await h.tap('Build', exact: true);
-    expect(find.textContaining('Check your sum again'), findsWidgets);
-    expect(find.textContaining('Look at the bars again'), findsNothing);
-    await h.close();
-  });
-
-  testWidgets('a mistake fixed: a twin follows', (tester) async {
+  testWidgets('a mistake fixed: the next piece comes, no twin', (tester) async {
     final h = await toPatch(tester, 'B');
     final log = h.flow.session.log.last;
     await h.tile(wrongCard(tester, log.answer));
     await h.tap('Fix it');
     await h.tile(log.answer);
     await h.settle(600, 4);
-    expect(find.textContaining('Let’s try one like it'), findsWidgets);
+    expect(log.outcome, 'fixed');
+    expect(find.textContaining('Let’s try one like it'), findsNothing);
     await h.close();
   });
 }
