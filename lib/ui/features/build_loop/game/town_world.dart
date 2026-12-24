@@ -452,6 +452,14 @@ class TownWorld {
     };
   }
 
+  /// Over the middle of [p]'s whole footprint, at the top of its art:
+  /// where a pin about the building stands (doc 6).
+  Offset over(Placed p) {
+    final mid = iso((p.i + p.w / 2) * 4, (p.j + p.h / 2) * 4);
+    final top = sprites.bounds(p.sprite, p.origin, 0.5).top;
+    return Offset(mid.dx, math.min(mid.dy, top + 24));
+  }
+
   /// The job whose pin is under screen point [p], if any.
   String? jobPinAt(Offset p) {
     if (!jobPinsVisible) return null;

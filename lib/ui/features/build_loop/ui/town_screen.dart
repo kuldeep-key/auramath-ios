@@ -192,15 +192,21 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       kept = (await repo.load(child)).state;
     }
     var band = widget.band;
-    if (!visiting && band == null && widget.childAge != null) {
+    // the school grade, from the age: the band, unless one was given; with
+    // tricky_one, the "Tricky one"'s limit too
+    String? grade;
+    if (!visiting &&
+        widget.childAge != null &&
+        (band == null || widget.spec.trickyOne)) {
       try {
-        band = content.bandForAge(
+        grade = content.bandForAge(
           await widget.childAge!().timeout(const Duration(seconds: 3)),
         );
       } on Object {
         // not known just now: below
       }
     }
+    band ??= grade;
     // not known (no internet): what it was last time, else the middle one
     band ??= TownSkills.startOf(kept?['skills']) ?? 'B';
     if (!visiting && widget.helpsFor != null) {
@@ -233,6 +239,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       ui: ui,
       content: content,
       band: band,
+      grade: grade,
       dayLength: day,
       restHalfway: widget.restHalfway,
       morningJobs: widget.morningJobs,

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'town_content.dart';
+import 'town_skill.dart';
 
 // Question spec v0.6 in the town, each part behind its own server flag.
 // All off (the default) is the town as the v5 demo has it, so a server
@@ -94,6 +95,22 @@ class TownSpec {
   /// child wants it (Proposed in the docs; r53 asks at once).
   final bool trickyOne;
 }
+
+/// The "Tricky one" (doc 3): one band up from [playing], or null when
+/// that is past D or above the school [grade].
+String? trickyBand(String playing, String grade) {
+  final up = bandOrder.indexOf(playing) + 1;
+  if (up <= 0 || up >= bandOrder.length) return null;
+  return up > bandOrder.indexOf(grade) ? null : bandOrder[up];
+}
+
+/// The worked steps after a missed "Tricky one" (doc 3): the answer is
+/// never shown, so the last step, which says it, is left out, and a sum
+/// ends in "?" where its answer would be.
+List<String> trickySteps(List<String> steps, int answer) => [
+  for (final s in steps.take(steps.length - 1))
+    s.replaceAll(RegExp('= $answer\\b'), '= ?'),
+];
 
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
 int cardCount(String band) => band == 'A' ? 3 : 4;

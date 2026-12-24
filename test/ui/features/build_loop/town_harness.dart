@@ -75,7 +75,7 @@ class TownHarness {
               key: _boundary,
               child: TownScreen(
                 key: _screen = GlobalKey<TownScreenState>(),
-                band: childAge == null ? band : null,
+                band: childAge == null || spec.trickyOne ? band : null,
                 childAge: childAge,
                 helpsFor: helps == null ? null : () async => helps,
                 startInTown: startInTown,
