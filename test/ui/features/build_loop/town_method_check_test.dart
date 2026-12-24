@@ -58,6 +58,7 @@ void main() {
     await h.tile(h.flow.session.log.last.answer);
     await h.settle(600, 6);
     expect(find.text('Just knew it'), findsOneWidget, reason: 'the why');
+    await h.shot('how-did-you-get-it');
     await h.tap('Just knew it');
     await h.settle(400, 3);
     return h;
@@ -67,6 +68,7 @@ void main() {
       'fit is shown the one that does', (tester) async {
     final h = await toWhy(tester, const TownSpec(methodCheck: true));
     expect(find.text('Which sum did you do?'), findsWidgets);
+    await h.shot('which-sum');
     final wrong = find.textContaining('−');
     expect(wrong, findsOneWidget, reason: 'the sum that does not fit');
     await tester.tap(wrong);
@@ -83,6 +85,7 @@ void main() {
   ) async {
     final h = await toWhy(tester, const TownSpec());
     expect(find.text('Which sum did you do?'), findsNothing);
+    await h.shot('no-which-sum');
     // the answer still counts as right alone
     final add = h.flow.skills.toJson().firstWhere((s) => s['id'] == 'add');
     expect((add['recent']! as List).last, containsPair('clean', true));
