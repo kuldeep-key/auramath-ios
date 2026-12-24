@@ -106,6 +106,8 @@ flags:                          # PLAT-06. Remote flags; defaults shown
   new_actions: false              # QST-28: which question fits, true or false, what changed
   job_pictures: false             # QST-07, 10, 31: the demo's job items with pictures and answer cards
   new_activities: false           # QST-19, 28, 29: the Puzzles with Grandpa Bramble job
+  lanterns: false                 # Design docs 2 and 4: lanterns, their festival and the Three Lanterns trophy, behind a switch that starts off
+  scrapbook: false                # Design doc 6: My Scrapbook is not in version one unless switched on
   weight_stories: false         # CON-11 (M3): the selector skips stories whose quantity is mass while off
   # v0.5.0 rewards and celebrations (rewards/rules.yaml, D-51)
   habit_badges: false           # REW-10
