@@ -773,7 +773,7 @@ class Seg {
   /// d dgap (dashed purple).
   final String cls;
 
-  /// The unknown: a dashed, empty box with a ?.
+  /// The unknown: only a ?, with no length and no outline until answered.
   final bool open;
 
   /// Text in the bar instead of its value; [blank] shows nothing at all.
