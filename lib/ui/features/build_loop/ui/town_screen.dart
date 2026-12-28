@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
 import '../../lesson/views/break_views.dart' show LessonsPausedView;
+import '../../setup/views/year_screen.dart' show yearIdFrom;
 import '../data/town_spec.dart';
 import '../data/town_content.dart';
 import '../data/town_skill.dart';
@@ -36,7 +37,7 @@ class TownScreen extends StatefulWidget {
     this.repository,
     this.childId,
     this.band,
-    this.childAge,
+    this.childGrade,
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
     this.dayFor,
@@ -78,9 +79,11 @@ class TownScreen extends StatefulWidget {
   final TownRepository? repository;
   final String? childId;
 
-  /// The child's band, A–D. Null: from [childAge], else B.
+  /// The child's band, A–D. Null: from [childGrade], else B.
   final String? band;
-  final Future<int?> Function()? childAge;
+
+  /// The child's age and school grade (a setup year id, `year_2`).
+  final Future<({int? age, String? year})> Function()? childGrade;
 
   /// For trying things out: a new town opens with the mayor's house built.
   final bool startInTown;
@@ -192,16 +195,20 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       kept = (await repo.load(child)).state;
     }
     var band = widget.band;
-    // the school grade, from the age: the band, unless one was given; with
-    // tricky_one, the "Tricky one"'s limit too
+    // the school grade's band (point 17): the band, unless one was given,
+    // and the highest the child is ever served; with tricky_one, the
+    // "Tricky one"'s limit too
     String? grade;
     if (!visiting &&
-        widget.childAge != null &&
+        widget.childGrade != null &&
         (band == null || widget.spec.trickyOne)) {
       try {
-        grade = content.bandForAge(
-          await widget.childAge!().timeout(const Duration(seconds: 3)),
+        final c = await widget.childGrade!().timeout(
+          const Duration(seconds: 3),
         );
+        // Vishal: K and 5th grade rule (point 17). Until then they, and a
+        // child with no grade, keep the band their age gives.
+        grade = gradeBand(c.year) ?? content.bandForAge(c.age);
       } on Object {
         // not known just now: below
       }
@@ -931,4 +938,19 @@ class WashPainter extends CustomPainter {
   @override
   bool shouldRepaint(WashPainter old) =>
       old.center != center || old.radius != radius;
+}
+
+/// Point 17 (D-2026-12-24-19): 1st to 4th grade play bands A to D (numbers
+/// to 20, 100, 999 and 10,000); null for Kindergarten, 5th grade or none.
+/// [year] is a setup year id (`year_2`), or as an older child was saved
+/// ("Year 2").
+String? gradeBand(String? year) {
+  if (year == null) return null;
+  return switch (year.startsWith('year_') ? year : yearIdFrom(year)) {
+    'year_1' => 'A',
+    'year_2' => 'B',
+    'year_3' => 'C',
+    'year_4' => 'D',
+    _ => null,
+  };
 }

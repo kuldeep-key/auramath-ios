@@ -94,7 +94,7 @@ void main() {
     }
   }
 
-  /// A child of 8 (Grade 3, band C) playing at band B builds the
+  /// A child of 8 in 3rd grade (band C) playing at band B builds the
   /// vegetable patch, with no miss unless [miss].
   Future<TownHarness> buildPatch(
     WidgetTester tester, {
@@ -106,7 +106,7 @@ void main() {
     final h = TownHarness(tester, 'tricky');
     await h.open(
       startInTown: true,
-      childAge: () async => age,
+      childGrade: () async => (age: age, year: 'year_${age - 5}'),
       spec: const TownSpec(trickyOne: true),
       repository: repository,
       childId: repository == null ? null : 'c1',
@@ -267,7 +267,7 @@ void main() {
       await h.open(
         repository: repo(),
         childId: 'c1',
-        childAge: () async => age,
+        childGrade: () async => (age: age, year: 'year_${age - 5}'),
         spec: const TownSpec(trickyOne: true),
         dayLength: dayLength,
         now: () => day,
