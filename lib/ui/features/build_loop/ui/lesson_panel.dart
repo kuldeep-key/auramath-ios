@@ -1724,9 +1724,8 @@ class _SlotState extends State<_Slot> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          // row() puts the 8 between keys (kit: 4 rows of 3, gaps 8)
           digit('0'),
-          const SizedBox(width: 8),
           Expanded(
             child: _PadKey(
               key: const ValueKey('pad-rub'),
