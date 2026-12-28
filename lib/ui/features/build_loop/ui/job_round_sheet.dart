@@ -264,26 +264,35 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
             ),
           ),
         );
-    return Column(
-      children: [
-        for (final row in const [
-          ['1', '2', '3'],
-          ['4', '5', '6'],
-          ['7', '8', '9'],
-        ])
-          Row(children: [for (final k in row) key(k)]),
-        Row(
+    // each key at most 2 cm (4 px padding each side)
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 3 * (padKeyMaxWidth + 8)),
+        child: Column(
           children: [
-            key(
-              'help',
-              onTap: _help,
-              child: Text('✋ Help', style: Fv.label),
+            for (final row in const [
+              ['1', '2', '3'],
+              ['4', '5', '6'],
+              ['7', '8', '9'],
+            ])
+              Row(children: [for (final k in row) key(k)]),
+            Row(
+              children: [
+                key(
+                  'help',
+                  onTap: _help,
+                  child: Text('✋ Help', style: Fv.label),
+                ),
+                key('0'),
+                key(
+                  '⌫',
+                  child: const Icon(Icons.backspace_rounded, color: Fv.ink),
+                ),
+              ],
             ),
-            key('0'),
-            key('⌫', child: const Icon(Icons.backspace_rounded, color: Fv.ink)),
           ],
         ),
-      ],
+      ),
     );
   }
 

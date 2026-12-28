@@ -9,6 +9,11 @@ import '../flow/town_ui.dart';
 
 export '../../../core/theme/farm_valley.dart';
 
+
+/// A number key is never wider than 2 cm (Ashutosh, point 5): about 126
+/// logical px at 160 per inch. On a tablet the pad stops growing there.
+const padKeyMaxWidth = 126.0;
+
 // The town's own look: the farm valley UI kit (Figma, handoff document 8).
 // Clay-green main buttons with cream words, cream second buttons, butter
 // for a pick, every surface on a lip it sinks onto when pressed, Nunito

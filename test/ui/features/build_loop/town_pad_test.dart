@@ -62,7 +62,7 @@ void main() {
     ('a tablet', Size(820, 1180), EdgeInsets.only(top: 24, bottom: 20), true),
   ]) {
     testWidgets('on $name the keys are at least 1.5 cm wide'
-        '${wide ? ', 2 cm' : ''}, all on screen', (tester) async {
+        '${wide ? ', and 2 cm, no wider' : ''}, all on screen', (tester) async {
       final h = await _toWalls(tester, 'A', size: size, padding: padding);
       for (final k in ['pad-1', 'pad-0', 'pad-rub', 'pad-go']) {
         final key = find.byKey(ValueKey(k));
@@ -71,10 +71,21 @@ void main() {
         expect(r.bottom, lessThanOrEqualTo(size.height), reason: k);
         if (k == 'pad-go') continue;
         expect(r.width, greaterThanOrEqualTo(1.5 * _cm), reason: k);
-        if (wide) expect(r.width, greaterThanOrEqualTo(2 * _cm), reason: k);
+        // 2 cm, and never wider (point 5): a tablet's pad stops growing
+        if (wide) {
+          expect(
+            r.width,
+            inInclusiveRange(2 * _cm - 0.5, 2 * _cm + 0.5),
+            reason: k,
+          );
+        }
       }
       // 4 rows of 3, gaps 8: the last row lines up with the others
-      for (final (top, low) in const [('1', 'help'), ('2', '0'), ('3', 'rub')]) {
+      for (final (top, low) in const [
+        ('1', 'help'),
+        ('2', '0'),
+        ('3', 'rub'),
+      ]) {
         final t = tester.getRect(find.byKey(ValueKey('pad-$top')));
         final l = low == 'help'
             ? tester.getRect(find.bySemanticsLabel('Help me').last)
@@ -107,7 +118,11 @@ void main() {
     for (final k in ['pad-go', 'pad-7', 'pad-0', 'pad-rub']) {
       final key = find.byKey(ValueKey(k));
       expect(key.hitTestable(), findsOne, reason: k);
-      expect(tester.getRect(key).bottom, lessThanOrEqualTo(852 - 26), reason: k);
+      expect(
+        tester.getRect(key).bottom,
+        lessThanOrEqualTo(852 - 26),
+        reason: k,
+      );
     }
     await h.close();
   });

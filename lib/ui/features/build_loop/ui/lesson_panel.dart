@@ -1649,95 +1649,103 @@ class _SlotState extends State<_Slot> {
         ],
       ),
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    // three keys and two 8 px gaps, each key at most 2 cm
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 3 * padKeyMaxWidth + 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // the kit's answer box: what is typed, big, with its unit
-            Expanded(
-              child: Semantics(
-                label: 'Your answer in ${widget.c.unit}',
-                value: _typed,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  height: big ? 72 : 64,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: Fv.creamHi,
-                    borderRadius: BorderRadius.circular(Fv.rControl),
-                    border: Border.all(
-                      color: has ? Fv.leaf : Fv.leafLip,
-                      width: 2.5,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        has ? _typed : '?',
-                        style: Fv.answer.copyWith(
-                          color: has ? Fv.ink : Fv.ink2,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+            Row(
+              children: [
+                // the kit's answer box: what is typed, big, with its unit
+                Expanded(
+                  child: Semantics(
+                    label: 'Your answer in ${widget.c.unit}',
+                    value: _typed,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      height: big ? 72 : 64,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: Fv.creamHi,
+                        borderRadius: BorderRadius.circular(Fv.rControl),
+                        border: Border.all(
+                          color: has ? Fv.leaf : Fv.leafLip,
+                          width: 2.5,
                         ),
                       ),
-                      if (has && widget.c.unit.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.c.unit,
-                          style: Fv.heading.copyWith(color: Fv.ink2),
-                        ),
-                      ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            has ? _typed : '?',
+                            style: Fv.answer.copyWith(
+                              color: has ? Fv.ink : Fv.ink2,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          if (has && widget.c.unit.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.c.unit,
+                              style: Fv.heading.copyWith(color: Fv.ink2),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TownBtn(
+                  widget.c.go,
+                  key: const ValueKey('pad-go'),
+                  minHeight: big ? 72 : 64,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  onTap: has ? () => widget.c.onBuild(int.parse(_typed)) : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            row([digit('1'), digit('2'), digit('3')]),
+            row([digit('4'), digit('5'), digit('6')]),
+            row([digit('7'), digit('8'), digit('9')]),
+            row([
+              Expanded(
+                child: _PadKey(
+                  onTap: widget.c.onHelp,
+                  label: 'Help me',
+                  height: keyH,
+                  fg: Fv.leafLip,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.back_hand_rounded, size: 20),
+                      const SizedBox(width: 6),
+                      Text('Help', style: Fv.label),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            TownBtn(
-              widget.c.go,
-              key: const ValueKey('pad-go'),
-              minHeight: big ? 72 : 64,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              onTap: has ? () => widget.c.onBuild(int.parse(_typed)) : null,
-            ),
+              // row() puts the 8 between keys (kit: 4 rows of 3, gaps 8)
+              digit('0'),
+              Expanded(
+                child: _PadKey(
+                  key: const ValueKey('pad-rub'),
+                  onTap: has ? _rub : null,
+                  label: 'Rub out',
+                  height: keyH,
+                  child: const Icon(Icons.backspace_rounded, size: 24),
+                ),
+              ),
+            ]),
           ],
         ),
-        const SizedBox(height: 4),
-        row([digit('1'), digit('2'), digit('3')]),
-        row([digit('4'), digit('5'), digit('6')]),
-        row([digit('7'), digit('8'), digit('9')]),
-        row([
-          Expanded(
-            child: _PadKey(
-              onTap: widget.c.onHelp,
-              label: 'Help me',
-              height: keyH,
-              fg: Fv.leafLip,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.back_hand_rounded, size: 20),
-                  const SizedBox(width: 6),
-                  Text('Help', style: Fv.label),
-                ],
-              ),
-            ),
-          ),
-          // row() puts the 8 between keys (kit: 4 rows of 3, gaps 8)
-          digit('0'),
-          Expanded(
-            child: _PadKey(
-              key: const ValueKey('pad-rub'),
-              onTap: has ? _rub : null,
-              label: 'Rub out',
-              height: keyH,
-              child: const Icon(Icons.backspace_rounded, size: 24),
-            ),
-          ),
-        ]),
-      ],
+      ),
     );
   }
 }
