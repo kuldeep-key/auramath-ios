@@ -73,6 +73,8 @@ void main() {
     await h.settle(500, 8);
     expect(h.flow.ui.helper?.text ?? '', isNot(contains('Therefore')));
     expect(find.textContaining('It fits!'), findsWidgets);
+    // the answer is said once, by "Therefore…"; the cheer doesn't repeat it
+    expect(find.text('It fits!'), findsWidgets);
     await h.close();
   });
 

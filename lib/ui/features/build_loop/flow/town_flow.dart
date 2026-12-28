@@ -2651,11 +2651,8 @@ class TownFlow {
         session.finishPiece(r, false);
         _learned(e, r);
         await _g(_therefore(houseFrame(e), i));
-        await ui.ask(
-          misses > 0
-              ? 'You spotted it and fixed it! ${houseFrame(e).$1} $i ${e.unit}.'
-              : '${houseFrame(e).$1} $i ${e.unit}. It fits!',
-        );
+        // "Therefore…" has just said the answer: the cheer is only a cheer
+        await ui.ask(misses > 0 ? 'You spotted it and fixed it!' : 'It fits!');
         await wait(1400);
         ui
           ..hideHelper()
