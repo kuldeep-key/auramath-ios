@@ -163,7 +163,8 @@ void main() {
     expect(p.ready, isTrue); // a wrong answer picks nothing
     await h.tap('Fix it');
     await h.tile(q.answer);
-    await h.settle(700, 6);
+    // the "Therefore…" line (point 14) comes first, ~2.2 s
+    await h.settle(700, 10);
     expect(find.textContaining('A basket of fresh carrots!'), findsOneWidget);
     await h.shot('picked');
     await h.tap('Yay!');

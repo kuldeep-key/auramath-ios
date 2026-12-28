@@ -140,7 +140,8 @@ void main() {
       );
       if (piece == 'roof') await shot('roof-question');
       await tester.tap(find.byKey(ValueKey('tile-${truth.round()}')));
-      await settle(500, piece == 'roof' ? 8 : 7);
+      // the "Therefore…" line (point 14) comes first, ~2.2 s
+      await settle(500, piece == 'roof' ? 13 : 12);
       // "How did you get it?" may come up after a clean answer
       if (find.text('Skip').evaluate().isNotEmpty) {
         await shot('how-did-you');
