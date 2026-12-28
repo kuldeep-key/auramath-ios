@@ -103,7 +103,8 @@ void main() {
       expect(back.toJson(), s.toJson());
       expect(back.next(d), s.next(d));
       expect(TownSkills.startOf(kept), 'B');
-      // a birthday never makes it easier; an age put right starts afresh
+      // a birthday never makes it easier; a grade or age put right starts
+      // from the new start
       expect((TownSkills('D')..restore(kept)).next(d).band, 'D');
       expect((TownSkills('A')..restore(kept)).next(d).band, 'A');
       // nonsense opens as new

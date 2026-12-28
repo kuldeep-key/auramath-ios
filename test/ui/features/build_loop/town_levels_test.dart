@@ -244,9 +244,8 @@ void main() {
     await h.close();
   });
 
-  testWidgets('a child ready for it gets the next band, still on cards', (
-    tester,
-  ) async {
+  testWidgets('a save that climbed above where it started, opened offline: '
+      'back at the start, its answers kept (point 17)', (tester) async {
     final h = TownHarness(tester, 'band-up');
     final going = {'id': 'B02', 'i': 6, 'j': 9, 'stage': 0};
     await h.open(
@@ -256,22 +255,31 @@ void main() {
         going: going,
         skills: [
           for (final id in ['add', 'take', 'compare', 'two-step'])
-            {'id': id, 'from': 'B', 'band': 'C'},
+            {
+              'id': id,
+              'from': 'B',
+              'band': 'C',
+              'recent': [
+                {'clean': false, 'day': '2026-12-16'},
+              ],
+            },
         ],
       ),
-      // the age can't be read: it starts from what it was last time
-      childAge: () async => throw StateError('no internet'),
+      // the grade can't be read: it starts from what it was last time,
+      // and goes no higher
+      childGrade: () async => throw StateError('no internet'),
       now: () => _now,
     );
     await h.settle(500, 4);
     expect(h.flow.band, 'B');
     final def = h.flow.content.piecesOf('B02').first;
-    expect(h.flow.skills.next(def).band, 'C');
+    expect(h.flow.skills.next(def).band, 'B');
+    expect(jsonEncode(h.flow.skills.toJson()), contains('"clean":false'));
     await _carryOn(h);
     final answer = h.flow.session.log.last.answer;
     expect(
       def
-          .band('C')
+          .band('B')
           .sets
           .any((s) => h.flow.ui.stripText.contains('${s.values.first}')),
       isTrue,

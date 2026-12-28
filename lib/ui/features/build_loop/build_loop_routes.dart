@@ -23,7 +23,7 @@ import 'ui/town_screen.dart';
 // grown-ups', to the Family area behind the passcode.
 //
 // For trying things out, as the v5 demo's own links: `?band=A..D` picks
-// the number sets (else the child's age decides), `?start=town` opens a
+// the number sets (else the child's school grade decides), `?start=town` opens a
 // new town with the mayor's house built, and
 // `?day=<seconds>` sets how long a town day lasts (else the grown-up's
 // town time for the child, Settings), and
@@ -112,12 +112,12 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             repository: town,
             childId: deps.account.childId,
             band: const {'A', 'B', 'C', 'D'}.contains(band) ? band : null,
-            childAge: () async {
+            childGrade: () async {
               final id = deps.account.childId;
               for (final c in await deps.family.children()) {
-                if (c.id == id) return c.age;
+                if (c.id == id) return (age: c.age, year: c.schoolYear);
               }
-              return null;
+              return (age: null, year: null);
             },
             startInTown: q['start'] == 'town',
             tryCheck: q['sitecheck'],
