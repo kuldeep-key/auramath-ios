@@ -1,7 +1,8 @@
 import 'town_content.dart';
 
-// How hard the town's questions are, for one child. The age says where a
-// child starts (a band, A to D); from there their own answers move each
+// How hard the town's questions are, for one child. The school grade says
+// where a child starts, and no child goes above it (point 17,
+// D-2026-12-24-19) (a band, A to D); from there their own answers move each
 // kind of question by itself, so a child quick at adding is not held back
 // by comparing. The child is never told, and no grown-up's screen shows
 // it: nothing here is a score to look at (SKL-02, PAR-03).
@@ -36,6 +37,8 @@ String skillOf(String family) => switch (family) {
 String _higher(String a, String b) =>
     bandOrder.indexOf(a) >= bandOrder.indexOf(b) ? a : b;
 
+String _lower(String a, String b) => _higher(a, b) == a ? b : a;
+
 class _Skill {
   _Skill(this.band);
   String band;
@@ -47,11 +50,16 @@ class _Skill {
 }
 
 class TownSkills {
-  TownSkills(this.start, {this.fiveInARow = false});
+  TownSkills(this.start, {String? top, this.fiveInARow = false})
+    : top = top == null ? bandOrder.last : _higher(top, start);
 
-  /// The band the child's age gives. A child is never served below it
+  /// The band the child starts from. A child is never served below it
   /// but for a single easier question.
   final String start;
+
+  /// The highest band a child is ever served: their school grade's
+  /// (point 17), never below [start]. Null: D.
+  final String top;
 
   /// QST-11: in bands A–B, moving up also needs the last [window]
   /// answers all right first time, in a row.
@@ -70,7 +78,8 @@ class TownSkills {
 
   String _skill(PieceDef def) => skillOf(def.band(start).family ?? def.family);
 
-  String _bandOf(_Skill? s) => s == null ? start : _higher(s.band, start);
+  String _bandOf(_Skill? s) =>
+      s == null ? start : _lower(_higher(s.band, start), top);
 
   /// The band [def]'s next question comes from; [gentle]: from its
   /// smaller numbers.
@@ -120,7 +129,7 @@ class TownSkills {
         ? window
         : cleanNeeded;
     if (clean &&
-        i < bandOrder.length - 1 &&
+        i < bandOrder.indexOf(top) &&
         s.recent.length == window &&
         s.recent.where((r) => r.clean).length >= needed &&
         {for (final r in s.recent) r.day}.length >= daysNeeded) {
@@ -156,15 +165,15 @@ class TownSkills {
   static const kinds = ['add', 'take', 'two-step', 'compare'];
 
   /// Where to start, from the welcome basket and how it felt: [step] 1 is
-  /// a band up; -1 is smaller numbers first, never below the age's band.
-  /// Only for kinds nothing is known of yet.
+  /// a band up, never above [top]; -1 is smaller numbers first, never
+  /// below the start. Only for kinds nothing is known of yet.
   void nudge(int step) {
     if (step == 0) return;
     final i = bandOrder.indexOf(start);
     for (final k in kinds) {
       if (_skills.containsKey(k)) continue;
       if (step > 0) {
-        if (i < 0 || i >= bandOrder.length - 1) return;
+        if (i < 0 || i >= bandOrder.indexOf(top)) return;
         _skills[k] = _Skill(bandOrder[i + 1]);
       } else {
         _skills[k] = _Skill(start)..gentle = gentleFor;
@@ -193,17 +202,22 @@ class TownSkills {
   ];
 
   /// Puts back what [toJson] kept; anything that does not read is left
-  /// out, and so is what was worked out from an older age than the child's
-  /// (the grown-up has put the age right since).
+  /// out. A band above [top] (an older save that climbed past the school
+  /// grade) comes back down to it, and one worked out from a higher start
+  /// than the child's (the grade or age put right since) to the start;
+  /// the answers kept with it stay.
   void restore(Object? json) {
     if (json is! List) return;
     for (final j in json.whereType<Map>()) {
-      final id = j['id'], band = j['band'];
-      if (id is! String || !bandOrder.contains(band)) continue;
-      if (bandOrder.indexOf('${j['from']}') > bandOrder.indexOf(start)) {
+      final id = j['id'];
+      var band = j['band'];
+      if (id is! String || band is! String || !bandOrder.contains(band)) {
         continue;
       }
-      final s = _Skill(band as String);
+      if (bandOrder.indexOf('${j['from']}') > bandOrder.indexOf(start)) {
+        band = _lower(band, start);
+      }
+      final s = _Skill(_lower(band, top));
       final recent = j['recent'];
       for (final r in recent is List ? recent.whereType<Map>() : <Map>[]) {
         final clean = r['clean'], day = r['day'];

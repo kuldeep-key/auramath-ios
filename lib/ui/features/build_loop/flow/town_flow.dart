@@ -81,14 +81,15 @@ class TownFlow {
   final TownUi ui;
   final TownContent content;
 
-  /// The band the child's age gives, A–D: where their questions start
+  /// The band the child's school grade gives, A–D: where their questions start
   /// ([skills] moves them from there), and whether answers are cards (A–B)
   /// or typed (C–D).
   final String band;
   final VoidCallback onLeaveTown;
 
-  /// The child's school grade as a band (Grades 1–4 are A–D, from the
-  /// age); null: [band]. The "Tricky one" never goes above it (doc 3).
+  /// The child's school grade as a band (1st–4th grade are A–D, point
+  /// 17); null: [band]. No question, the "Tricky one"'s included, goes
+  /// above it.
   final String? grade;
 
   /// The town is the app's home: leaving it is the grown-ups' way to the
@@ -165,7 +166,11 @@ class TownFlow {
 
   /// How hard each kind of question is for this child. Kept with the town;
   /// told to nobody.
-  late final skills = TownSkills(band, fiveInARow: ui.spec.answerCards);
+  late final skills = TownSkills(
+    band,
+    top: grade ?? band,
+    fiveInARow: ui.spec.answerCards,
+  );
   double safeTop = 0, safeBottom = 0;
 
   bool get tiles => band == 'A' || band == 'B';
