@@ -120,6 +120,40 @@ void main() {
     await h.close();
   });
 
+  testWidgets('the steps after a second miss never say the answer; the '
+      'child types it (points 7 and 15)', (tester) async {
+    final h = await toJobs(tester, 'jobs-steps-no-answer');
+    await h.tap('Sort the post with Ollie');
+    await h.settle(500, 3);
+    final q = h.flow.lastRound!.first;
+    Future<void> give(String v) async {
+      for (final d in v.split('')) {
+        await tester.tap(find.byKey(ValueKey('job-key-$d')));
+      }
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('job-check')));
+      await h.settle(300, 2);
+    }
+
+    await give('999');
+    await give('999');
+    expect(find.textContaining('work it out together'), findsWidgets);
+    final answer = RegExp('= ${q.answer}\\b');
+    // walk every step: none shows the answer
+    for (var k = 0; k < 8; k++) {
+      expect(find.textContaining(answer), findsNothing, reason: 'step $k');
+      if (find.text('Got it').evaluate().isNotEmpty) break;
+      await h.tap('Next');
+    }
+    await h.tap('Got it');
+    // the same question, waiting for the child's own answer
+    expect(find.textContaining('Now you type the answer'), findsWidgets);
+    expect(find.textContaining('Thank you, Mayor!'), findsNothing);
+    await give('${q.answer}');
+    expect(find.textContaining('We worked it out together'), findsWidgets);
+    await h.close();
+  });
+
   testWidgets('pins over today’s jobs: tap one and it starts; a done job '
       'loses its pin', (tester) async {
     final h = TownHarness(tester, 'jobs-pins');

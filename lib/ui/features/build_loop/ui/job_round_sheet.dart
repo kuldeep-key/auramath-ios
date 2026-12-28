@@ -63,7 +63,20 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
   late final _qs = [...widget.questions];
   bool _helped = false;
 
+  /// The worked steps were walked for this question: the child types the
+  /// answer after them.
+  bool _walked = false;
+
   JobQuestion get _q => _qs[_i];
+
+  /// The worked steps as shown: never the answer (points 7 and 15). The
+  /// last step, which says it, is left for the child to type.
+  List<String> get _shown {
+    final s = trickySteps(_q.steps, _q.answer);
+    return s.isNotEmpty
+        ? s
+        : [_q.steps.first.replaceAll(RegExp('= ${_q.answer}\\b'), '= ?')];
+  }
 
   @override
   void initState() {
@@ -120,9 +133,13 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       AuraHaptics.snap();
       final line = _misses == 0
           ? _cheers[(_i + _clean) % _cheers.length]
+          : _walked
+          ? 'That’s it! We worked it out together.'
           : 'You fixed it yourself!';
       if (_misses == 0) {
         _clean++;
+      } else if (_walked) {
+        _together++;
       } else {
         _fixed++;
       }
@@ -158,18 +175,24 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       _step = 0;
       _line = 'Let’s work it out together.';
     });
-    widget.say('Let’s work it out together. ${_q.steps.first}');
+    widget.say('Let’s work it out together. ${_shown.first}');
   }
 
   void _nextStep() {
-    if (_step < _q.steps.length - 1) {
+    if (_step < _shown.length - 1) {
       setState(() => _step++);
-      widget.say(_q.steps[_step]);
+      widget.say(_shown[_step]);
       return;
     }
-    _together++;
-    widget.say('That’s it! We worked it out together.');
-    _nextQuestion();
+    // the last step is the child's: they type the answer
+    const line = 'Now you type the answer.';
+    setState(() {
+      _walked = true;
+      _phase = _Phase.ask;
+      _typed = '';
+      _line = line;
+    });
+    widget.say(line);
   }
 
   void _nextQuestion() {
@@ -195,6 +218,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       final u = _qs[_i].unchained;
       if (!clean && u != null) _qs[_i] = u;
       _helped = false;
+      _walked = false;
       _misses = 0;
       _typed = '';
       _line = null;
@@ -514,14 +538,14 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  q.steps[k],
+                  _shown[k],
                   style: Tk.text(18, weight: FontWeight.w800, height: 1.3),
                 ),
               ),
             ),
           const SizedBox(height: 8),
           TownBtn(
-            _step < q.steps.length - 1 ? 'Next' : 'Got it',
+            _step < _shown.length - 1 ? 'Next' : 'Got it',
             wide: true,
             onTap: _nextStep,
           ),
