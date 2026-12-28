@@ -118,10 +118,12 @@ class ChildSettings {
   /// 5 to 240, or null for no limit.
   static const minuteChoices = [10, 15, 20, 30];
 
-  /// The town's day until a grown-up sets one.
+  /// The town's day until a grown-up sets one: 30 minutes, in two
+  /// sittings with a rest halfway (the v5 demo, which wins over V52-03's
+  /// 15 since 22 Dec).
   static const defaultTownMinutes = 30;
 
-  /// The town lengths the Family area offers, in minutes; the server
-  /// takes 5 to 120, or null for no limit.
-  static const townMinuteChoices = [15, 30, 45, 60];
+  /// The town lengths the Family area offers, in minutes (the demo's 15,
+  /// 20 or 30); the server takes 5 to 120, or null for no limit.
+  static const townMinuteChoices = [15, 20, 30];
 }

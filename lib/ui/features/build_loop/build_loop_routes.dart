@@ -9,6 +9,8 @@ import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
+import '../../core/parts/journey_art.dart' show LookPortrait;
+import 'ui/town_home_screen.dart';
 import 'ui/town_screen.dart';
 
 // DEV SLICE (flag `build_loop`) — the town, Sunny Meadow: the whole v5
@@ -46,7 +48,55 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
   String? guard(BuildContext context, GoRouterState state) =>
       deps.flags.on('build_loop') ? null : Paths.home;
 
+  /// A grown-up's way in: a child's own phone has a grown-up sign in; a
+  /// grown-up's goes to the passcode, and on to the Family area.
+  void grownUps(BuildContext context) => context.go(
+    deps.account.role == Role.device ? Paths.signIn : Paths.grownUps,
+  );
+
+  // the child's own mayor (the look they picked), never the fox: Grandpa
+  // Bramble is the helper, not the mayor
+  Widget mayorFace(double size) {
+    final look = deps.looks.cached(deps.account.childId);
+    return look == null
+        ? Text('🙂', style: TextStyle(fontSize: size * 0.6))
+        : LookPortrait(
+            lookId: look.avatarId,
+            world: look.world,
+            size: size,
+            framed: false,
+          );
+  }
+
   return [
+    GoRoute(
+      path: Paths.townHome,
+      redirect: guard,
+      pageBuilder: (context, state) => MotionPage(
+        key: state.pageKey,
+        arrive: Arrive.fade,
+        child: TownHomeScreen(
+          face: mayorFace,
+          info: () async {
+            final id = deps.account.childId;
+            String? nickname;
+            try {
+              for (final c in await deps.family.children().timeout(
+                const Duration(seconds: 3),
+              )) {
+                if (c.id == id) nickname = c.name;
+              }
+            } on Object {
+              // no name: "Mayor" alone
+            }
+            final kept = await town.load(id, wait: const Duration(seconds: 3));
+            return townHomeInfo(kept.state, nickname: nickname);
+          },
+          onGo: () => context.go(Paths.buildLoop),
+          onGrownUps: () => grownUps(context),
+        ),
+      ),
+    ),
     GoRoute(
       path: Paths.buildLoop,
       redirect: guard,
@@ -70,6 +120,15 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             },
             startInTown: q['start'] == 'town',
             tryCheck: q['sitecheck'],
+            // two sittings, with a rest halfway, unless a length is
+            // being tried out
+            restHalfway: day == null,
+            morningJobs: true,
+            buyLand: true,
+            firstDay: true,
+            // the demo's mayor maker: today's look picker, after the welcome
+            onPickLook: () => context.push(Paths.avatar),
+            mayorFace: mayorFace,
             dayLength: day == null
                 ? const Duration(minutes: ChildSettings.defaultTownMinutes)
                 : Duration(seconds: day),
@@ -101,9 +160,7 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             // a child's own phone has a grown-up sign in; a grown-up's
             // goes to the passcode, and from there straight to the Family
             // area (its ✕ goes on to the other children)
-            onHome: () => context.go(
-              deps.account.role == Role.device ? Paths.signIn : Paths.grownUps,
-            ),
+            onHome: () => grownUps(context),
           ),
         );
       },

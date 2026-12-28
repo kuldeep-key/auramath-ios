@@ -150,7 +150,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             PlayIconButton(
-              icon: Icons.lock_rounded,
+              // never a padlock on a child's screen (BAN-05)
+              icon: Icons.supervisor_account_rounded,
               tooltip: l.kidForGrownUps,
               onPressed: () => context.go(grownUps),
             ),

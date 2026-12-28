@@ -29,37 +29,35 @@ class LessonTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // the kit's step dots: one pill a piece, green once built, the one
+    // being built with a dark ring
     final dots = <Widget>[];
     Widget dot(Color c, {bool ring = false}) => AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      width: 14,
-      height: 14,
-      margin: const EdgeInsets.only(left: 8),
+      width: 24,
+      height: 8,
+      margin: const EdgeInsets.only(right: 6),
       decoration: BoxDecoration(
         color: c,
-        shape: BoxShape.circle,
-        boxShadow: ring
-            ? const [BoxShadow(color: Color(0xFFCFDDFF), spreadRadius: 3)]
-            : null,
+        borderRadius: BorderRadius.circular(4),
+        border: ring ? Border.all(color: Fv.leafLip, width: 2) : null,
       ),
     );
     Widget cart(bool now, bool done) => Container(
       width: 22,
-      height: 22,
-      margin: const EdgeInsets.only(left: 8),
+      height: 18,
+      margin: const EdgeInsets.only(right: 6),
       decoration: BoxDecoration(
         color: now
-            ? const Color(0xFFDCE7FF)
+            ? Fv.butterSoft
             : done
-            ? const Color(0xFFCFE9C2)
-            : Tk.line,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: now
-            ? const [BoxShadow(color: Color(0xFFCFDDFF), spreadRadius: 3)]
-            : null,
+            ? Fv.leafSoft
+            : Fv.creamEdge,
+        borderRadius: BorderRadius.circular(6),
+        border: now ? Border.all(color: Fv.leafLip, width: 2) : null,
       ),
       alignment: Alignment.center,
-      child: const Text('🛒', style: TextStyle(fontSize: 13, height: 1)),
+      child: const Text('🛒', style: TextStyle(fontSize: 11, height: 1)),
     );
     for (var n = 0; n < ui.topCount; n++) {
       if (ui.topCart == n) {
@@ -67,71 +65,57 @@ class LessonTopBar extends StatelessWidget {
       }
       dots.add(
         n < ui.topNow
-            ? dot(const Color(0xFF74BB55))
+            ? dot(Fv.leaf)
             : n == ui.topNow && !ui.topCartNow
-            ? dot(Tk.blueLip, ring: true)
-            : dot(Tk.line),
+            ? dot(Fv.leaf, ring: true)
+            : dot(Fv.creamLipStrong),
       );
     }
     return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(color: Color(0x1423263A), offset: Offset(0, 4)),
-          BoxShadow(
-            color: Color(0x1423263A),
-            offset: Offset(0, 8),
-            blurRadius: 18,
-          ),
-        ],
+        gradient: Fv.cardFace,
+        borderRadius: BorderRadius.circular(Fv.rControl),
+        boxShadow: Fv.cardShadow,
       ),
       child: Row(
         children: [
-          if (ui.onBack != null)
-            Transform.translate(
-              offset: const Offset(-8, 0),
-              child: Semantics(
-                button: true,
-                label: 'Back to town',
-                child: GestureDetector(
-                  onTap: ui.onBack,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0F3FA),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      '‹',
-                      style: Tk.text(28, weight: FontWeight.w900, height: 1),
-                    ),
+          if (ui.onBack != null) ...[
+            BackKey(
+              key: const ValueKey('lesson-back'),
+              onTap: ui.onBack,
+              label: 'Back to town',
+            ),
+            const SizedBox(width: 12),
+          ] else
+            const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [...previous, ?current],
+                  ),
+                  child: Text(
+                    ui.topTitle,
+                    key: ValueKey(ui.topTitle),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Fv.heading,
                   ),
                 ),
-              ),
-            ),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.centerLeft,
-                children: [...previous, ?current],
-              ),
-              child: Text(
-                ui.topTitle,
-                key: ValueKey(ui.topTitle),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Tk.text(20, weight: FontWeight.w900),
-              ),
+                if (dots.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(children: dots),
+                ],
+              ],
             ),
           ),
-          ...dots,
         ],
       ),
     );
@@ -140,9 +124,9 @@ class LessonTopBar extends StatelessWidget {
 
 // ── bar plate ──
 
-const _barA = Color(0xFFFFC531);
-const _barB = Color(0xFF8FB7FF);
-const _barW = Color(0xFF7AD08A);
+const _barA = Fv.barFirst;
+const _barB = Fv.barSecond;
+const _barW = Fv.barWhole;
 const _barD = Color(0xFFC9B2F2);
 
 Widget _barLabel(String s, {double size = 17}) => FittedBox(
@@ -163,11 +147,11 @@ Widget _qm({double top = 0}) => Transform.translate(
     width: 30,
     height: 30,
     decoration: const BoxDecoration(
-      color: Colors.white,
+      color: Fv.creamHi,
       shape: BoxShape.circle,
       boxShadow: [
         BoxShadow(
-          color: Color(0x2E23263A),
+          color: Color(0x2E4A3016),
           offset: Offset(0, 2),
           blurRadius: 6,
         ),
@@ -176,7 +160,7 @@ Widget _qm({double top = 0}) => Transform.translate(
     alignment: Alignment.center,
     child: Text(
       '?',
-      style: Tk.text(20, weight: FontWeight.w900, color: Tk.blueLip, height: 1),
+      style: Tk.text(20, weight: FontWeight.w900, color: Fv.leafLip, height: 1),
     ),
   ),
 );
@@ -277,7 +261,7 @@ class BarPlate extends StatelessWidget {
     final bars = Container(
       height: _barH + 3,
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFC9CEDA), width: 3)),
+        border: Border(bottom: BorderSide(color: Fv.creamLipStrong, width: 3)),
       ),
       child: cols,
     );
@@ -322,8 +306,8 @@ class BarPlate extends StatelessWidget {
     final line = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: done ? const Color(0xFFEAF7E3) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: done ? Fv.leafSoft : Fv.creamHi,
+        borderRadius: BorderRadius.circular(Fv.rMark + 4),
       ),
       alignment: Alignment.center,
       child: FittedBox(
@@ -335,16 +319,11 @@ class BarPlate extends StatelessWidget {
         ),
       ),
     );
-    final decoration = BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x1A23263A),
-          offset: Offset(0, 4),
-          blurRadius: 14,
-        ),
-      ],
+    // the kit's picture card: the bars on a cream card on its lip
+    const decoration = BoxDecoration(
+      gradient: Fv.cardFace,
+      borderRadius: BorderRadius.all(Radius.circular(Fv.rControl)),
+      boxShadow: Fv.cardShadow,
     );
     return Container(
       // with the key showing, room for its labels in full
@@ -418,7 +397,7 @@ class BarPlate extends StatelessWidget {
         width: 46,
         height: 124,
         child: DashedBorder(
-          color: const Color(0xFF9AA3B8),
+          color: Fv.line,
           radius: 10,
           openTop: true,
           child: Align(alignment: Alignment.topCenter, child: _qm(top: -14)),
@@ -452,13 +431,13 @@ class BarPlate extends StatelessWidget {
                 bottom: lo,
                 height: math.max(6.0, math.min(_barH, hi) - lo),
                 child: DashedBorder(
-                  color: const Color(0xFFE0A100),
+                  color: Fv.amberLine,
                   radius: 12,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: e > i
                           ? const Color(0x4D7AD08A)
-                          : const Color(0x99FFE08A),
+                          : const Color(0x99FFD45E),
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
@@ -518,7 +497,7 @@ class BarPlate extends StatelessWidget {
     Widget seg(Seg e) {
       final h = math.max(14.0, e.v * o);
       final dashed = e.open
-          ? const Color(0xFF9AA3B8)
+          ? Fv.line
           : e.cls == 'd dgap'
           ? const Color(0xFF9B7FE0)
           : null;
@@ -533,7 +512,7 @@ class BarPlate extends StatelessWidget {
             ? const CustomPaint(painter: _Stripes(), child: SizedBox.expand())
             : ColoredBox(
                 color: e.open
-                    ? const Color(0x99FFFFFF)
+                    ? const Color(0x99FFFAF0)
                     : switch (e.cls) {
                         'a' => _barA,
                         'b' || 'b same' => _barB,
@@ -766,18 +745,15 @@ class _LessonPanelState extends State<LessonPanel> {
         DateTime.now().difference(ui.panelClosedAt).inMilliseconds > 300;
     _wasOn = ui.panelOn;
     final swap = Duration(milliseconds: outOfSight ? 0 : 220);
+    // the kit's question sheet: it floats 8 pt from both sides and the
+    // bottom, all four corners round
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, safeBottom + 12),
+      margin: EdgeInsets.fromLTRB(8, 0, 8, safeBottom > 0 ? safeBottom : 8),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1F23263A),
-            offset: Offset(0, -10),
-            blurRadius: 30,
-          ),
-        ],
+        gradient: Fv.sheetFace,
+        borderRadius: BorderRadius.all(Radius.circular(Fv.rSheet)),
+        boxShadow: Fv.sheetShadow,
       ),
       child: SingleChildScrollView(
         physics: const ClampingScrollPhysics(),
@@ -846,30 +822,37 @@ class _Frame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Tk.text(small ? 19 : 22, height: 1.2);
+    final style = small ? Fv.questionSmall : Fv.question;
     final filled = value != null;
-    final blank = Container(
-      constraints: BoxConstraints(minWidth: small ? 52 : 64),
-      height: small ? 40 : 48,
+    // the kit's answer blank: empty, then right (green with a tick)
+    final blank = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      constraints: BoxConstraints(minWidth: small ? 48 : 56),
+      height: small ? 38 : 44,
       margin: EdgeInsets.symmetric(horizontal: small ? 2 : 4),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: filled ? const Color(0xFFEAF7E3) : null,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: filled ? const Color(0xFF74BB55) : Tk.blueLip,
-          width: 3,
-        ),
+        color: filled ? Fv.leafSoft : Fv.creamHi,
+        borderRadius: BorderRadius.circular(Fv.rMark + 4),
+        border: Border.all(color: filled ? Fv.leafRing : Fv.leafLip, width: 2),
       ),
       alignment: Alignment.center,
-      child: Text(
-        filled ? '$value' : '?',
-        style: Tk.text(
-          small ? 19 : 22,
-          weight: FontWeight.w900,
-          color: filled ? Tk.ink : Tk.blueLip,
-          height: 1,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            filled ? '$value' : '?',
+            style: style.copyWith(
+              fontWeight: FontWeight.w900,
+              color: filled ? Fv.leafLip : Fv.ink2,
+              height: 1,
+            ),
+          ),
+          if (filled) ...[
+            const SizedBox(width: 4),
+            const Icon(Icons.check_rounded, size: 18, color: Fv.leafLip),
+          ],
+        ],
       ),
     );
     return Wrap(
@@ -897,41 +880,29 @@ class _Coach extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    // the kit's hint card: butter-soft, words at full width
     padding: small
-        ? const EdgeInsets.fromLTRB(8, 6, 8, 6)
-        : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        ? const EdgeInsets.fromLTRB(12, 8, 8, 8)
+        : const EdgeInsets.fromLTRB(14, 10, 10, 10),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF6E6),
-      borderRadius: BorderRadius.circular(20),
+      color: Fv.butterSoft,
+      borderRadius: BorderRadius.circular(Fv.rControl),
     ),
     child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: small ? 30 : 40,
-          height: small ? 30 : 40,
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFE3C2),
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            '🦊',
-            style: TextStyle(fontSize: small ? 18 : 24, height: 1.1),
-          ),
-        ),
-        SizedBox(width: small ? 8 : 10),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              _nbsp(text),
-              style: Tk.text(small ? 15 : 18, height: small ? 1.25 : 1.3),
+          child: Text(
+            _nbsp(text),
+            style: Fv.heading.copyWith(
+              fontSize: small ? 15 : 17,
+              height: small ? 1.25 : 1.3,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ),
         SizedBox(width: small ? 8 : 10),
-        SpeakKey(onTap: onSpeak, size: small ? 38 : 44),
+        SpeakKey(onTap: onSpeak, size: small ? 40 : 44),
       ],
     ),
   );
@@ -952,7 +923,7 @@ class _StripState extends State<_Strip> {
   int _seq = -1;
   int? _lit;
   Timer? _timer;
-  late List<(String, bool)> _words; // word, is a key word
+  late List<(String, int)> _words; // word, its bar (0, 1, 2; -1 none)
 
   /// The app's voice, when it can say that a line's clip has started and
   /// how long it is: the words are then lit in step with the sound.
@@ -1000,17 +971,23 @@ class _StripState extends State<_Strip> {
 
   void _parse() {
     final text = widget.ui.stripText;
-    final marked = List<bool>.filled(text.length, false);
-    final keys = widget.ui.stripWords.where((k) => k.isNotEmpty).toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
-    for (final k in keys) {
+    // the words come first bar, second bar, then the whole
+    final all = widget.ui.stripWords;
+    int cls(int i) =>
+        i >= 2 || (all.length >= 3 && i == all.length - 1) ? 2 : i;
+    final marked = List<int>.filled(text.length, -1);
+    final keys = [
+      for (var i = 0; i < all.length; i++)
+        if (all[i].isNotEmpty) (all[i], cls(i)),
+    ]..sort((a, b) => b.$1.length.compareTo(a.$1.length));
+    for (final (k, c) in keys) {
       final m = RegExp(
         '\\b${RegExp.escape(k)}\\b',
         caseSensitive: false,
       ).firstMatch(text);
       if (m == null) continue;
-      if (marked.sublist(m.start, m.end).any((e) => e)) continue;
-      marked.fillRange(m.start, m.end, true);
+      if (marked.sublist(m.start, m.end).any((e) => e >= 0)) continue;
+      marked.fillRange(m.start, m.end, c);
     }
     _words = [
       for (final m in RegExp(r'\S+').allMatches(text)) (m[0]!, marked[m.start]),
@@ -1122,35 +1099,29 @@ class _StripState extends State<_Strip> {
   Widget build(BuildContext context) {
     final small = widget.small;
     final size = small ? 20.0 : 22.0;
+    Color? mark(int cls) => switch (cls) {
+      0 => Fv.markFirst,
+      1 => Fv.markSecond,
+      2 => Fv.markWhole,
+      _ => null,
+    };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Pressable(
-          onTap: _read,
-          semanticLabel: 'Read it to me',
-          builder: (context, down) => AnimatedScale(
-            scale: _lit != null || _waiting ? 1.06 : 1,
-            duration: const Duration(milliseconds: 400),
-            child: Container(
-              width: small ? 58 : 64,
-              height: small ? 58 : 64,
-              margin: const EdgeInsets.only(bottom: 5),
-              decoration: BoxDecoration(
-                color: Tk.blue,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(color: Tk.blueLip, offset: Offset(0, down ? 1 : 5)),
-                ],
-              ),
-              child: const Icon(
-                Icons.volume_up_rounded,
-                color: Colors.white,
-                size: 34,
-              ),
-            ),
+        // the question speaker: the one green control beside a main button
+        AnimatedScale(
+          scale: _lit != null || _waiting ? 1.06 : 1,
+          duration: const Duration(milliseconds: 400),
+          child: TownIconBtn(
+            onTap: _read,
+            green: _lit == null && !_waiting,
+            lit: _lit != null || _waiting,
+            size: small ? 48 : 64,
+            label: 'Read it to me',
+            child: Icon(Icons.volume_up_rounded, size: small ? 26 : 34),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(
           child: Text.rich(
             TextSpan(
@@ -1158,21 +1129,21 @@ class _StripState extends State<_Strip> {
                 for (var i = 0; i < _words.length; i++) ...[
                   TextSpan(
                     text: _words[i].$1,
-                    style:
-                        Tk.text(
-                          size,
-                          color: _words[i].$2 ? Tk.blueLip : Tk.ink,
-                        ).copyWith(
-                          backgroundColor: _lit == i
-                              ? const Color(0xFFDCE7FF)
-                              : null,
-                        ),
+                    style: TextStyle(
+                      // the word being read is lit butter; a bar's word
+                      // sits on its bar's mark
+                      backgroundColor: _lit == i
+                          ? Fv.butterTop
+                          : mark(_words[i].$2),
+                    ),
                   ),
                   if (i < _words.length - 1) const TextSpan(text: ' '),
                 ],
               ],
             ),
-            style: Tk.text(size, height: (small ? 27 : 30) / size),
+            style: (small ? Fv.questionSmall : Fv.question).copyWith(
+              height: (small ? 27 : 30) / size,
+            ),
           ),
         ),
       ],
@@ -1226,25 +1197,21 @@ class _TileState extends State<_Tile> {
           });
         },
         child: Transform.translate(
-          offset: Offset(0, pressed ? 4 : 0),
+          offset: Offset(0, pressed ? 3 : 0),
           child: Container(
             height: (widget.small ? 60.0 : 72.0) + (widget.big ? 16 : 0),
-            margin: const EdgeInsets.only(bottom: 5),
+            margin: const EdgeInsets.only(bottom: 4),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: pressed
-                    ? Tk.blue
-                    : widget.last
-                    ? const Color(0xFF9AA3B8)
-                    : Tk.line,
-                width: pressed || widget.last ? 3 : 2,
-              ),
+              gradient: pressed ? Fv.butterFace : Fv.cardFace,
+              borderRadius: BorderRadius.circular(Fv.rKey),
+              // the last answer tried: a ring to look at again
+              border: widget.last && !pressed
+                  ? Border.all(color: Fv.amberLine, width: 2)
+                  : null,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFFD5DAE4),
-                  offset: Offset(0, pressed ? 1 : 5),
+                  color: pressed ? Fv.butterLip : Fv.creamLipStrong,
+                  offset: Offset(0, pressed ? 1 : 4),
                 ),
               ],
             ),
@@ -1260,13 +1227,17 @@ class _TileState extends State<_Tile> {
                       if (widget.unit.isNotEmpty)
                         TextSpan(
                           text: ' ${widget.unit}',
-                          style: Tk.text(20, height: 1),
+                          style: Fv.label.copyWith(
+                            fontSize: 20,
+                            height: 1,
+                            color: Fv.ink2,
+                          ),
                         ),
                     ],
                   ),
-                  style: Tk.text(
-                    (widget.small ? 26.0 : 28.0) + (widget.big ? 8 : 0),
-                    weight: FontWeight.w900,
+                  style: Fv.key.copyWith(
+                    fontSize:
+                        (widget.small ? 26.0 : 28.0) + (widget.big ? 8 : 0),
                     height: 1,
                   ),
                 ),
@@ -1279,27 +1250,122 @@ class _TileState extends State<_Tile> {
   }
 }
 
+/// A quiet way on under the answers: the kit's Help key (a hand and the
+/// word, green words on cream), or a plain word ("Skip").
 class _Quiet extends StatelessWidget {
   const _Quiet(this.label, this.onTap);
   final String label;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: Tk.text(18, weight: FontWeight.w900, color: Tk.blueLip),
+  Widget build(BuildContext context) {
+    final help = label.contains('Help');
+    final text = help ? 'Help' : label;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: _PadKey(
+          onTap: onTap,
+          width: 120,
+          label: help ? 'Help me' : label,
+          fg: Fv.leafLip,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (help) ...[
+                const Icon(Icons.back_hand_rounded, size: 20),
+                const SizedBox(width: 6),
+              ],
+              Text(text, style: Fv.label),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// One key of the kit's number pad: cream on its lip, butter while the
+/// finger is down, off while the fox speaks or a piece is being built.
+class _PadKey extends StatefulWidget {
+  const _PadKey({
+    super.key,
+    required this.onTap,
+    required this.child,
+    required this.label,
+    this.width,
+    this.height = 46,
+    this.fg = Fv.ink,
+  });
+  final VoidCallback? onTap;
+  final Widget child;
+  final String label;
+  final double? width;
+  final double height;
+  final Color fg;
+
+  @override
+  State<_PadKey> createState() => _PadKeyState();
+}
+
+class _PadKeyState extends State<_PadKey> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onTap != null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: on ? (_) => setState(() => _down = true) : null,
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: on
+            ? () {
+                HapticFeedback.selectionClick();
+                widget.onTap!();
+              }
+            : null,
+        child: Transform.translate(
+          offset: Offset(0, _down ? 3 : 0),
+          child: Container(
+            width: widget.width,
+            height: widget.height - 4,
+            margin: EdgeInsets.only(bottom: _down ? 1 : 4),
+            decoration: BoxDecoration(
+              gradient: !on
+                  ? null
+                  : _down
+                  ? Fv.butterFace
+                  : Fv.cardFace,
+              color: on ? null : Fv.creamEdge,
+              borderRadius: BorderRadius.circular(Fv.rKey),
+              boxShadow: on
+                  ? [
+                      BoxShadow(
+                        color: _down ? Fv.butterLip : Fv.creamLipStrong,
+                        offset: Offset(0, _down ? 1 : 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: IconTheme.merge(
+              data: IconThemeData(color: on ? widget.fg : Fv.ink3),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: on ? widget.fg : Fv.ink3),
+                child: widget.child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Controls extends StatelessWidget {
@@ -1353,40 +1419,38 @@ class _Controls extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Slot(c, ui.biggerKeys),
-            const SizedBox(height: 1),
-            _Quiet('✋ Help me', c.onHelp),
-          ],
+          children: [_Slot(c, ui.biggerKeys)],
         );
       case WideCtrls():
         return TownBtn(c.label, onTap: c.onTap, wide: true);
       case StepCtrls():
+        // the kit's worked steps: they appear one at a time, each under
+        // the last; the one now on a butter mark, the ones before quiet
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < c.steps.length; i++)
+            for (var i = 0; i <= c.now && i < c.steps.length; i++)
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
-                margin: EdgeInsets.only(bottom: small ? 1 : 4),
+                margin: EdgeInsets.only(bottom: small ? 2 : 4),
                 padding: small
-                    ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
-                    : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
+                    : const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: i == c.now ? const Color(0xFFE6EFFF) : null,
-                  borderRadius: BorderRadius.circular(12),
+                  color: i == c.now ? Fv.butterSoft : null,
+                  borderRadius: BorderRadius.circular(Fv.rKey),
                 ),
                 child: Text(
                   _nbsp(c.steps[i]),
-                  style: Tk.text(
-                    small ? 16 : 18,
-                    color: i > c.now ? const Color(0xFFA3A9B8) : Tk.ink,
+                  style: (small ? Fv.questionSmall : Fv.question).copyWith(
+                    fontSize: small ? 16 : 18,
+                    color: i == c.now ? Fv.ink : Fv.ink2,
                     height: small ? 1.22 : 1.3,
                   ),
                 ),
               ),
-            SizedBox(height: small ? 5 : 6),
+            SizedBox(height: small ? 6 : 8),
             TownBtn(c.label, onTap: c.onNext, wide: true),
           ],
         );
@@ -1498,71 +1562,135 @@ class _Slot extends StatefulWidget {
 }
 
 class _SlotState extends State<_Slot> {
-  late final _text = TextEditingController(
-    text: widget.c.start == null ? '' : '${widget.c.start}',
-  );
+  late String _typed = widget.c.start == null ? '' : '${widget.c.start}';
 
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
+  /// Up to four digits: the kit's number pad never takes more.
+  void _key(String d) {
+    if (_typed.length >= 4) return;
+    if (_typed.isEmpty && d == '0') return;
+    setState(() => _typed += d);
+    widget.c.onType(int.parse(_typed));
+  }
+
+  void _rub() {
+    if (_typed.isEmpty) return;
+    setState(() => _typed = _typed.substring(0, _typed.length - 1));
+    widget.c.onType(_typed.isEmpty ? null : int.parse(_typed));
   }
 
   @override
   Widget build(BuildContext context) {
-    final has = _text.text.isNotEmpty;
-    return Row(
+    final has = _typed.isNotEmpty;
+    final big = widget.big;
+    final keyH = big ? 56.0 : 46.0;
+    Widget digit(String d) => Expanded(
+      child: _PadKey(
+        key: ValueKey('pad-$d'),
+        onTap: () => _key(d),
+        label: d,
+        height: keyH,
+        child: Text(d, style: Fv.key.copyWith(height: 1)),
+      ),
+    );
+    Widget row(List<Widget> keys) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          for (var i = 0; i < keys.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            keys[i],
+          ],
+        ],
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Container(
-            height: widget.big ? 88 : 72,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Tk.blueLip, width: 3),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    label: 'Your answer in ${widget.c.unit}',
-                    child: TextField(
-                      controller: _text,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      style: Tk.text(
-                        widget.big ? 38 : 30,
-                        weight: FontWeight.w900,
-                      ),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        isCollapsed: true,
-                      ),
-                      onChanged: (v) {
-                        setState(() {});
-                        widget.c.onType(v.isEmpty ? null : int.parse(v));
-                      },
+        Row(
+          children: [
+            // the kit's answer box: what is typed, big, with its unit
+            Expanded(
+              child: Semantics(
+                label: 'Your answer in ${widget.c.unit}',
+                value: _typed,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  height: big ? 72 : 64,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: Fv.creamHi,
+                    borderRadius: BorderRadius.circular(Fv.rControl),
+                    border: Border.all(
+                      color: has ? Fv.leaf : Fv.leafLip,
+                      width: 2.5,
                     ),
                   ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        has ? _typed : '?',
+                        style: Fv.answer.copyWith(
+                          color: has ? Fv.ink : Fv.ink2,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (has && widget.c.unit.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          widget.c.unit,
+                          style: Fv.heading.copyWith(color: Fv.ink2),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                Text(widget.c.unit, style: Tk.text(22, color: Tk.muted)),
-              ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            TownBtn(
+              widget.c.go,
+              minHeight: big ? 72 : 64,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              onTap: has ? () => widget.c.onBuild(int.parse(_typed)) : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        row([digit('1'), digit('2'), digit('3')]),
+        row([digit('4'), digit('5'), digit('6')]),
+        row([digit('7'), digit('8'), digit('9')]),
+        row([
+          Expanded(
+            child: _PadKey(
+              onTap: widget.c.onHelp,
+              label: 'Help me',
+              height: keyH,
+              fg: Fv.leafLip,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.back_hand_rounded, size: 20),
+                  const SizedBox(width: 6),
+                  Text('Help', style: Fv.label),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Opacity(
-          opacity: has ? 1 : 0.55,
-          child: TownBtn(
-            widget.c.go,
-            minHeight: widget.big ? 88 : 72,
-            onTap: has ? () => widget.c.onBuild(int.parse(_text.text)) : null,
+          const SizedBox(width: 8),
+          digit('0'),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _PadKey(
+              key: const ValueKey('pad-rub'),
+              onTap: has ? _rub : null,
+              label: 'Rub out',
+              height: keyH,
+              child: const Icon(Icons.backspace_rounded, size: 24),
+            ),
           ),
-        ),
+        ]),
       ],
     );
   }

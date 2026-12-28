@@ -7,7 +7,7 @@ import '../../../../routing/paths.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/ribbon.dart';
-import '../../../core/theme/tokens.dart';
+import '../../../core/theme/farm_valley.dart';
 import 'play_message.dart';
 
 /// The child confirms the phone is theirs. Figma: IsThisYou (644:205).
@@ -30,7 +30,7 @@ class IsThisYouScreen extends StatelessWidget {
       art: const ExcludeSemantics(child: Burst(child: Portrait(size: 170))),
       title: l.pairIsThisYou,
       line: name,
-      lineStyle: AuraText.playName,
+      lineStyle: Fv.title.copyWith(fontSize: 32, height: 38 / 32),
       buttons: [
         AuraButton(
           label: l.pairYesMe,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/services/sound_effects.dart';
 import '../motion/motion.dart';
+import '../theme/farm_valley.dart';
 import '../theme/tokens.dart';
 
 enum AuraButtonColor {
@@ -74,33 +75,33 @@ class _AuraButtonState extends State<AuraButton> {
     AuraButtonColor.yellow => (
       top: AuraColors.yellowTop,
       bottom: AuraColors.yellowBottom,
-      edge: AuraColors.navy,
-      glare: 0.35,
+      edge: AuraColors.yellowLip,
+      glare: 0.0,
       fg: AuraColors.buttonYellowText,
       labelShadow: false,
     ),
     AuraButtonColor.blue => (
       top: AuraColors.blueTop,
-      bottom: AuraColors.blueLip,
-      edge: AuraColors.navy,
-      glare: 0.35,
-      fg: AuraColors.white,
-      labelShadow: true,
+      bottom: AuraColors.blue,
+      edge: AuraColors.blueLip,
+      glare: 0.0,
+      fg: Fv.cream,
+      labelShadow: false,
     ),
     AuraButtonColor.coral => const (
-      top: Color(0xFFFF9579),
+      top: Color(0xFFB8442F),
       bottom: AuraColors.coral,
-      edge: AuraColors.navy,
-      glare: 0.4,
-      fg: AuraColors.yellowFg,
+      edge: Color(0xFF7A2416),
+      glare: 0.0,
+      fg: Fv.cream,
       labelShadow: false,
     ),
     AuraButtonColor.white => (
       top: AuraColors.white,
-      bottom: AuraColors.whiteBottom,
-      edge: AuraColors.navy,
-      glare: 0.9,
-      fg: AuraColors.navy,
+      bottom: Fv.cream,
+      edge: Fv.creamLipStrong,
+      glare: 0.0,
+      fg: Fv.ink,
       labelShadow: false,
     ),
   };
@@ -109,8 +110,10 @@ class _AuraButtonState extends State<AuraButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final look = enabled ? _look : _disabled;
-    final lip = _down ? 2.0 : 6.0;
-    const inner = BorderRadius.all(Radius.circular(AuraRadii.button - 3));
+    // the farm valley kit: the face sinks onto its lip, which shrinks to
+    // 1 pt; no outline, no glare
+    final lip = _down ? 1.0 : 4.0;
+    const inner = BorderRadius.all(Radius.circular(AuraRadii.button));
     final shadow = look.labelShadow
         ? const [Shadow(color: AuraColors.navy, offset: Offset(0, 2))]
         : null;
@@ -131,7 +134,7 @@ class _AuraButtonState extends State<AuraButton> {
               }
             : null,
         child: Opacity(
-          opacity: enabled ? 1 : 0.55,
+          opacity: 1,
           // pressed: sinks onto its lip and shrinks a little, then springs
           // back (the prototype's .btn:active)
           child: AnimatedScale(
@@ -140,11 +143,10 @@ class _AuraButtonState extends State<AuraButton> {
             curve: AuraCurves.spring,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              margin: EdgeInsets.only(top: 6 - lip),
+              margin: EdgeInsets.only(top: 4 - lip),
               constraints: const BoxConstraints(minHeight: 64, minWidth: 140),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AuraRadii.button),
-                border: Border.all(color: look.edge, width: 3),
                 boxShadow: [
                   BoxShadow(color: look.edge, offset: Offset(0, lip)),
                 ],
@@ -175,14 +177,6 @@ class _AuraButtonState extends State<AuraButton> {
                           ),
                         ),
                       ),
-                    // the dark band inside the bottom edge
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 5,
-                      child: ColoredBox(color: AuraColors.buttonInnerShade),
-                    ),
                     if (widget.iconAbove && widget.icon != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(
@@ -202,7 +196,7 @@ class _AuraButtonState extends State<AuraButton> {
                             Text(
                               widget.label,
                               textAlign: TextAlign.center,
-                              style: AuraText.button.copyWith(
+                              style: Fv.button.copyWith(
                                 color: look.fg,
                                 shadows: shadow,
                               ),
@@ -228,7 +222,7 @@ class _AuraButtonState extends State<AuraButton> {
                               child: Text(
                                 widget.label,
                                 textAlign: TextAlign.center,
-                                style: AuraText.button.copyWith(
+                                style: Fv.button.copyWith(
                                   color: look.fg,
                                   shadows: shadow,
                                 ),

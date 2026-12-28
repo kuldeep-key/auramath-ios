@@ -38,7 +38,9 @@ abstract final class TownColors {
   static const berry = Color(0xFFE86A92);
   static const plum = Color(0xFFA77BD0);
   static const ink = Color(0xFF23263A);
-  static const white = Color(0xFFFFFFFF);
+  // matte clay: the lightest the town goes is warm cream, never pure white
+  // (J9 R2)
+  static const white = Color(0xFFFFFAF0);
   static const blueprint = Color(0xFF5B8DEF);
   static const blueprintStroke = Color(0xFF3D73DB);
   static const sand = Color(0xFFE3CCA2);

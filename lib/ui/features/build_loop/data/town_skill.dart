@@ -126,6 +126,26 @@ class TownSkills {
     }
   }
 
+  /// The kinds of question a child is followed on.
+  static const kinds = ['add', 'take', 'two-step', 'compare'];
+
+  /// Where to start, from the welcome basket and how it felt: [step] 1 is
+  /// a band up; -1 is smaller numbers first, never below the age's band.
+  /// Only for kinds nothing is known of yet.
+  void nudge(int step) {
+    if (step == 0) return;
+    final i = bandOrder.indexOf(start);
+    for (final k in kinds) {
+      if (_skills.containsKey(k)) continue;
+      if (step > 0) {
+        if (i < 0 || i >= bandOrder.length - 1) return;
+        _skills[k] = _Skill(bandOrder[i + 1]);
+      } else {
+        _skills[k] = _Skill(start)..gentle = gentleFor;
+      }
+    }
+  }
+
   /// Anything is known of this child yet.
   bool get any => _skills.isNotEmpty;
 

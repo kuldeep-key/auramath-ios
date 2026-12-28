@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
+import 'package:auramath/ui/features/build_loop/ui/lesson_panel.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
@@ -18,6 +21,7 @@ Future<TownRepository> _kept({
   required List<String> done,
   Map<String, Object?>? going,
   List<Map<String, Object?>> skills = const [],
+  int seeds = 0,
 }) async {
   final store = MemoryKeyStore();
   await store.write(
@@ -26,6 +30,7 @@ Future<TownRepository> _kept({
       'v': 1,
       'savedAt': 1,
       'introSeen': true,
+      'seeds': seeds,
       'house': {
         'walls': 3,
         'roof': 5,
@@ -93,6 +98,65 @@ void main() {
     expect(h.flow.canPlace(h.flow.content.item('B06')), isFalse);
     expect(h.flow.firstBefore('R2'), 'Barn');
     await h.tap('Yay!');
+    await h.close();
+  });
+
+  testWidgets('bought land: for sale, coins and Benny’s three questions', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'land-buy');
+    await h.open(
+      repository: await _kept(done: ['B01', 'B02', 'B03'], seeds: 30),
+      now: () => _now,
+      buyLand: true,
+    );
+    await h.settle(500, 4);
+    // its turn has come, but it is not the child's until bought
+    expect(h.flow.state.explored, {'R0'});
+    expect(h.flow.forSale, {'R1'});
+    unawaited(h.flow.tapSignOf('R1'));
+    await h.settle(500, 3);
+    expect(find.textContaining('Benny has 3 tricky questions'), findsOneWidget);
+    // never the price or the coins as a number (BLD-10)
+    expect(find.textContaining('25'), findsNothing);
+    await h.tap('Buy it!');
+    await h.settle(500, 3);
+    for (var i = 0; i < 3; i++) {
+      final q = h.flow.lastRound![i];
+      for (final d in '${q.answer}'.split('')) {
+        await tester.tap(find.byKey(ValueKey('job-key-$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('job-check')));
+      await h.settle(600, 4);
+    }
+    await h.tap('Tick it off');
+    await h.settle(700, 6);
+    expect(
+      find.textContaining('Meadow Fields is yours, Mayor!'),
+      findsOneWidget,
+    );
+    expect(h.flow.state.explored, {'R0', 'R1'});
+    expect(h.flow.session.seeds, 5);
+    await h.tap('Hooray!');
+    await h.close();
+  });
+
+  testWidgets('not enough coins: the land waits, and the fox says why', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'land-poor');
+    await h.open(
+      repository: await _kept(done: ['B01', 'B02', 'B03'], seeds: 10),
+      now: () => _now,
+      buyLand: true,
+    );
+    await h.settle(500, 4);
+    unawaited(h.flow.tapSignOf('R1'));
+    await h.settle(500, 3);
+    expect(find.textContaining('You need more coins'), findsOneWidget);
+    await h.tap('OK');
+    expect(h.flow.state.explored, {'R0'});
     await h.close();
   });
 
@@ -230,7 +294,12 @@ void main() {
     await go(false);
     await h.shot('big-and-patterned');
     expect(said, isEmpty);
-    await tester.tap(find.bySemanticsLabel('Read it to me'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(LessonPanel),
+        matching: find.bySemanticsLabel('Read it to me'),
+      ),
+    );
     await h.settle();
     expect(said, [h.flow.ui.stripText]);
     await h.close();

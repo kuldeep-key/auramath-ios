@@ -154,7 +154,9 @@ void main() {
     );
     expect(find.text('Ready for a new case?'), findsNothing);
     expect(tester.widget<TutorFigure>(find.byType(TutorFigure)).size, 220);
-    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+    // the grown-ups' key, never a padlock on a child's screen
+    expect(find.byIcon(Icons.supervisor_account_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.lock_rounded), findsNothing);
   });
 
   testWidgets('Home: a greeting the pack does not serve (not approved yet) '

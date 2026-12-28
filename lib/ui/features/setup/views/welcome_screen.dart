@@ -12,7 +12,10 @@ import 'setup_parts.dart';
 /// Welcome (643:2). "Try a free check first" is left out: the free check
 /// isn't built this term.
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.town = false});
+
+  /// The town game (the v5 demo's welcome): its words and button.
+  final bool town;
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +40,17 @@ class WelcomeScreen extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              l.setupWelcomeTitle,
+              town ? 'Welcome to Auramath' : l.setupWelcomeTitle,
               textAlign: TextAlign.center,
               style: AuraText.hero,
             ),
           ),
           const SizedBox(height: 22),
           Text(
-            l.setupWelcomeBody,
+            town
+                ? 'Auramath is math practice your child plays as a town '
+                      'game. Set it up in under a minute.'
+                : l.setupWelcomeBody,
             textAlign: TextAlign.center,
             style: AuraText.subtitle,
           ),
@@ -55,7 +61,7 @@ class WelcomeScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AuraButton(
-            label: l.setupGetStarted,
+            label: town ? 'Set up for my child' : l.setupGetStarted,
             color: AuraButtonColor.blue,
             onPressed: () => context.push(Paths.setupName),
           ),

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -155,7 +155,7 @@ void main() {
 
     // looking round is allowed
     final before = h.game.town.scale;
-    await tester.tap(find.text('+'));
+    await tester.tap(find.byIcon(Icons.add_rounded));
     await h.settle(300, 3);
     expect(h.game.town.scale, greaterThan(before));
 

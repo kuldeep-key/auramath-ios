@@ -3151,13 +3151,13 @@ abstract class AppLocalizations {
   /// No description provided for @setupNameNote.
   ///
   /// In en, this message translates to:
-  /// **'We use it to say hello. It never goes to the AI.'**
+  /// **'A nickname is fine. We use it to say hello, and it never goes to the AI.'**
   String get setupNameNote;
 
   /// No description provided for @setupNameLabel.
   ///
   /// In en, this message translates to:
-  /// **'First name'**
+  /// **'Nickname'**
   String get setupNameLabel;
 
   /// No description provided for @setupAgeRange.

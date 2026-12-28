@@ -142,6 +142,14 @@ class LearningScreen extends StatelessWidget {
                 detail: l.guTownLinkBody(child.name),
                 onTap: () => context.push(Paths.childTown(child.id)),
               ),
+              const SizedBox(height: 12),
+              NavRow(
+                key: const ValueKey('mayor-note-link'),
+                icon: Icons.mail_rounded,
+                label: 'Mayor’s Note',
+                detail: 'What ${child.name} practiced this week, in words',
+                onTap: () => context.push(Paths.mayorNote(child.id)),
+              ),
             ],
             if (types.isNotEmpty) ...[
               PartLabel(l.guChildJourney(child.name)),

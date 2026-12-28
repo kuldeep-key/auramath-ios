@@ -283,7 +283,12 @@ class _SoonTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          const Icon(Icons.lock_rounded, size: 40, color: AuraColors.white),
+          // "coming soon", being built: never a padlock (V52-09, RET-07)
+          const Icon(
+            Icons.construction_rounded,
+            size: 40,
+            color: AuraColors.white,
+          ),
           Text(label, textAlign: TextAlign.center, style: AuraText.badgeNext),
         ],
       ),

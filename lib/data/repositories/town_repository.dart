@@ -106,8 +106,9 @@ class TownRepository {
       if (valley != null) {
         await _store.write(_valleyKey(id), jsonEncode(valley.toJson()));
       }
-      final theirs = (j['state'] as Map?)?.cast<String, Object?>();
+      var theirs = (j['state'] as Map?)?.cast<String, Object?>();
       if (theirs != null && _savedAt(theirs) >= _savedAt(mine)) {
+        theirs = _withOwnName(theirs, mine);
         await _store.write(_key(id), jsonEncode(theirs));
         return (state: theirs, valley: valley);
       }
@@ -211,6 +212,47 @@ class TownRepository {
     });
   }
 
+  /// [state] with no town name, Level road, roads, cleared ground or build
+  /// sizes, for a server from before them; null if it has none to leave
+  /// out.
+  static Map<String, Object?>? _withoutTown(Map<String, Object?> state) {
+    const newer = {'town', 'deeds', 'roads', 'cleared'};
+    final placed = state['placed'];
+    final sized =
+        placed is List && placed.any((p) => p is Map && p.containsKey('size'));
+    if (!sized && !state.keys.any(newer.contains)) return null;
+    return _earlier({
+      for (final e in state.entries)
+        if (!newer.contains(e.key))
+          e.key: e.key == 'placed' && placed is List
+              ? [
+                  for (final p in placed)
+                    p is Map
+                        ? {
+                            for (final f in p.entries)
+                              if (f.key != 'size') f.key: f.value,
+                          }
+                        : p,
+                ]
+              : e.value,
+    });
+  }
+
+  /// [state] with no word of today's rest or jobs, for a server from
+  /// before the day had them; null if it has none to leave out.
+  static Map<String, Object?>? _withoutRest(Map<String, Object?> state) {
+    const newer = {'rested', 'jobs'};
+    final day = state['day'];
+    if (day is! Map || !day.keys.any(newer.contains)) return null;
+    return _earlier({
+      ...state,
+      'day': {
+        for (final e in day.entries)
+          if (!newer.contains(e.key)) e.key: e.value,
+      },
+    });
+  }
+
   /// A moment earlier than this phone's copy, which has everything and so
   /// must stay the later one when the town is next opened here.
   static Map<String, Object?> _earlier(Map<String, Object?> state) => {
@@ -218,7 +260,30 @@ class TownRepository {
     'savedAt': math.max(0, _savedAt(state) - 1),
   };
 
-  Future<void> _send(String childId, Map<String, Object?> state) async {
+  /// A name the child typed for their town stays on this phone: it is
+  /// free text, and the town document holds none (PRV-01).
+  static Map<String, Object?> _phoneOnly(Map<String, Object?> state) =>
+      !state.containsKey('ownName')
+      ? state
+      : {
+          for (final e in state.entries)
+            if (e.key != 'ownName') e.key: e.value,
+        };
+
+  /// The server's copy, with this phone's typed name kept when the town is
+  /// still called by it.
+  static Map<String, Object?> _withOwnName(
+    Map<String, Object?> theirs,
+    Map<String, Object?>? mine,
+  ) {
+    final own = mine?['ownName'];
+    return own is String && theirs['town'] == 'own'
+        ? {...theirs, 'ownName': own}
+        : theirs;
+  }
+
+  Future<void> _send(String childId, Map<String, Object?> sent) async {
+    final state = _phoneOnly(sent);
     try {
       final j = await _client.put(_path(childId), {'state': state});
       paused.value = false;
@@ -232,7 +297,10 @@ class TownRepository {
       // before, so the rest is still kept there; what was left out stays
       // on this phone, which is the later copy either way.
       final bare = e.status == 400
-          ? _withoutSkills(state) ?? _withoutCrops(state)
+          ? _withoutSkills(state) ??
+                _withoutCrops(state) ??
+                _withoutTown(state) ??
+                _withoutRest(state)
           : null;
       if (bare != null) return _send(childId, bare);
       debugPrint('town not saved to the server: $e');

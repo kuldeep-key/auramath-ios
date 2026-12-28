@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../motion/farm_backdrop.dart';
 import '../motion/play_backdrop.dart';
 import '../theme/tokens.dart';
 import 'speak_button.dart';
@@ -14,6 +15,8 @@ import 'speak_button.dart';
 ///   (small phones, large text) it scrolls and [bottom] stays put.
 /// - [bottom] (the main buttons) rises above the keyboard.
 /// - [play] is the child's blue background; otherwise the grown-ups' white.
+/// - [farm] is the farm valley's sky and hills, with ink text and dark
+///   status icons (the child's pairing screens); it wins over [play].
 /// - [say] is what the child's speaker reads (NFR-06): with it, a speaker
 ///   sits at the top right, beside [top].
 class AuraPage extends StatelessWidget {
@@ -23,6 +26,7 @@ class AuraPage extends StatelessWidget {
     required this.body,
     this.bottom,
     this.play = false,
+    this.farm = false,
     this.maxWidth = 560,
     this.say,
   });
@@ -32,18 +36,27 @@ class AuraPage extends StatelessWidget {
   final Widget body;
   final Widget? bottom;
   final bool play;
+  final bool farm;
   final double maxWidth;
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     // white clock and battery on the blue play background
-    value: play ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+    value: play && !farm
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark,
     child: _scaffold(),
   );
 
   Widget _scaffold() => Scaffold(
-    backgroundColor: play ? AuraColors.blueLip : AuraColors.white,
-    body: play
+    backgroundColor: farm
+        ? farmSky.colors.last
+        : play
+        ? AuraColors.blueLip
+        : AuraColors.white,
+    body: farm
+        ? FarmBackdrop(child: _frame())
+        : play
         ? PlayBackdrop(child: _frame())
         : ColoredBox(color: AuraColors.white, child: _frame()),
   );
@@ -213,11 +226,15 @@ class AuraLink extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.light = false,
+    this.color,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool light;
+
+  /// Overrides the link's colour (ink over the farm valley's hills).
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => TextButton(
@@ -226,9 +243,9 @@ class AuraLink extends StatelessWidget {
     child: Text(
       label,
       textAlign: TextAlign.center,
-      style: light
-          ? AuraText.link.copyWith(color: AuraColors.linkOnBlue)
-          : AuraText.link,
+      style: AuraText.link.copyWith(
+        color: color ?? (light ? AuraColors.linkOnBlue : null),
+      ),
     ),
   );
 }

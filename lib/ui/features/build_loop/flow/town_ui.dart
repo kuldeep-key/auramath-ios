@@ -13,7 +13,10 @@ import '../ui/build_stage.dart';
 // await the tap, open a sheet and await its close), so the story reads the
 // same here as there.
 
-enum BtnKind { yellow, white, small, grey }
+/// A button's kind in the farm valley kit: [yellow] is the main (green)
+/// button, [white] and [small] the second (cream) one, [butter] a pick,
+/// [grey] an off one. (The names are the v5 demo's.)
+enum BtnKind { yellow, white, small, grey, butter }
 
 class HelperBtn {
   const HelperBtn(this.label, [this.kind]);
@@ -177,9 +180,15 @@ class TownUi extends ChangeNotifier {
   bool sunset = false;
   bool grown = false;
   bool goodnight = false;
+
+  /// The rest halfway through the day: the night screen's look, with the
+  /// sun kept up for later ([goodnight] is true with it).
+  bool resting = false;
   bool get hudHidden => building || buildLite || sunset;
 
   // ── hud ──
+  /// The town's name: a sign the child picked, or one they typed.
+  String townName = 'Sunny Meadow';
   int seeds = 0;
   double growth = 0; // 0..2; the bar is full at 2
   bool homeBtn = false;
@@ -478,6 +487,10 @@ class TownUi extends ChangeNotifier {
   String placeTip = '';
   int placeNudge = 0;
   VoidCallback? onPlaceBack, onPlaceHere;
+
+  /// The place bar's two buttons: Put back / Place here, or for a road
+  /// Undo / Done.
+  String placeBackLabel = 'Put back', placeHereLabel = 'Place here';
 
   // ── a build from the catalogue: where its picture and plate stand ──
   BuildStage? stage;

@@ -83,6 +83,9 @@ abstract final class Paths {
   /// DEV SLICE (flag `build_loop`): the build-loop town, and one job.
   static const buildLoop = '/build-loop';
 
+  /// The child's Home with the town on: the sky, and the way down.
+  static const townHome = '/town-home';
+
   /// JRN-01: first run, at the first step still to answer.
   static const firstRun = '/first-run';
 
@@ -160,6 +163,10 @@ abstract final class Paths {
   /// The child's town, to look at (dev slice, flag `build_loop`).
   static String childTown(String childId) =>
       '/grown-ups/children/$childId/town';
+
+  /// The week's Mayor's Note from the child's town (flag `build_loop`).
+  static String mayorNote(String childId) =>
+      '/grown-ups/children/$childId/mayor-note';
 
   /// The last five session notes (PAR-12, flag `recent_notes_in_app`).
   static String notes(String childId) => '/grown-ups/children/$childId/notes';

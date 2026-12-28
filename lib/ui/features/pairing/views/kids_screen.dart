@@ -10,6 +10,7 @@ import '../../../core/parts/aura_button.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/avatar.dart';
 import '../../../core/parts/ribbon.dart';
+import '../../../core/theme/farm_valley.dart';
 import '../../../core/theme/tokens.dart';
 import 'play_message.dart';
 
@@ -74,7 +75,7 @@ class _KidsScreenState extends State<KidsScreen> {
     // the prototype's A1 (16 Nov): the ribbon, "Tap your picture." and the
     // children's tiles in the middle; the Family area pinned below
     return AuraPage(
-      play: true,
+      farm: true,
       bottom: AuraButton(
         label: l.pairFamilyArea,
         leading: const Icon(
@@ -96,7 +97,7 @@ class _KidsScreenState extends State<KidsScreen> {
             Text(
               l.kidTapYourPicture,
               textAlign: TextAlign.center,
-              style: AuraText.play.copyWith(fontSize: 19),
+              style: pairLine.copyWith(fontSize: 19),
             ),
             const SizedBox(height: 18),
             FutureBuilder(
@@ -105,14 +106,13 @@ class _KidsScreenState extends State<KidsScreen> {
                 if (snap.connectionState != ConnectionState.done ||
                     snap.data?.length == 1 && widget.account.childId == null) {
                   return const Center(
-                    child: CircularProgressIndicator(color: AuraColors.white),
+                    child: CircularProgressIndicator(color: Fv.leaf),
                   );
                 }
                 if (snap.hasError) {
                   return LoadError(
                     message: failureText(l, snap.error!),
                     retryLabel: l.pairTryAgain,
-                    light: true,
                     onRetry: () => setState(() {
                       _children = _load();
                     }),
@@ -126,7 +126,7 @@ class _KidsScreenState extends State<KidsScreen> {
                       Text(
                         l.pairNoKidsYet,
                         textAlign: TextAlign.center,
-                        style: AuraText.play,
+                        style: pairLine,
                       ),
                       const SizedBox(height: 18),
                       AuraButton(
@@ -172,7 +172,8 @@ class _KidsScreenState extends State<KidsScreen> {
   }
 }
 
-/// A child's picture and name. Figma: Prototype parts › Tile (686:47).
+/// A child's picture and name on a cream card, as the farm valley kit's
+/// cards. Figma: Prototype parts › Tile (686:47).
 class _ChildTile extends StatelessWidget {
   const _ChildTile({required this.child, required this.onTap});
 
@@ -196,18 +197,12 @@ class _ChildTile extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(color: AuraColors.navy, width: 3),
+              border: Border.all(color: Fv.creamLipStrong, width: 2),
               boxShadow: const [
-                BoxShadow(color: AuraColors.navy, offset: Offset(0, 6)),
+                BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 6)),
+                ...Fv.cardShadow,
               ],
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color.lerp(AuraColors.blue, AuraColors.white, 0.2)!,
-                  AuraColors.blue,
-                ],
-              ),
+              gradient: Fv.cardFace,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -219,7 +214,7 @@ class _ChildTile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AuraText.button.copyWith(color: AuraColors.white),
+                  style: Fv.button,
                 ),
               ],
             ),

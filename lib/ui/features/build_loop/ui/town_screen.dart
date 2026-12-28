@@ -30,6 +30,8 @@ class TownScreen extends StatefulWidget {
   const TownScreen({
     super.key,
     required this.onHome,
+    this.onPickLook,
+    this.mayorFace,
     this.repository,
     this.childId,
     this.band,
@@ -37,6 +39,10 @@ class TownScreen extends StatefulWidget {
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
     this.dayFor,
+    this.restHalfway = false,
+    this.morningJobs = false,
+    this.buyLand = false,
+    this.firstDay = false,
     this.helpsFor,
     this.tryCheck,
     this.now,
@@ -48,6 +54,12 @@ class TownScreen extends StatefulWidget {
   /// a grown-up looking in, back to where they came from. With [isHome],
   /// the grown-ups' way out instead: the Family area's lock.
   final VoidCallback onHome;
+
+  /// The look picker, after the welcome (null: none).
+  final Future<void> Function()? onPickLook;
+
+  /// The mayor's look, drawn at a size (null: a plain face).
+  final Widget Function(double size)? mayorFace;
 
   /// A grown-up looking at a child's town from the Family area: the
   /// child's name. The town is shown as it stands, to look round: no
@@ -76,6 +88,18 @@ class TownScreen extends StatefulWidget {
   final Duration dayLength;
   final Future<Duration> Function()? dayFor;
 
+  /// The day in two sittings, with a rest halfway (the v5 demo).
+  final bool restHalfway;
+
+  /// Today's jobs open by themselves on the first free moment.
+  final bool morningJobs;
+
+  /// New land is bought with coins and three tricky questions.
+  final bool buyLand;
+
+  /// The demo's first day after the house: basket, post, garden.
+  final bool firstDay;
+
   /// The grown-up's settings for how the town speaks and looks; null: it
   /// reads everything aloud, at the usual sizes.
   final Future<TownHelps> Function()? helpsFor;
@@ -103,6 +127,37 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   bool _captionOn = false;
   Timer? _captionTimer;
 
+  // the idle hand (the demo's nudge): after a while with nothing tapped
+  // on the open map, a hand points at Build
+  static const _idleAfter = Duration(seconds: 8);
+  Timer? _idleTimer;
+  bool _idle = false;
+
+  void _touched() {
+    _idleTimer?.cancel();
+    if (_idle) setState(() => _idle = false);
+    if (widget.visitOf != null) return;
+    _idleTimer = Timer(_idleAfter, _idleCheck);
+  }
+
+  void _idleCheck() {
+    if (!mounted) return;
+    final free =
+        ui.tabBar &&
+        !ui.sheetOpen &&
+        ui.helper == null &&
+        !ui.building &&
+        !ui.buildLite &&
+        !ui.sunset &&
+        !ui.goodnight;
+    if (!free) {
+      _idleTimer = Timer(_idleAfter, _idleCheck);
+      return;
+    }
+    setState(() => _idle = true);
+    ui.say('Tap Build to keep going!');
+  }
+
   TownFlow? get flow => _flow;
   TownGame? get game => _game;
 
@@ -112,6 +167,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     widget.repository?.paused.addListener(_pausedChanged);
     _open();
+    _touched();
   }
 
   Future<void> _open() async {
@@ -170,9 +226,15 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       content: content,
       band: band,
       dayLength: day,
+      restHalfway: widget.restHalfway,
+      morningJobs: widget.morningJobs,
+      buyLand: widget.buyLand,
+      firstDay: widget.firstDay,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
       onLeaveTown: widget.onHome,
+      pickLook: widget.onPickLook,
+      mayorFace: widget.mayorFace,
       townIsHome: widget.isHome,
       saved: kept,
       onSave: repo == null || visiting
@@ -261,6 +323,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _captionTimer?.cancel();
+    _idleTimer?.cancel();
     widget.repository?.paused.removeListener(_pausedChanged);
     _flow?.dispose();
     unawaited(widget.repository?.flush());
@@ -373,6 +436,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
             final bfit = (avail / 254).clamp(0.55, 0.78);
             final wash = ui.wash;
             return Listener(
+              onPointerDown: (_) => _touched(),
               onPointerMove: (e) => flow.placePointerMove(e.localPosition),
               onPointerUp: (_) => flow.placePointerUp(),
               onPointerCancel: (_) => flow.placePointerUp(),
@@ -445,16 +509,20 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         child: AnimatedOpacity(
                           opacity: ui.siteCheckOn ? 1 : 0,
                           duration: const Duration(milliseconds: 300),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
+                          // faded away, it takes no taps
+                          child: IgnorePointer(
+                            ignoring: !ui.siteCheckOn,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              child: Align(
                                 alignment: Alignment.bottomCenter,
-                                child: SizedBox(
-                                  width: size.width - 32,
-                                  child: Builder(builder: ui.siteCheck!),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.bottomCenter,
+                                  child: SizedBox(
+                                    width: size.width - 32,
+                                    child: Builder(builder: ui.siteCheck!),
+                                  ),
                                 ),
                               ),
                             ),
@@ -477,6 +545,8 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                             onLeave: flow.leave,
                             visiting: visitOf != null,
                             isHome: widget.isHome,
+                            onCoins: flow.tapCoins,
+                            onJobs: flow.tabJobs,
                           ),
                         ),
                       ),
@@ -526,7 +596,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           offset: Offset(0, ui.tabBar ? 0 : 1.6),
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.easeOutBack,
-                          child: TownTabBar(flow: flow, home: !widget.isHome),
+                          child: TownTabBar(
+                            flow: flow,
+                            home: !widget.isHome,
+                            point: _idle,
+                          ),
                         ),
                       ),
                     // a grown-up looking in: whose town, and what is in it
@@ -725,7 +799,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                       child: AnimatedOpacity(
                         opacity: ui.wipe ? 1 : 0,
                         duration: const Duration(milliseconds: 160),
-                        child: const ColoredBox(color: Color(0xFFEAF4FF)),
+                        child: const ColoredBox(color: Fv.creamHi),
                       ),
                     ),
                     // the way in: the town's name, while the camera comes down
@@ -736,16 +810,28 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                         key: const ValueKey('arrival'),
                         safeTop: sat,
                         hour: (widget.now ?? DateTime.now)().hour,
+                        town: ui.townName,
                       ),
-                    if (ui.goodnight)
-                      Goodnight(
-                        safeTop: sat,
-                        safeBottom: sab,
-                        hidden: ui.grown,
-                        onHold: flow.report,
-                        onHome: widget.onHome,
-                        isHome: widget.isHome,
-                      ),
+                    // night falls with a fade (Goodnight's own), and lifts
+                    // with one
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 400),
+                      child: !ui.goodnight
+                          ? const SizedBox.shrink()
+                          : Goodnight(
+                              safeTop: sat,
+                              safeBottom: sab,
+                              hidden: ui.grown,
+                              // the hold is only the first half of the grown-up
+                              // gate (ON-09): it goes on to the passcode, then the
+                              // Family area, never straight to a report
+                              onHold: widget.onHome,
+                              onHome: widget.onHome,
+                              isHome: widget.isHome,
+                              town: ui.townName,
+                              resting: ui.resting,
+                            ),
+                    ),
                     // the bottom sheet, over everything
                     SheetHost(ui: ui, safeBottom: sab, maxHeight: size.height),
                     // paused by a grown-up: over all of it

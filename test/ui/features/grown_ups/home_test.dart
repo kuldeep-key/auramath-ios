@@ -485,11 +485,11 @@ void main() {
       final g = await Gu.make(tester);
       g.server.on('PUT /api/children/child-1/settings', {
         'childId': 'child-1',
-        'dailyLimitMinutes': 45,
+        'dailyLimitMinutes': 20,
         'dailyLimitIsDefault': false,
         'readAloud': true,
         'readAloudIsDefault': true,
-        'townMinutes': 45,
+        'townMinutes': 20,
         'townMinutesIsDefault': false,
       });
       await tester.pumpWidget(
@@ -505,9 +505,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // one row a child, the smaller of the two lengths kept: 15 minutes of
-      // lessons against the town's half hour, and the half hour where the
-      // lessons have no limit
+      // one row a child, the smaller of the two lengths kept; the town's
+      // own day is 30 minutes until a grown-up sets one (the v5 demo),
+      // which is what shows where the lessons have no limit
       expect(inCard('child-1', 'Time each day'), findsOneWidget);
       expect(find.text('Town time each day'), findsNothing);
       expect(inCard('child-1', '15 min'), findsOneWidget);
@@ -519,15 +519,15 @@ void main() {
       await tester.ensureVisible(inCard('child-1', 'Time each day'));
       await tester.tap(inCard('child-1', 'Time each day'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('45 minutes'));
+      await tester.tap(find.text('20 minutes'));
       await tester.pumpAndSettle();
       // both lengths are set, so the old one can't cut the day short
       expect(g.bodyOf('PUT /api/children/child-1/settings'), {
-        'dailyLimitMinutes': 45,
-        'townMinutes': 45,
+        'dailyLimitMinutes': 20,
+        'townMinutes': 20,
       });
       expect(find.text('Saved'), findsOneWidget);
-      expect(inCard('child-1', '45 min'), findsOneWidget);
+      expect(inCard('child-1', '20 min'), findsOneWidget);
     });
 
     testWidgets('no limit is sent as null', (tester) async {

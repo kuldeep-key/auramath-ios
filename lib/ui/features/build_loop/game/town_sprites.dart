@@ -111,7 +111,10 @@ class TownSprites {
     double tilt = 0,
     double? stride,
     FigureRig? rig,
+    double opacity = 1,
+    ui.BlendMode blend = ui.BlendMode.srcOver,
   }) {
+    if (opacity <= 0) return;
     final m = _meta[key];
     final img = image(key);
     if (m == null || img == null) return;
@@ -120,7 +123,10 @@ class TownSprites {
     final w = m.w * unit, h = m.h * unit;
     final left = -m.ox * unit, top = -m.oy * unit;
     final iw = img.width.toDouble(), ih = img.height.toDouble();
-    final paint = ui.Paint()..filterQuality = ui.FilterQuality.medium;
+    final paint = ui.Paint()
+      ..filterQuality = ui.FilterQuality.medium
+      ..color = ui.Color.fromRGBO(0, 0, 0, opacity.clamp(0.0, 1.0))
+      ..blendMode = blend;
     // a part of the picture, where it belongs on the figure
     void part(double x0, double y0, double x1, double y1) =>
         canvas.drawImageRect(

@@ -10,6 +10,7 @@ import '../../../data/repositories/town_repository.dart';
 import '../../../deps.dart';
 import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
+import 'views/mayor_note_screen.dart';
 import 'views/add_child_screen.dart';
 import 'views/book_screen.dart';
 import 'views/child_town_screen.dart';
@@ -199,6 +200,12 @@ List<RouteBase> grownUpRoutes(Deps deps) {
         arrive: Arrive.fade,
         child: ChildTownScreen(childId: child(s), family: family, town: town),
       ),
+    ),
+    GoRoute(
+      path: '/grown-ups/children/:childId/mayor-note',
+      redirect: (_, _) => deps.flags.on('build_loop') ? null : Paths.grownUps,
+      builder: (_, s) =>
+          MayorNoteScreen(childId: child(s), family: family, town: town),
     ),
     GoRoute(
       path: '/grown-ups/children/:childId/edit',

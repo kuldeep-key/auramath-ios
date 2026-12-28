@@ -30,8 +30,14 @@ Future<void> finishSetup(BuildContext context, Deps deps) async {
     debugPrint('time zone not saved: $e');
   }
   if (context.mounted) {
+    // the town (the v5 demo): the grown-up locks their area first, then
+    // "All set! Pass the phone to your mayor."
     context.go(
-      SetupPaths.withChild(Paths.setupReady, id: child.id, name: child.name),
+      SetupPaths.withChild(
+        deps.flags.on('build_loop') ? Paths.setupLock : Paths.setupReady,
+        id: child.id,
+        name: child.name,
+      ),
     );
   }
 }
