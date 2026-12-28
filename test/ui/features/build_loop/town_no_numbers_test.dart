@@ -14,7 +14,7 @@ void main() {
     await h.open(startInTown: true);
     await h.settle(500, 3);
     expect(find.text('Town days'), findsNothing);
-    expect(find.text('Neighbours'), findsNothing);
+    expect(find.text('Neighbors'), findsNothing);
     expect(find.byIcon(Icons.lock_rounded), findsNothing);
     // the coins plate is a picture and a word
     expect(find.text('Coins'), findsWidgets);

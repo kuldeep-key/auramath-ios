@@ -23,7 +23,7 @@ void main() {
 
     // no day count and no board of other towns for the child (V52-11)
     expect(find.text('Town days'), findsNothing);
-    expect(find.text('Neighbours'), findsNothing);
+    expect(find.text('Neighbors'), findsNothing);
 
     await h.tap('Build', exact: true);
     await h.tap('Farm');

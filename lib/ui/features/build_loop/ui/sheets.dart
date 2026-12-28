@@ -361,7 +361,7 @@ class NeighboursSheet extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('Neighbour towns', bottom: 8),
+      const SheetTitle('Neighbor towns', bottom: 8),
       Text(
         'Towns in the valley, building this week. Town stars = builds finished + land explored.',
         style: Tk.text(
