@@ -555,7 +555,8 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
             _pad(),
             const SizedBox(height: 6),
             TownBtn(
-              '✓ Check',
+              // the basket's pad says Done (doc 6, "Welcome basket")
+              widget.basket ? 'Done' : '✓ Check',
               key: const ValueKey('job-check'),
               wide: true,
               kind: _typed.isEmpty ? BtnKind.grey : BtnKind.yellow,
