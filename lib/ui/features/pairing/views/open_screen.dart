@@ -8,6 +8,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/journey_art.dart';
 import '../../../core/parts/ribbon.dart';
+import '../../../core/theme/farm_valley.dart';
 import '../../../core/theme/tokens.dart';
 
 /// The first screen on a fresh phone: a child pairs it, a grown-up sets
@@ -20,7 +21,7 @@ class OpenScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     return AuraPage(
-      play: true,
+      farm: true,
       body: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -36,10 +37,7 @@ class OpenScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Semantics(
-            header: true,
-            child: Text(l.pairBrand, style: AuraText.brand),
-          ),
+          Semantics(header: true, child: Text(l.pairBrand, style: Fv.wordmark)),
           const SizedBox(height: 26),
           Ribbon(text: l.pairReadyToPlay),
         ],
@@ -70,7 +68,8 @@ class OpenScreen extends StatelessWidget {
           const SizedBox(height: 4),
           AuraLink(
             label: l.pairSetUpSignIn,
-            light: true,
+            // ink: the leaf green link would sink into the green hills
+            color: Fv.ink,
             onPressed: () => context.push(Paths.signIn),
           ),
         ],

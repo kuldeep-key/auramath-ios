@@ -14,6 +14,7 @@ import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/code_boxes.dart';
 import '../../../core/parts/keypad.dart';
 import '../../../core/parts/ribbon.dart';
+import '../../../core/theme/farm_valley.dart';
 import '../../../core/theme/tokens.dart';
 import 'play_message.dart';
 
@@ -143,7 +144,7 @@ class _GetCodeScreenState extends State<GetCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final white = AuraText.play;
+    final ink = pairLine;
     // the pad's own 26 pt foot covers most of the home indicator
     final foot = math.max(0.0, MediaQuery.paddingOf(context).bottom - 26);
     return Scaffold(
@@ -155,27 +156,22 @@ class _GetCodeScreenState extends State<GetCodeScreen> {
               context: context,
               removeBottom: true,
               child: AuraPage(
-                play: true,
+                farm: true,
                 // all in `top`: CodeBoxes measures itself with a
                 // LayoutBuilder, which the page's body can't hold
                 top: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const AuraTopBar(light: true, fallback: Paths.open),
+                    const AuraTopBar(fallback: Paths.open),
                     Center(child: Ribbon(text: l.pairTypeCode)),
                     const SizedBox(height: 10),
                     Text(
                       l.pairCodeWhere,
                       textAlign: TextAlign.center,
-                      style: white.copyWith(fontSize: 19),
+                      style: ink.copyWith(fontSize: 19),
                     ),
                     const SizedBox(height: 18),
-                    CodeBoxes(
-                      length: _length,
-                      value: _typed,
-                      light: true,
-                      shake: _shake,
-                    ),
+                    CodeBoxes(length: _length, value: _typed, shake: _shake),
                     const SizedBox(height: 10),
                     // `#gcm`: keeps its 24 pt even when empty
                     ConstrainedBox(
@@ -185,7 +181,7 @@ class _GetCodeScreenState extends State<GetCodeScreen> {
                         child: Text(
                           _wrongNow ? l.pairCodeDidntWork : '',
                           textAlign: TextAlign.center,
-                          style: white.copyWith(fontSize: 17),
+                          style: ink.copyWith(fontSize: 17),
                         ),
                       ),
                     ),
@@ -198,7 +194,7 @@ class _GetCodeScreenState extends State<GetCodeScreen> {
                     if (_busy)
                       Center(
                         child: CircularProgressIndicator(
-                          color: AuraColors.white,
+                          color: Fv.leaf,
                           semanticsLabel: l.pairChecking,
                         ),
                       )
@@ -206,7 +202,6 @@ class _GetCodeScreenState extends State<GetCodeScreen> {
                       LoadError(
                         message: _error!,
                         retryLabel: l.pairTryAgain,
-                        light: true,
                         onRetry: () => _redeem(_retryCode!),
                       )
                     else if (_askNew)
@@ -215,7 +210,7 @@ class _GetCodeScreenState extends State<GetCodeScreen> {
                         child: Text(
                           l.pairAskForNewCode,
                           textAlign: TextAlign.center,
-                          style: white,
+                          style: ink,
                         ),
                       ),
                   ],

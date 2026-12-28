@@ -4,9 +4,10 @@ import '../../../../data/services/api.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/parts/aura_page.dart';
 import '../../../core/parts/ribbon.dart';
+import '../../../core/theme/farm_valley.dart';
 import '../../../core/theme/tokens.dart';
 
-/// The blue play screen that says one thing: a picture, a ribbon, a line
+/// The farm valley screen that says one thing: a picture, a ribbon, a line
 /// under it, and the buttons at the bottom. CodeWrong, IsThisYou,
 /// PhoneJoined, OtherPhone and the child's Removed share it.
 class PlayMessage extends StatelessWidget {
@@ -24,13 +25,13 @@ class PlayMessage extends StatelessWidget {
   final String title;
   final String? line;
 
-  /// Defaults to the white line under the ribbon ([AuraText.play]).
+  /// Defaults to the ink line under the ribbon ([pairLine]).
   final TextStyle? lineStyle;
   final List<Widget> buttons;
 
   @override
   Widget build(BuildContext context) => AuraPage(
-    play: true,
+    farm: true,
     body: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -42,7 +43,7 @@ class PlayMessage extends StatelessWidget {
           Text(
             line!,
             textAlign: TextAlign.center,
-            style: lineStyle ?? AuraText.play,
+            style: lineStyle ?? pairLine,
           ),
         ],
       ],
@@ -58,6 +59,9 @@ class PlayMessage extends StatelessWidget {
     ),
   );
 }
+
+/// The line under a pairing screen's ribbon: ink on the valley's sky.
+final pairLine = Fv.speech.copyWith(fontSize: 21, height: 28 / 21);
 
 /// A big emoji as a picture: decorative, so screen readers skip it.
 class EmojiArt extends StatelessWidget {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/motion/farm_backdrop.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/parts/speak_button.dart' show ReadAloud;
 import '../data/town_names.dart';
@@ -163,15 +164,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
           return Stack(
             fit: StackFit.expand,
             children: [
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFAED6E8), Color(0xFFE9F4F1)],
-                  ),
-                ),
-              ),
+              const DecoratedBox(decoration: BoxDecoration(gradient: farmSky)),
               Positioned(
                 left: -80,
                 right: -80,
@@ -179,7 +172,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                 child: Transform.scale(
                   scale: 1 + 0.6 * t,
                   alignment: Alignment.bottomCenter,
-                  child: const _Hills(),
+                  child: const FarmHills(),
                 ),
               ),
               Opacity(
@@ -368,38 +361,6 @@ class _TownHomeScreenState extends State<TownHomeScreen>
 }
 
 /// Soft clay hills at the foot of the sky.
-class _Hills extends StatelessWidget {
-  const _Hills();
-
-  @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: 260, child: CustomPaint(painter: _HillsPainter()));
-}
-
-class _HillsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    void hill(Color c, double top, double phase) {
-      final p = Path()..moveTo(0, h);
-      p.lineTo(0, top + 30 * phase);
-      p.cubicTo(w * 0.25, top - 40, w * 0.45, top + 40, w * 0.65, top);
-      p.cubicTo(w * 0.8, top - 30, w * 0.9, top + 10, w, top - 10 * phase);
-      p
-        ..lineTo(w, h)
-        ..close();
-      canvas.drawPath(p, Paint()..color = c);
-    }
-
-    hill(const Color(0xFFB9D98A), h * 0.15, 1);
-    hill(const Color(0xFF8CC363), h * 0.4, 0.4);
-    hill(const Color(0xFF6FAE4A), h * 0.62, -0.6);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 /// The grown-ups' key: hold for three seconds (a fill shows the hold).
 class _GrownUpsKey extends StatelessWidget {
   const _GrownUpsKey({required this.hold});
