@@ -11,7 +11,10 @@ import '../setup_paths.dart';
 import 'setup_parts.dart';
 
 /// Lock (644:20): Face ID for the grown-up area. A passcode is set either
-/// way: it is the fallback, and what other phones use.
+/// way: it is the fallback, and what other phones use. This is the family's
+/// shared phone (it is handed over): Face ID is offered only once the
+/// grown-up says the face it knows is their own (D-2026-12-24-13). A
+/// child's own phone joins by code and never offers Face ID.
 class LockScreen extends StatefulWidget {
   const LockScreen({
     super.key,
@@ -31,6 +34,9 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   String? _error;
   bool _busy = false;
+
+  /// Asking whether the phone's Face ID face is the grown-up's own.
+  bool _asking = false;
 
   void _choosePasscode() => context.push(
     SetupPaths.withChild(
@@ -86,6 +92,14 @@ class _LockScreenState extends State<LockScreen> {
             color: AuraColors.blue,
             background: AuraColors.blueTint,
           ),
+          if (_asking) ...[
+            const SizedBox(height: 16),
+            Text(
+              l.setupFaceIdConfirm,
+              textAlign: TextAlign.center,
+              style: AuraText.body,
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 16),
             ErrorNote(_error!),
@@ -96,13 +110,20 @@ class _LockScreenState extends State<LockScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AuraButton(
-            label: l.setupUseFaceId,
+            label: _asking ? l.setupFaceIdYes : l.setupUseFaceId,
             color: AuraButtonColor.blue,
-            onPressed: _busy ? null : _faceId,
+            onPressed: _busy
+                ? null
+                : _asking
+                ? _faceId
+                : () => setState(() {
+                    _asking = true;
+                    _error = null;
+                  }),
           ),
           const SizedBox(height: 12),
           AuraButton(
-            label: l.setupUsePasscode,
+            label: _asking ? l.setupFaceIdNo : l.setupUsePasscode,
             color: AuraButtonColor.white,
             onPressed: _busy ? null : _choosePasscode,
           ),

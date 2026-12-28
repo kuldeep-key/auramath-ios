@@ -2190,6 +2190,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupUsePasscode => 'Use a passcode';
 
   @override
+  String get setupFaceIdConfirm =>
+      'Is the face saved in this phone\'s Face ID yours, not your child\'s?';
+
+  @override
+  String get setupFaceIdYes => 'Yes, it\'s mine';
+
+  @override
+  String get setupFaceIdNo => 'No, use a passcode';
+
+  @override
   String get setupFaceIdFailed =>
       'Face ID didn\'t work. You can use a passcode instead.';
 

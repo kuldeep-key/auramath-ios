@@ -3856,6 +3856,24 @@ abstract class AppLocalizations {
   /// **'Use a passcode'**
   String get setupUsePasscode;
 
+  /// D-2026-12-24-13: on a phone the family shares, Face ID is offered only after the grown-up confirms it is their own face.
+  ///
+  /// In en, this message translates to:
+  /// **'Is the face saved in this phone\'s Face ID yours, not your child\'s?'**
+  String get setupFaceIdConfirm;
+
+  /// No description provided for @setupFaceIdYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, it\'s mine'**
+  String get setupFaceIdYes;
+
+  /// No description provided for @setupFaceIdNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No, use a passcode'**
+  String get setupFaceIdNo;
+
   /// No description provided for @setupFaceIdFailed.
   ///
   /// In en, this message translates to:
