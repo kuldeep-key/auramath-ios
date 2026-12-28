@@ -216,7 +216,7 @@ final Map<String, Map<String, dynamic>> OFAM = {
     'ent': ['soft', 'fence'],
   },
   'blossom': {
-    'nouns': ['Grove', 'Walk', 'Blossoms', 'Arbour'],
+    'nouns': ['Grove', 'Walk', 'Blossoms', 'Arbor'],
     'g': '#BFE8A6',
     'lip': '#7FBF80',
     'dk': '#2E8A55',

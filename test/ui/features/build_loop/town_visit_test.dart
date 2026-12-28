@@ -135,7 +135,7 @@ void main() {
 
     // none of the child's game: no fox, no menu, no seeds
     expect(find.text('Build'), findsNothing);
-    expect(find.text('Neighbours'), findsNothing);
+    expect(find.text('Neighbors'), findsNothing);
     expect(find.textContaining('Welcome'), findsNothing);
     expect(find.text('40'), findsNothing);
 

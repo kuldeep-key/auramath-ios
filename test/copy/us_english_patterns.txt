@@ -50,3 +50,12 @@ wombat
 \bcancell(ed|ing)\b
 \badverts?\b
 \bat the foot of\b
+# Ashutosh point 4 (D-2026-12-24-05): British forms and grade names
+\bneighbour\w*
+\bgrey(ed|er|ish)?\b
+\btravell(ed|ing|er|ers)\b
+\bfull stops?\b
+\barbour\b
+\bGrade [0-9K]\b
+\bK (for|to|or)\b
+\bK-[0-9]

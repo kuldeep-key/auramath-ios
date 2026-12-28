@@ -1054,7 +1054,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guAddChildYearUnknown =>
-      'Type K for kindergarten, or a grade from 1 to 5.';
+      'Type Kindergarten, or a grade from 1st to 5th.';
 
   @override
   String get guAddChildAgree => 'Continue';

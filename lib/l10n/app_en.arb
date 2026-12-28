@@ -373,7 +373,7 @@
   "guAddChildAgeNeeded": "Pick their age.",
   "guAddChildYear": "Grade (optional)",
   "guAddChildYearHint": "For example, 2nd grade",
-  "guAddChildYearUnknown": "Type K for kindergarten, or a grade from 1 to 5.",
+  "guAddChildYearUnknown": "Type Kindergarten, or a grade from 1st to 5th.",
   "guAddChildAgree": "Continue",
   "guAddChildConsent": "I am this child's parent or guardian. I agree to the same terms for them.",
 
