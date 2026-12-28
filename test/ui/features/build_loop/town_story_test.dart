@@ -111,18 +111,28 @@ void main() {
     await tap('A part');
     await settle(800, 5);
 
-    // walls: 1 + 2. First a wrong answer (4), then fix it.
-    expect(find.textContaining('How tall is the wall?'), findsOneWidget);
+    // walls: 2nd grade counts clay blocks, 24 + 13 (doc 3, D-2026-12-24-07).
+    // First a wrong answer, then fix it.
+    expect(
+      find.textContaining('How many blocks does the wall have in all?'),
+      findsOneWidget,
+    );
     await shot('walls-question');
-    await tester.tap(find.byKey(const ValueKey('tile-4')));
+    final wrong = tester
+        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
+        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
+        .firstWhere((v) => v != 37);
+    await tester.tap(find.byKey(ValueKey('tile-$wrong')));
     await settle(500, 5);
     expect(
-      find.textContaining('Should it be taller or shorter?'),
+      find.textContaining(
+        'that makes $wrong blocks. Should it be more or fewer?',
+      ),
       findsOneWidget,
     );
     await shot('walls-wrong');
     await tap('🔧 Fix it');
-    await tester.tap(find.byKey(const ValueKey('tile-3')));
+    await tester.tap(find.byKey(const ValueKey('tile-37')));
     await settle(600, 6);
     await shot('walls-right');
     await settle(600, 4);

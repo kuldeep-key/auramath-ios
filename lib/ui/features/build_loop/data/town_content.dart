@@ -50,15 +50,24 @@ class BandDef {
       ],
       bars = (j['bars'] as Map?)?.cast<String, String>(),
       family = j['family'] as String?,
-      unit = RegExp(
-        r'\} (cm|m)\b',
-      ).firstMatch(j['template'] as String)?.group(1);
+      unit =
+          j['unit'] as String? ??
+          RegExp(
+            r'\} (cm|m)\b',
+          ).firstMatch(j['template'] as String)?.group(1),
+      counts = j['counts'] == true;
 
   final String template;
 
-  /// The unit this band's words use, where it is not the piece's own: the
-  /// older bands measure some pieces in cm.
+  /// The unit this band's words use, where it is not the piece's own. The
+  /// data sets it per band and building (tool/town_number_sets.py: 1st
+  /// grade counts blocks, the mayor's house clay blocks, 3rd and 4th grade
+  /// nails, tiles, seeds and the like, D-2026-12-24-07).
   final String? unit;
+
+  /// The band counts things ("The roof has 188 tiles."), not a length
+  /// ("The wall is 4 m tall.").
+  final bool counts;
   final Map<String, int> firstPlay;
   final List<Map<String, int>> sets;
   final Map<String, String>? bars;
@@ -588,7 +597,7 @@ class Problem {
     bars = b.bars ?? def.bars;
     text = b.template.replaceAllMapped(
       RegExp(r'\{(\w+)\}'),
-      (m) => '${slots[m[1]]}',
+      (m) => withCommas(slots[m[1]]!),
     );
     parts = [
       for (final k in ['a', 'b'])
@@ -605,6 +614,7 @@ class Problem {
   late final List<Part> parts;
 
   String get unit => def.band(band).unit ?? def.unit;
+  bool get counts => def.band(band).counts;
   String get wholeLabel => bars['whole'] ?? 'whole';
 }
 
@@ -707,13 +717,19 @@ String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// "is" or "are" for a bar's name: "the walls are", "both rows are",
 /// "the walls and roof are", "all the fence is".
-String isAre(String s) =>
-    !s.startsWith('all ') &&
-        (s.contains(' and ') ||
-            s.startsWith('both ') ||
-            (s.endsWith('s') && !s.endsWith('grass')))
-    ? 'are'
-    : 'is';
+String isAre(String s) {
+  // "the part with stones is": one part
+  final head = s.split(' with ').first;
+  return !s.startsWith('all ') &&
+          (head.contains(' and ') ||
+              s.startsWith('both ') ||
+              (head.endsWith('s') && !head.endsWith('grass')))
+      ? 'are'
+      : 'is';
+}
+
+/// "has" or "have" for a bar's name, where a band counts things.
+String hasHave(String s) => isAre(s) == 'are' ? 'have' : 'has';
 
 /// A bar's name with "the" in front, unless it has its own word for it.
 String _the(String s) => RegExp(r'^(all|both) ').hasMatch(s) ? s : 'the $s';
@@ -812,19 +828,27 @@ ProblemModel modelFor(Problem e) {
   final r = e.slots;
   final i = e.answer;
   final a = e.bars;
-  final o = t.upright ? 'tall' : 'long';
+  // a band that counts things (D-2026-12-24-07) has, has more or fewer
+  final c = e.counts;
+  String be(String s) => c ? hasHave(s) : isAre(s);
+  final o = c ? 'many' : (t.upright ? 'tall' : 'long');
   // a pile, a tree or a wheel is taller; a row, a rope or a path longer
-  final more = t.upright ? 'taller' : 'longer';
-  (String, String) frame(String s) =>
-      ('${_cap(_the(s))} ${isAre(s)}', '$n $o.');
+  final more = c ? 'more' : (t.upright ? 'taller' : 'longer');
+  final less = c ? 'fewer' : 'less';
+  (String, String) frame(String s) => c
+      ? ('${_cap(_the(s))} ${hasHave(s)}', '$n.')
+      : ('${_cap(_the(s))} ${isAre(s)}', '$n $o.');
   String val(int? v) => v == null ? '?' : '$v $n';
   String? lab(int? v) => v == null ? null : '$v $n';
   // the plate only ever shows the right answer filled in
   int? shown(int? v) => v == i ? v : null;
-  final tooSmall = 'Hmm, that looks too short. Look at the bars again.';
-  final tooBig =
-      'Hmm, that looks too ${t.upright ? 'tall' : 'long'}. '
-      'Look at the bars again.';
+  final tooSmall = c
+      ? 'Hmm, that is too few. Look at the bars again.'
+      : 'Hmm, that looks too short. Look at the bars again.';
+  final tooBig = c
+      ? 'Hmm, that is too many. Look at the bars again.'
+      : 'Hmm, that looks too ${t.upright ? 'tall' : 'long'}. '
+            'Look at the bars again.';
 
   switch (e.family) {
     case 'PM':
@@ -860,7 +884,7 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Look at the bars. ${_cap(_theWhole(wl))} ${isAre(wl)} $w $n. '
+          'Look at the bars. ${_cap(_theWhole(wl))} ${be(wl)} $w $n. '
               '${_cap(_the(part))} ${isAre(part)} part of it. Which part is missing?',
           'Take ${_the(part)} away from the whole. What is left?',
           // a long way back to a small answer: count up the short gap
@@ -869,8 +893,8 @@ ProblemModel modelFor(Problem e) {
               : '$w take away $pa. ${countBack(w, pa)}',
         ],
         steps: [
-          '${_cap(_theWhole(wl))} ${isAre(wl)} $w $n.',
-          '${_cap(_the(part))} ${isAre(part)} $pa $n. That is one part.',
+          '${_cap(_theWhole(wl))} ${be(wl)} $w $n.',
+          '${_cap(_the(part))} ${be(part)} $pa $n. That is one part.',
           pa <= 10
               ? 'Count back $pa from $w: $w − $pa = $i.'
               : 'Take $pa away from $w: $w − $pa = $i.',
@@ -922,10 +946,15 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Look at the two bars. ${_cap(isAre(u))} ${_the(u)} $more or shorter '
-              'than ${_the(ref)}?',
+          c
+              ? 'Look at the two bars. ${isAre(u) == 'are' ? 'Do' : 'Does'} '
+                    '${_the(u)} have more or fewer than ${_the(ref)}?'
+              : 'Look at the two bars. ${_cap(isAre(u))} ${_the(u)} $more or '
+                    'shorter than ${_the(ref)}?',
           plus
-              ? '${_cap(_the(u))} ${isAre(u)} as $o as ${_the(ref)}, and $d $n more.'
+              ? '${_cap(_the(u))} ${be(u)} as $o as ${_the(ref)}, and $d $n more.'
+              : c
+              ? '${_cap(_the(u))} ${be(u)} $d $n fewer than ${_the(ref)}.'
               : '${_cap(_the(u))} ${isAre(u)} ${_the(ref)} with $d $n taken off.',
           plus
               ? countOn(pa, d)
@@ -934,8 +963,8 @@ ProblemModel modelFor(Problem e) {
               : countBack(pa, d),
         ],
         steps: [
-          '${_cap(_the(ref))} ${isAre(ref)} $pa $n.',
-          '${_cap(_the(u))} ${isAre(u)} $d $n ${plus ? 'more' : 'less'}.',
+          '${_cap(_the(ref))} ${be(ref)} $pa $n.',
+          '${_cap(_the(u))} ${be(u)} $d $n ${plus ? 'more' : less}.',
           '$pa ${plus ? '+' : '−'} $d = $i.',
           '${frame(u).$1} $i ${frame(u).$2}',
         ],
@@ -986,8 +1015,8 @@ ProblemModel modelFor(Problem e) {
               : 'Start at $pb. Jump on in tens, then in ones, until you reach $pa.',
         ],
         steps: [
-          '${_cap(_the(big))} ${isAre(big)} $pa $n. '
-              '${_cap(_the(small))} ${isAre(small)} $pb $n.',
+          '${_cap(_the(big))} ${be(big)} $pa $n. '
+              '${_cap(_the(small))} ${be(small)} $pb $n.',
           'The gap is from $pb up to $pa.',
           '$pa − $pb = $i.',
           'We add $i $n so they match.',
@@ -1034,14 +1063,17 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Two steps! First, how $o ${isAre(second)} ${_the(second)}?',
-          '${_cap(_the(second))} ${isAre(second)} $pa $op $d. Work that out, '
+          c
+              ? 'Two steps! First, how many $n ${isAre(second) == 'are' ? 'do' : 'does'} '
+                    '${_the(second)} have?'
+              : 'Two steps! First, how $o ${isAre(second)} ${_the(second)}?',
+          '${_cap(_the(second))} ${be(second)} $pa $op $d. Work that out, '
               'then put both together.',
           '$pa + $u. ${countOn(math.max(pa, u), math.min(pa, u))}',
         ],
         steps: [
-          '${_cap(_the(first))} ${isAre(first)} $pa $n.',
-          '${_cap(_the(second))} ${isAre(second)} $d $n ${plus ? 'more' : 'less'}: '
+          '${_cap(_the(first))} ${be(first)} $pa $n.',
+          '${_cap(_the(second))} ${be(second)} $d $n ${plus ? 'more' : less}: '
               '$pa $op $d = $u.',
           'Both together: $pa + $u = $i.',
           '${frame(wl).$1} $i ${frame(wl).$2}',
@@ -1099,8 +1131,9 @@ ProblemModel modelFor(Problem e) {
 
 // ── the mayor's house lines (the demo's `pa`, `ha`, `ga`, `_a`) ──
 
-(String, String) houseFrame(Problem e) =>
-    ('The ${e.wholeLabel} ${isAre(e.wholeLabel)}', '${e.unit} tall.');
+(String, String) houseFrame(Problem e) => e.counts
+    ? ('The ${e.wholeLabel} ${hasHave(e.wholeLabel)}', '${e.unit}.')
+    : ('The ${e.wholeLabel} ${isAre(e.wholeLabel)}', '${e.unit} tall.');
 
 String houseSentence(Problem e, int? v) =>
     '${e.parts[0].value} + ${e.parts[1].value} = ${v ?? '___'}';
@@ -1113,7 +1146,8 @@ List<String> houseHints(Problem e) {
   return [
     'Look at the two bars, the ${t.label} and the ${n.label}. Which bar shows ${_theWhole(e.wholeLabel)}?',
     'In the bond, ${t.value} and ${n.value} are the parts. What goes in the top circle for the ${e.wholeLabel}?',
-    'Put the ${t.label} and the ${n.label} end to end. How tall is that?',
+    'Put the ${t.label} and the ${n.label} end to end. '
+        '${e.counts ? 'How many ${e.unit} is that?' : 'How tall is that?'}',
   ];
 }
 
@@ -1142,7 +1176,7 @@ List<WorkStep> workedSteps(Problem e, String sentence) {
   final small = e.band == 'A' || e.band == 'B';
   String isOf(String? label, int v) {
     final s = label ?? '';
-    return '${_cap(_the(s))} ${isAre(s)} ${withCommas(v)} $u';
+    return '${_cap(_the(s))} ${e.counts ? hasHave(s) : isAre(s)} ${withCommas(v)} $u';
   }
 
   List<WorkStep> split(Sum s, {bool gap = false}) {
@@ -1167,7 +1201,9 @@ List<WorkStep> workedSteps(Problem e, String sentence) {
       final second = Sum(pa, d, plus: plus);
       lines = [
         WorkStep('${isOf(a['a'], pa)}.'),
-        WorkStep('${isOf(a['b'], d)} ${plus ? 'more' : 'less'}.'),
+        WorkStep(
+          '${isOf(a['b'], d)} ${plus ? 'more' : (e.counts ? 'fewer' : 'less')}.',
+        ),
         ...split(second),
         if (e.family.startsWith('CT')) ...[
           const WorkStep('Now put both together.'),

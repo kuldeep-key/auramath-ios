@@ -481,7 +481,7 @@ void main() {
     );
     await h.tap('Let’s build');
     await h.settle(600, 6);
-    expect(find.textContaining('How tall is the roof?'), findsOneWidget);
+    expect(find.textContaining('How many blocks does the roof have'), findsOneWidget);
     expect(h.game.site.built.walls, walls);
     await h.shot('roof-next');
     await h.close();

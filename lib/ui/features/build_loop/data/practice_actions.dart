@@ -64,15 +64,22 @@ List<({String text, bool fits})>? whichQuestion(
   ).allMatches(e.text).map((m) => m[0]!.trim()).toList();
   if (sentences.isEmpty || !sentences.last.endsWith('?')) return null;
   final right = sentences.last;
-  final word = d.frame.$2.contains('long') ? 'long' : 'tall';
+  final word = e.counts
+      ? 'many ${e.unit}'
+      : d.frame.$2.contains('long')
+      ? 'long'
+      : 'tall';
   final known = [
     for (final k in d.plate(e.answer).keys)
       if (k.label.isNotEmpty && k.label != d.unknown && !k.cls.startsWith('d'))
         k.label,
   ];
   final wrong = <String>{
-    'How $word are they together?',
-    for (final k in known) 'How $word ${isAre(k)} ${_the(k)}?',
+    e.counts ? 'How $word are there in all?' : 'How $word are they together?',
+    for (final k in known)
+      e.counts
+          ? 'How $word ${isAre(k) == 'are' ? 'do' : 'does'} ${_the(k)} have?'
+          : 'How $word ${isAre(k)} ${_the(k)}?',
   }..removeWhere((q) => q.toLowerCase() == right.toLowerCase());
   if (wrong.length < 2) return null;
   final options = [
@@ -89,6 +96,7 @@ const _toSmaller = {
   'taller': 'shorter',
   'longer': 'shorter',
   'higher': 'lower',
+  'more': 'fewer',
 };
 const _toBigger = {'tall': 'taller', 'long': 'longer', 'high': 'higher'};
 
@@ -101,7 +109,7 @@ Problem? whatChangedOf(Problem e) {
   final String family, template;
   if (e.family == 'CMm') {
     final m = RegExp(
-      r'\{d\}( c?m)? (taller|longer|higher)\b',
+      r'\{d\}( c?m)? (taller|longer|higher|more)\b',
     ).firstMatch(b.template);
     if (m == null) return null;
     family = 'CMl';
@@ -111,14 +119,16 @@ Problem? whatChangedOf(Problem e) {
       '{d}${m[1] ?? ''} ${_toSmaller[m[2]]}',
     );
   } else if (e.family == 'CMl') {
-    final m = RegExp(r'\{d\}( c?m)? (shorter|lower)\b').firstMatch(b.template);
+    final m = RegExp(
+      r'\{d\}( c?m)? (shorter|lower|fewer)\b',
+    ).firstMatch(b.template);
     final measure = RegExp(r'\b(tall|long|high)\b').firstMatch(b.template);
-    if (m == null || measure == null) return null;
+    if (m == null || (measure == null && m[2] != 'fewer')) return null;
     family = 'CMm';
     template = b.template.replaceRange(
       m.start,
       m.end,
-      '{d}${m[1] ?? ''} ${_toBigger[measure[1]]}',
+      '{d}${m[1] ?? ''} ${m[2] == 'fewer' ? 'more' : _toBigger[measure![1]]}',
     );
   } else {
     return null;
@@ -142,6 +152,8 @@ Problem? whatChangedOf(Problem e) {
         'sets': [e.slots],
         'bars': b.bars,
         'family': family,
+        'unit': b.unit,
+        'counts': b.counts,
       },
     },
   });

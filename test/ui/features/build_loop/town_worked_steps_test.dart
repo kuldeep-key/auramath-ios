@@ -41,15 +41,18 @@ void main() {
     test('the first house, as doc 1 has it: the stones and the wood, start '
         'at the bigger one, the step typed, the answer sentence', () {
       final d = content.problems.firstWhere((p) => p.id == 'B01-P1');
-      final e = Problem(d, 'A', const {'a': 3, 'b': 1});
+      // 1st grade counts blocks, not metres (D-2026-12-24-07), and never
+      // 1 block: doc 1's 3 m + 1 m is 3 + 2 blocks
+      final e = Problem(d, 'A', const {'a': 3, 'b': 2});
       final f = houseFrame(e);
       expect(
-        [for (final s in workedSteps(e, '${f.$1} 4 ${f.$2}')) s.text],
+        [for (final s in workedSteps(e, '${f.$1} 5 ${f.$2}')) s.text],
         [
-          'The stone part is 3 m. The wood part is 1 m.',
+          'The stone part is 3 blocks. The wood part is 2 blocks.',
           'Start at the bigger one, 3.',
           'What number comes just after 3?',
-          'The wall is 4 m tall.',
+          'What number comes just after 4?',
+          'The wall is 5 blocks tall.',
         ],
       );
     });

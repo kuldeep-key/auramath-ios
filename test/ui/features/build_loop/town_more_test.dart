@@ -297,7 +297,7 @@ void main() {
     expect(find.textContaining('The planks are ready!'), findsOneWidget);
     await h.tap('Next');
     await h.settle(500, 4);
-    expect(find.textContaining('How tall is the roof?'), findsOneWidget);
+    expect(find.textContaining('How many blocks does the roof have'), findsOneWidget);
     await h.close();
   });
 
