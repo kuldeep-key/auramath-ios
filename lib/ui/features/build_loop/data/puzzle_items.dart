@@ -10,7 +10,7 @@ import 'town_jobs.dart';
 // Simplified, on purpose: the decoy number and the story from a sum are
 // picked from cards (every true one counts), not built chip by chip.
 
-/// The puzzle job on the clipboard (from town day 2).
+/// The puzzle job, a bubble on the map (from town day 2).
 const puzzleJob = TownJob(
   id: 'puzzle',
   icon: '🧩',

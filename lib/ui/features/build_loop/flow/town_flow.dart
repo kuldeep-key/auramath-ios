@@ -62,7 +62,6 @@ class TownFlow {
     this.pickLook,
     this.mayorFace,
     this.restHalfway = false,
-    this.morningJobs = false,
     this.buyLand = false,
     this.firstDay = false,
     this.offPiece = true,
@@ -107,10 +106,6 @@ class TownFlow {
   /// The day in two sittings (the v5 demo): halfway through, at a quiet
   /// moment, the child rests and comes back later to finish the day.
   final bool restHalfway;
-
-  /// The chief of staff's list opens by itself on the first free moment
-  /// of a visit while no job is done today (the v5 demo's morning brief).
-  final bool morningJobs;
 
   /// New land is bought (the v5 demo): when its turn comes it is for
   /// sale, for coins and three tricky questions, instead of opening.
@@ -210,9 +205,8 @@ class TownFlow {
     if (deeds.add(id)) ui.change();
   }
 
-  /// Today's jobs ticked off (the chief of staff's list).
+  /// Today's jobs ticked off.
   final _jobsDone = <String>{};
-  bool _briefed = false;
 
   /// The town's day: 1 on the first day the child came, and on.
   int get townDay => math.max(1, visits.length);
@@ -1139,43 +1133,6 @@ class TownFlow {
     final another = await done.future;
     await ui.closeSheet();
     if (another) await pickLook?.call();
-  }
-
-  void tabJobs() => _only(jobs);
-
-  /// The chief of staff's list: tap a job to start it.
-  Future<void> jobs({bool morning = false}) async {
-    final list = jobsToday;
-    final picked = Completer<TownJob?>();
-    ui.openSheet(
-      (_) => JobsSheet(
-        jobs: list,
-        done: jobsDone,
-        morning: morning,
-        arriving: arrivesTomorrow(townDay),
-        onPick: (j) {
-          if (!picked.isCompleted) picked.complete(j);
-        },
-        onBack: () {
-          if (!picked.isCompleted) picked.complete(null);
-        },
-      ),
-    );
-    final allDone = list.every((j) => _jobsDone.contains(j.id));
-    ui.say(
-      [
-        JobsSheet.title(morning, allDone),
-        if (!allDone) ...[
-          for (final j in list)
-            if (!_jobsDone.contains(j.id)) '${j.title}.',
-          'Do them in any order. Tap a job to start.',
-        ],
-      ].join(' '),
-    );
-    final job = await picked.future;
-    await ui.closeSheet();
-    if (job == null) return;
-    await _startJob(job);
   }
 
   Future<void> _startJob(TownJob job) async {
@@ -2945,10 +2902,6 @@ class TownFlow {
         _busy = true;
         await _festival();
         _busy = false;
-      }
-      if (morningJobs && !_briefed && _jobsDone.isEmpty) {
-        _briefed = true;
-        unawaited(_only(() => jobs(morning: true)));
       }
       while (!_disposed && (_played < dayLength || _busy)) {
         if (_restDue) {

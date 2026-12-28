@@ -171,15 +171,12 @@ void main() {
     return h;
   }
 
-  testWidgets('with the flag: the puzzle job is on day 2\'s list, and its '
+  testWidgets('with the flag: the puzzle job has a bubble on day 2, and its '
       'round is answered by cards', (tester) async {
     final h = await day2(tester, const TownSpec(newActivities: true));
     expect(h.flow.townDay, 2);
     expect([for (final j in h.flow.jobsToday) j.id], contains('puzzle'));
-    await tester.tap(find.byKey(const ValueKey('town-jobs')));
-    await h.settle(500, 3);
-    await h.tap('Puzzles with Grandpa Bramble');
-    await h.settle(500, 3);
+    await h.tapPin('puzzle');
     // Grandpa Bramble is the town's fox, not a grandpa face
     expect(find.text('👴'), findsNothing);
     for (var i = 0; i < 3; i++) {

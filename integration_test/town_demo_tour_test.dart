@@ -13,7 +13,7 @@ import 'package:integration_test/integration_test.dart';
 const _api = 'http://localhost:8080';
 
 /// A look at the town's new demo features on a real simulator, for a
-/// person to watch: Home, today's jobs and a job round, the pins, Goals
+/// person to watch: Home, today's job bubbles and a job round, Goals
 /// and the mayor card, drawing a road, and making a build bigger. Each
 /// step prints `SHOT <n> <name>` and holds still, so a watcher can take
 /// the simulator's picture. Starts from a phone already set up with a
@@ -167,6 +167,17 @@ void main() {
     expect(find.byType(TownScreen), findsOneWidget);
     final screen = tester.state<TownScreenState>(find.byType(TownScreen));
     final flow = screen.flow!;
+
+    /// Taps the bubble over job [id] on the map (doc 6: no list).
+    Future<bool> tapPin(String id) async {
+      final town = flow.town;
+      final pin = town.jobPins.where((p) => p.id == id).firstOrNull;
+      if (!town.jobPinsVisible || pin == null) return false;
+      await tester.tapAt(town.toScreen(pin.at + const Offset(0, -24)));
+      await hold(1200);
+      return true;
+    }
+
     final ui = screen.ui;
     final town = flow.town;
     flow.startDayAfresh();
@@ -289,15 +300,13 @@ void main() {
     await drive();
     await shot('town');
 
-    // today's jobs
-    await tapKey('town-jobs');
+    // today's jobs, as bubbles on the map
     await shot('todays jobs');
     final todo = flow.jobsToday.where(
       (j) => !flow.jobsDone.contains(j.id) && !j.build,
     );
-    if (todo.isNotEmpty) {
+    if (todo.isNotEmpty && await tapPin(todo.first.id)) {
       final job = todo.first;
-      await tapText(job.title);
       await shot('job round: ${job.title}');
       for (var q = 0; q < job.questions; q++) {
         await answerRound(missFirst: q == 0);
@@ -306,8 +315,6 @@ void main() {
       await tapText('Tick it off ✓');
       await hold(2500);
       await shot('coins and confetti');
-    } else {
-      await tapText('Back to town');
     }
 
     // the pins over the jobs still to do
@@ -397,15 +404,9 @@ void main() {
     for (final id in ['bakery', 'market', 'puzzle']) {
       final job = flow.jobsToday.where((j) => j.id == id).firstOrNull;
       if (job == null || flow.jobsDone.contains(id)) continue;
-      await tapKey('town-jobs');
-      await hold(800);
-      final row = find.text(job.title);
-      if (row.evaluate().isEmpty) continue;
-      await tester.ensureVisible(row.first);
-      await hold(400);
       await shot('day 6 jobs');
-      await tapText(job.title);
-      await hold(1200);
+      // past the first 4, a job's bubble waits for one to be done
+      if (!await tapPin(id)) continue;
       for (var q = 0; q < (flow.lastRound?.length ?? job.questions); q++) {
         await shot('$id question ${q + 1}');
         if (!await answerRound(missFirst: q == 0)) break;

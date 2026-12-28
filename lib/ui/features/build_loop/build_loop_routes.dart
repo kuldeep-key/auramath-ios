@@ -124,7 +124,6 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             // two sittings, with a rest halfway, unless a length is
             // being tried out
             restHalfway: day == null,
-            morningJobs: true,
             buyLand: true,
             firstDay: true,
             // the demo's mayor maker: today's look picker, after the welcome

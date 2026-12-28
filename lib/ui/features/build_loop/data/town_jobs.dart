@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'job_vis.dart';
 
-// Today's jobs from the chief of staff (the v5 demo's day plan). Jobs
+// Today's jobs (the v5 demo's day plan), as bubbles on the map. Jobs
 // open by the town's day: day 1 has two, and the list grows. A job round
 // is three questions for the child's band (A..D, the demo's grades 1..4).
 // Every answer is a whole number, so the round uses the number pad.
@@ -114,16 +114,6 @@ const townJobs = <TownJob>[
     whoPic: '👨‍🍳',
   ),
 ];
-
-/// Who moves in tomorrow (the list's footer), by today's town day.
-const _arrivals = {
-  1: 'Nana Rosa',
-  2: 'Maria',
-  3: 'Officer Raymond',
-  4: 'Chef Kyle',
-};
-
-String? arrivesTomorrow(int day) => _arrivals[day];
 
 /// The jobs open on town day [day].
 List<TownJob> jobsForDay(int day) => [

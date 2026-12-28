@@ -122,6 +122,16 @@ class TownHarness {
     );
   }
 
+  /// Taps the bubble over job [id] on the map, as a child's finger
+  /// would (doc 6: today's jobs are bubbles, with no list).
+  Future<void> tapPin(String id) async {
+    final town = game.town;
+    expect(town.jobPinsVisible, isTrue, reason: 'bubbles for "$id"');
+    final pin = town.jobPins.firstWhere((p) => p.id == id);
+    flow.tapMap(town.toScreen(pin.at + const Offset(0, -24)));
+    await settle(500, 3);
+  }
+
   Future<void> tap(String text, {bool exact = false}) async {
     final f = exact ? find.text(text) : find.textContaining(text);
     expect(f, findsWidgets, reason: 'looking for "$text"');
