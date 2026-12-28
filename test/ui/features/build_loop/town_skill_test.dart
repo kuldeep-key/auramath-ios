@@ -66,6 +66,31 @@ void main() {
       expect(s.next(d).band, 'B');
     });
 
+    test('Kindergarten: up to 10 until adding, taking away and comparing '
+        'each move up as a band would; then up to 20, still band A, and '
+        'kept', () {
+      final s = TownSkills('A', top: 'A', tenFirst: true);
+      expect(s.upToTen, isTrue);
+      for (final k in ['add', 'take']) {
+        play(s, of(k), 'ccc', day: '2026-12-16');
+        play(s, of(k), 'cc');
+      }
+      expect(s.upToTen, isTrue, reason: 'comparing is not there yet');
+      play(s, of('compare'), 'ccc', day: '2026-12-16');
+      play(s, of('compare'), 'cc');
+      expect(s.upToTen, isFalse);
+      expect(s.next(of('add')).band, 'A');
+      expect(
+        (TownSkills(
+          'A',
+          top: 'A',
+          tenFirst: true,
+        )..restore(s.toJson())).upToTen,
+        isFalse,
+      );
+      expect(TownSkills('A', top: 'A').upToTen, isFalse, reason: '1st grade');
+    });
+
     test('each kind moves by itself', () {
       final s = TownSkills('B');
       play(s, of('add'), 'ccc', day: '2026-12-16');

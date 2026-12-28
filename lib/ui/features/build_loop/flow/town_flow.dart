@@ -57,6 +57,7 @@ class TownFlow {
     required this.band,
     required this.onLeaveTown,
     this.grade,
+    this.kindergarten = false,
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
     this.pickLook,
@@ -90,6 +91,10 @@ class TownFlow {
   /// 17); null: [band]. No question, the "Tricky one"'s included, goes
   /// above it.
   final String? grade;
+
+  /// Kindergarten (point 17): band A, numbers up to 10 first
+  /// ([TownSkills.upToTen]).
+  final bool kindergarten;
 
   /// The town is the app's home: leaving it is the grown-ups' way to the
   /// Family area, and is named so.
@@ -165,6 +170,7 @@ class TownFlow {
     band,
     top: grade ?? band,
     fiveInARow: ui.spec.answerCards,
+    tenFirst: kindergarten,
   );
   double safeTop = 0, safeBottom = 0;
 
@@ -1217,10 +1223,31 @@ class TownFlow {
 
   /// QST-07/31: with `job_pictures`, the demo's items for [job] (drawn
   /// pictures, answer cards); a job the demo doesn't write keeps its own.
-  List<JobQuestion> _roundFor(TownJob job) => job.id == puzzleJob.id
-      ? puzzleRound(band, _random)
-      : (ui.spec.jobPictures ? demoJobRound(job.id, band, _random) : null) ??
-            jobRound(job, band, _random);
+  List<JobQuestion> _roundFor(TownJob job) {
+    List<JobQuestion> draw({bool pictures = true}) => job.id == puzzleJob.id
+        ? puzzleRound(band, _random)
+        : (pictures && ui.spec.jobPictures
+                  ? demoJobRound(job.id, band, _random)
+                  : null) ??
+              jobRound(job, band, _random);
+    if (!skills.upToTen) return draw();
+    // Kindergarten, up to 10 first: a round with no number above 10. The
+    // demo's 1st grade rounds for some jobs always have one (teen
+    // numbers), so the job's own questions are tried after them.
+    // ponytail: drawn until one fits; a 1st grade generator capped at 10
+    // if a job never fits.
+    var round = draw();
+    for (var n = 0; n < 200 && !round.every(_upToTen); n++) {
+      round = draw(pictures: n < 50);
+    }
+    return round;
+  }
+
+  static bool _upToTen(JobQuestion q) =>
+      q.answer <= 10 &&
+      (q.choices ?? const []).every((c) => c <= 10) &&
+      RegExp(r'\d+').allMatches(q.text).every((m) => int.parse(m[0]!) <= 10) &&
+      (q.unchained == null || _upToTen(q.unchained!));
 
   Future<void> _jobRound(TownJob job) async {
     final qs = lastRound = _roundFor(job);
@@ -2744,7 +2771,7 @@ class TownFlow {
     await ui.ask(line, const [HelperBtn('Let’s fill it!', BtnKind.yellow)]);
     ui.hideHelper();
     final answers = <({bool right, int ms})>[];
-    final qs = lastRound = basketRound(band, _random);
+    final qs = lastRound = basketRound(band, _random, upToTen: skills.upToTen);
     final filled = Completer<void>();
     ui.openSheet(
       (_) => JobRoundSheet(

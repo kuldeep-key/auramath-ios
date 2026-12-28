@@ -195,6 +195,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     // and the highest the child is ever served; with tricky_one, the
     // "Tricky one"'s limit too
     String? grade;
+    var kindergarten = false;
     if (!visiting &&
         widget.childGrade != null &&
         (band == null || widget.spec.trickyOne)) {
@@ -202,9 +203,9 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
         final c = await widget.childGrade!().timeout(
           const Duration(seconds: 3),
         );
-        // Vishal: K and 5th grade rule (point 17). Until then they, and a
-        // child with no grade, keep the band their age gives.
+        // a child with no grade keeps the band their age gives
         grade = gradeBand(c.year) ?? content.bandForAge(c.age);
+        kindergarten = _yearId(c.year) == 'kindergarten';
       } on Object {
         // not known just now: below
       }
@@ -243,6 +244,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       content: content,
       band: band,
       grade: grade,
+      kindergarten: kindergarten,
       dayLength: day,
       restHalfway: widget.restHalfway,
       buyLand: widget.buyLand,
@@ -935,16 +937,18 @@ class WashPainter extends CustomPainter {
 }
 
 /// Point 17 (D-2026-12-24-19): 1st to 4th grade play bands A to D (numbers
-/// to 20, 100, 999 and 10,000); null for Kindergarten, 5th grade or none.
-/// [year] is a setup year id (`year_2`), or as an older child was saved
-/// ("Year 2").
+/// to 20, 100, 999 and 10,000); Kindergarten plays 1st grade's (A, up to
+/// 10 first), 5th grade 4th grade's (D); null for none. [year] is a setup
+/// year id (`year_2`), or as an older child was saved ("Year 2").
 String? gradeBand(String? year) {
-  if (year == null) return null;
-  return switch (year.startsWith('year_') ? year : yearIdFrom(year)) {
-    'year_1' => 'A',
+  return switch (_yearId(year)) {
+    'kindergarten' || 'year_1' => 'A',
     'year_2' => 'B',
     'year_3' => 'C',
-    'year_4' => 'D',
+    'year_4' || 'year_5' => 'D',
     _ => null,
   };
 }
+
+String? _yearId(String? year) =>
+    year == null || year.startsWith('year_') ? year : yearIdFrom(year);

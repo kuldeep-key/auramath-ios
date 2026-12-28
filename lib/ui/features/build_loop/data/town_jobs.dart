@@ -472,15 +472,20 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
 /// The welcome basket (the v5 demo's placement): three questions with
 /// pictures (objects, ten frames, crates of 100) a step either side of
 /// the child's band. Every answer goes into the basket; none is put right.
-List<JobQuestion> basketRound(String band, math.Random r) {
+/// [upToTen] (Kindergarten, point 17): three counts, none above 10.
+List<JobQuestion> basketRound(
+  String band,
+  math.Random r, {
+  bool upToTen = false,
+}) {
   final g = switch (band) {
     'A' => 1,
     'B' => 2,
     'C' => 3,
     _ => 4,
   };
-  JobQuestion count() {
-    final n = _in(r, 4, 9);
+  JobQuestion count([int? at]) {
+    final n = at ?? _in(r, 4, 9);
     return JobQuestion(
       text: 'How many apples for the basket?',
       answer: n,
@@ -534,6 +539,11 @@ List<JobQuestion> basketRound(String band, math.Random r) {
     );
   }
 
+  if (upToTen) {
+    return [
+      for (final n in ([4, 5, 6, 7, 8, 9]..shuffle(r)).take(3)) count(n),
+    ];
+  }
   return switch (g) {
     1 => [count(), frame(), tens()],
     2 => [frame(), tens(), crates()],
