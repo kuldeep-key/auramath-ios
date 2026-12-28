@@ -148,7 +148,9 @@ void main() {
         repository: await _kept(),
         now: () => DateTime(2026, 12, 17, 10),
         buyLand: true,
-        band: 'D',
+        // band D's land round is all round hundreds now (500, 1500…),
+        // whose digits can't be swapped; band B's are not
+        band: 'B',
       );
       await h.settle(500, 4);
       unawaited(h.flow.tapSignOf('R1'));
