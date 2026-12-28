@@ -45,13 +45,14 @@ const otherCarryingWords = [
   'trading',
 ];
 
-/// Units each band's stories may use (6.5.2): A counts and whole units
-/// with a picture (no m or cm); B adds cm; C cm, g and $; D adds m and kg.
+/// Units each band's stories may use. 6.5.2, changed by D-2026-12-24-07:
+/// 1st grade counts blocks (no m), and no grade uses centimetres; the town
+/// builds in metres from 2nd grade. C adds g and $; D adds kg.
 const unitsByBand = {
   'A': <String>{},
-  'B': {'cm'},
-  'C': {'cm', 'g', r'$'},
-  'D': {'cm', 'g', r'$', 'm', 'kg'},
+  'B': {'m'},
+  'C': {'m', 'g', r'$'},
+  'D': {'m', 'g', r'$', 'kg'},
 };
 
 const _bodies = [
@@ -107,7 +108,8 @@ List<String> storyProblems(String text, String band) {
     }
   }
   if (RegExp(
-    r'how many\s+(cm|m|g|kg|centimet|met|gram|kilogram|dollar)',
+    // a word, not its start: "how many more" asks about the object
+    r'how many\s+(cm|m|g|kg|centimet\w*|met(er|re)s?|grams?|kilograms?|dollars?)\b',
   ).hasMatch(low)) {
     out.add('asks about the unit, not the object');
   }

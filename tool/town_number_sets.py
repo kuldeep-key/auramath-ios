@@ -4,20 +4,24 @@ size could be real.
 
   python3 tool/town_number_sets.py
 
-The bands, for a piece whose biggest size is up to `hi` metres:
-  A (age 6)   metres, every number up to 10 (a small thing: its smaller
-              sizes).
-  B (age 7)   metres, the biggest number 11 to 20 (crossing ten). A small
-              thing (under 10 m) can't be that big: it gets the top half of
-              A's sizes, or for a thing that can be under a metre, centimetres in
-              tens (60 cm + 40 cm).
-  C (age 8)   a long thing (40 m or more): metres, two-digit numbers.
-              Anything shorter: centimetres in tens (450 cm + 320 cm).
-  D (age 9-10) a long thing: metres, two-digit numbers that carry or
-              borrow. Anything shorter: centimetres, any three-digit
-              numbers that carry or borrow.
+The units are UNITS below, the one place they are set (Ashutosh's
+decision D-2026-12-24-07 and doc 3's "Units"): 1st grade counts blocks,
+never metres; 2nd to 4th grade count clay blocks in the mayor's house; 3rd
+and 4th grade count things (nails, pebbles, tiles, seeds...) in every other
+building, by doc 3b's table; no grade uses centimetres. A band that counts
+things gets new words (count_template), and `unit` and `counts` on it.
 
-Every number in a set stays inside the piece's real size (REAL, below),
+The bands, for a piece whose biggest size is up to `hi` metres:
+  A (grade 1) blocks, every number 2 to 10.
+  B (grade 2) the mayor's house: clay blocks, the biggest number 36 to 81
+              (doc 3). Elsewhere metres, the biggest number 11 to 20
+              (crossing ten); a small thing (under 10 m) can't be that big:
+              it gets the top half of the metres up to 10.
+  C (grade 3) things, the biggest number 200 to 999, carrying or borrowing.
+  D (grade 4) things, the biggest number 2,000 to 9,999, carrying or
+              borrowing.
+
+Every number in metres stays inside the piece's real size (REAL, below),
 which is written into content.json as `real_size_m` for the content evals
 to check. The same seed gives the same sets every time.
 """
@@ -126,6 +130,113 @@ STORY = {
 
 SETS = {'A': 8, 'B': 10, 'C': 16, 'D': 16}
 
+# What 3rd and 4th grade count in each piece (doc 3b's unit table; B01 to
+# B03 from doc 3's first-play tables, the harvest's carrots our own).
+COUNTED = {
+    'B02-P1': 'nails', 'B02-P2': 'pebbles', 'B02-P3': 'tiles', 'B02-P4': 'seeds',
+    'B03-P1': 'seeds', 'B03-P2': 'seeds', 'B03-P3': 'stones', 'B03-P4': 'seeds',
+    'B03-H1': 'carrots', 'B03-H2': 'carrots',
+    'B04-P1': 'bales', 'B04-P2': 'bales', 'B04-P3': 'blocks', 'B04-P4': 'tiles',
+    'B04-P5': 'nails',
+    'B05-P1': 'blossoms', 'B05-P2': 'blossoms', 'B05-P3': 'blossoms',
+    'B05-P4': 'pebbles',
+    'B06-P1': 'nails', 'B06-P2': 'nails', 'B06-P3': 'nails', 'B06-P4': 'nails',
+    'B06-P5': 'nails',
+    'B07-P1': 'blocks', 'B07-P2': 'blocks', 'B07-P3': 'nails', 'B07-P4': 'tiles',
+    'B07-P5': 'nails',
+    'B08-P1': 'bricks', 'B08-P2': 'bricks', 'B08-P3': 'buns', 'B08-P4': 'buns',
+    'B09-P1': 'bolts', 'B09-P2': 'bolts', 'B09-P3': 'bolts', 'B09-P4': 'bulbs',
+    'B09-P5': 'bolts', 'B09-P6': 'bolts',
+    'B10a-P1': 'bolts', 'B10a-P2': 'bolts', 'B10a-P3': 'pebbles',
+    'B10a-P4': 'bolts',
+    'B10b-P1': 'bolts', 'B10b-P2': 'bolts', 'B10b-P3': 'bolts', 'B10b-P4': 'bolts',
+    'B11a-P1': 'pebbles', 'B11a-P2': 'pebbles', 'B11a-P3': 'seeds',
+    'B11b-P1': 'seeds', 'B11b-P2': 'pebbles', 'B11b-P3': 'seeds',
+    'B11c-P1': 'nails', 'B11c-P2': 'pebbles', 'B11c-P3': 'nails',
+}
+
+
+def unit_for(pid, build, band):
+    """The unit [band] uses for piece [pid]: the one place it is decided."""
+    if band == 'A':
+        return 'blocks'
+    if build == 'B01':
+        return 'blocks'
+    if band == 'B':
+        return 'm'
+    return COUNTED[pid]
+
+
+def counts(band, unit):
+    """A band that counts things, not lengths (1st grade's blocks stand in
+    a row like metres did: "4 blocks tall")."""
+    return band != 'A' and unit != 'm'
+
+
+# the mayor's house, the very first time (doc 3, "Mayor's house, first
+# play"): each piece starts from the one before it
+FIRST_PLAY = {
+    ('B01-P1', 'B'): {'a': 24, 'b': 13}, ('B01-P2', 'B'): {'a': 37, 'b': 25},
+    ('B01-P3', 'B'): {'a': 62, 'b': 9},
+    ('B01-P1', 'C'): {'a': 264, 'b': 187}, ('B01-P2', 'C'): {'a': 451, 'b': 411},
+    ('B01-P3', 'C'): {'a': 862, 'b': 84},
+    ('B01-P1', 'D'): {'a': 2465, 'b': 1878}, ('B01-P2', 'D'): {'a': 4343, 'b': 4424},
+    ('B01-P3', 'D'): {'a': 8767, 'b': 685},
+}
+
+
+def _plural(label):
+    # "the part with stones" is one part
+    head = label.split(' with ')[0]
+    return not label.startswith('all ') and (
+        ' and ' in head or label.startswith('both ') or head.endswith('s'))
+
+
+def _the(label):
+    return label if re.match(r'(all|both) ', label) else 'the ' + label
+
+
+def _cap(s):
+    return s[:1].upper() + s[1:]
+
+
+def _has(label):
+    return 'have' if _plural(label) else 'has'
+
+
+def count_template(fam, bars, unit):
+    """The words for a band that counts [unit] (doc 3b's sample rows: "The
+    back hay pile has 763 bales. The new pile has 107. How many more bales
+    does the new pile need to match?")."""
+    a, b = bars.get('a', ''), bars.get('b', '')
+    if fam == 'PW':
+        w = bars.get('whole', 'whole')
+        return (f'{_cap(_the(a))} {_has(a)} {{a}} {unit}. {_cap(_the(b))} '
+                f'{_has(b)} {{b}}. How many {unit} {"do" if _plural(w) else "does"} '
+                f'{_the(w)} have in all?')
+    if fam == 'PM':
+        w = bars.get('w') or bars.get('whole', 'whole')
+        miss = bars.get('missing', 'part left')
+        need = 'need' if _plural(w) else 'needs'
+        return (f'{_cap(_the(w))} {need} {{w}} {unit} in all. {_cap(_the(a))} '
+                f'{_has(a)} {{a}}. How many {unit} '
+                f'{"do" if _plural(miss) else "does"} {_the(miss)} need?')
+    if fam in ('CMm', 'CMl'):
+        more = 'more' if fam == 'CMm' else 'fewer'
+        return (f'{_cap(_the(a))} {_has(a)} {{a}} {unit}. {_cap(_the(b))} '
+                f'{_has(b)} {{d}} {more}. How many {unit} '
+                f'{"do" if _plural(b) else "does"} {_the(b)} have?')
+    if fam == 'CE':
+        return (f'{_cap(_the(a))} {_has(a)} {{a}} {unit}. {_cap(_the(b))} '
+                f'{_has(b)} {{b}}. How many more {unit} '
+                f'{"do" if _plural(b) else "does"} {_the(b)} need to match?')
+    if fam in ('CTm', 'CTl'):
+        more = 'more' if fam == 'CTm' else 'fewer'
+        return (f'{_cap(_the(a))} {_has(a)} {{a}} {unit}. {_cap(_the(b))} '
+                f'{_has(b)} {{d}} {more} than {_the(a)}. How many {unit} are '
+                f'there in all?')
+    raise ValueError(fam)
+
 # builds whose first-play sets are kept where their unit is (the story
 # of the first hour, and the art made for it, use them)
 KEEP_FIRST_PLAY = {'B01'}
@@ -183,36 +294,30 @@ def slots_of(fam):
     return {'PW': 'ab', 'PM': 'wa', 'CE': 'ab'}.get(fam, 'ad')
 
 
-def band_rule(band, lo, hi):
-    """unit, step, smallest part, the biggest number's range, carry?"""
-    long_, small = hi >= 40, hi < 10
+def band_rule(band, unit, lo, hi):
+    """step, smallest number, the biggest number's range, carry?"""
     if band == 'A':
-        if small:
-            # the smaller sizes: B gets the bigger ones
-            return 'm', 1, 1, (max(2, math.ceil(lo)), max(math.ceil(lo) + 2, math.ceil(hi * 0.6))), None
-        return 'm', 1, 1, (max(2, math.ceil(lo)), min(10, int(hi))), None
+        # blocks: no number is 1 ("1 blocks"), none above 10
+        return 1, 2, (4, 10), None
+    if unit == 'blocks' and band == 'B':
+        return 1, 5, (36, 81), None
     if band == 'B':
+        small = hi < 10
         if not small and min(20, int(hi)) >= 11:
-            return 'm', 1, 1, (11, min(20, int(hi))), None
-        if lo < 1:
-            return 'cm', 10, 20, (60, min(100, int(hi * 100))), None
-        return 'm', 1, 1, (max(math.ceil(lo), math.ceil(min(10, hi) / 2) + 1), min(10, int(hi))), None
+            return 1, 1, (11, min(20, int(hi))), None
+        return 1, 1, (max(math.ceil(lo), math.ceil(min(10, hi) / 2) + 1), max(2, min(10, int(hi)))), None
     if band == 'C':
-        if long_:
-            return 'm', 1, 10, (20, min(60, int(hi))), None
-        return 'cm', 10, 30, (max(110, int(lo * 100)), min(990, int(hi * 100))), None
-    if long_:
-        return 'm', 1, 10, (30, min(99, int(hi))), True
-    return 'cm', 1, 30, (max(120, int(lo * 100)), min(999, int(hi * 100))), True
+        return 1, 20, (200, 999), True
+    return 1, 200, (2000, 9999), True
 
 
-def make_sets(pid, band, fam, lo, hi, avoid, n):
-    unit, step, least, (top_lo, top_hi), carry = band_rule(band, lo, hi)
+def make_sets(pid, band, fam, lo, hi, avoid, n, unit):
+    step, least, (top_lo, top_hi), carry = band_rule(band, unit, lo, hi)
     if top_lo > top_hi:
         top_lo = top_hi
-    scale = 100 if unit == 'cm' else 1
-    caps = {k: v * scale for k, v in SLOT_MAX.get(pid, {}).items()}
-    floors = {k: v * scale for k, v in SLOT_MIN.get(pid, {}).items()}
+    # the caps and floors are in metres
+    caps = SLOT_MAX.get(pid, {}) if unit == 'm' else {}
+    floors = SLOT_MIN.get(pid, {}) if unit == 'm' else {}
     rnd = random.Random(f'{pid}/{band}/{fam}')
     keys = slots_of(fam)
     seen, out, again = set(), [], []
@@ -226,7 +331,7 @@ def make_sets(pid, band, fam, lo, hi, avoid, n):
             other = 'b' if fam == 'CE' else 'd'
             t[other] = rnd.randrange(step, max(step + 1, t['a']), step)
         v = values(fam, t)
-        if min(v) < (step if unit == 'cm' else 1):
+        if min(v) < (2 if unit == 'blocks' and band == 'A' else 1):
             continue
         if fam in ('PM', 'CMl', 'CTl') and v[2] < least:
             continue
@@ -248,7 +353,7 @@ def make_sets(pid, band, fam, lo, hi, avoid, n):
             continue  # the child could copy it
         if carry and not regroups(fam, t):
             continue
-        if carry and unit == 'cm' and all(x % 10 == 0 for x in t.values()):
+        if carry and all(x % 10 == 0 for x in t.values()):
             continue
         key = tuple(sorted(t.items()))
         if key in seen:
@@ -263,11 +368,13 @@ def make_sets(pid, band, fam, lo, hi, avoid, n):
     out.sort(key=lambda t: (values(fam, t)[-1], tuple(sorted(t.items()))))
     if len(out) > n:
         out = [out[round(k * (len(out) - 1) / (n - 1))] for k in range(n)]
-    return unit, out
+    return out
 
 
 def unit_words(template, unit):
-    return re.sub(r'\} (?:cm|m)\b', '} ' + unit, template)
+    out = re.sub(r'\} (?:cm|m|blocks)\b', '} ' + unit, template)
+    # "4 m is up", but "4 blocks are up"
+    return out.replace('} blocks is ', '} blocks are ') if unit == 'blocks' else out
 
 
 def remake(problem, used):
@@ -283,27 +390,35 @@ def remake(problem, used):
     problem['real_size_m'] = [lo, hi]
     for band, b in problem['bands'].items():
         fam = b.get('family', problem['family'])
-        old_unit = re.search(r'\} (cm|m)\b', b['template'])[1]
+        old_unit = b.get('unit') or re.search(r'\} (cm|m)\b', b['template'])[1]
+        unit = unit_for(pid, problem['build'], band)
         if fam in story:
             b['template'] = story[fam]
         if 'bars' in story:
             b['bars'] = {k: v for k, v in story['bars'].items()
                          if k in b.get('bars', story['bars'])}
-        unit, sets = make_sets(pid, band, fam, lo, hi, used, SETS[band])
+        sets = make_sets(pid, band, fam, lo, hi, used, SETS[band], unit)
         for t in sets:
             used.add(tuple(sorted(t.items())))
-        b['template'] = unit_words(b['template'], unit)
+        if counts(band, unit):
+            b['template'] = count_template(fam, b.get('bars') or problem['bars'], unit)
+        else:
+            b['template'] = unit_words(b['template'], unit)
+        b['unit'] = unit
+        b['counts'] = counts(band, unit)
         b['sets'] = sets
         # the first time: an easy one, not the easiest. The mayor's house
-        # keeps its own: it is the first hour's story (1 m + 2 m walls).
+        # keeps its own where its unit stays (the first hour's story), and
+        # takes doc 3's where it counts blocks.
         was = b.get('first_play')
         keep = (
             problem['build'] in KEEP_FIRST_PLAY
             and was
-            and re.search(r'\} (cm|m)\b', b['template'])[1] == old_unit
-            and max(values(fam, was)) <= hi * (100 if unit == 'cm' else 1)
+            and unit == old_unit
+            and max(values(fam, was)) <= hi
         )
-        b['first_play'] = dict(was) if keep else dict(sets[len(sets) // 4])
+        fixed = FIRST_PLAY.get((pid, band))
+        b['first_play'] = dict(fixed) if fixed else dict(was) if keep else dict(sets[len(sets) // 4])
 
 
 def main():

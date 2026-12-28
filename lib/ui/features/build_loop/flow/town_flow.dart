@@ -17,6 +17,7 @@ import '../data/side_lessons.dart';
 import '../data/story_rules.dart';
 import '../data/town_mistakes.dart';
 import '../data/town_spec.dart';
+import '../data/worked_steps.dart' show withCommas;
 import '../game/build_site.dart';
 import '../game/gfx.dart';
 import '../game/house_sprite.dart';
@@ -2580,7 +2581,7 @@ class TownFlow {
     var gapLine = '';
     final gapLines = [
       'Look at the bars. The ${e.parts[0].label} and the ${e.parts[1].label} are stacked up. Does your ${e.wholeLabel} bar reach the top?',
-      'The ${e.wholeLabel} is the ${e.parts[0].label} and the ${e.parts[1].label} together. Which is taller?',
+      'The ${e.wholeLabel} is the ${e.parts[0].label} and the ${e.parts[1].label} together. ${e.counts ? 'Which has more?' : 'Which is taller?'}',
     ];
     String coach() => misses > 0
         ? gapLine
@@ -2642,8 +2643,8 @@ class TownFlow {
         await _g(_therefore(houseFrame(e), i));
         await ui.ask(
           misses > 0
-              ? 'You spotted it and fixed it! The ${e.wholeLabel} is $i ${e.unit}.'
-              : 'The ${e.wholeLabel} is $i ${e.unit}. It fits!',
+              ? 'You spotted it and fixed it! ${houseFrame(e).$1} $i ${e.unit}.'
+              : '${houseFrame(e).$1} $i ${e.unit}. It fits!',
         );
         await wait(1400);
         ui
@@ -2689,8 +2690,11 @@ class TownFlow {
       }
       final short = i < e.answer;
       final lines = [
-        'Hmm, the ${e.wholeLabel} is $i ${e.unit} now. Should it be taller or shorter?',
-        'Do the ${e.parts[0].label} and the ${e.parts[1].label} make a ${e.wholeLabel} that tall? Look at the bars.',
+        // doc 3's first-miss words; for blocks "more or fewer", "that many"
+        e.counts
+            ? 'Hmm, that makes ${withCommas(i)} ${e.unit}. Should it be more or fewer?'
+            : 'Hmm, the ${e.wholeLabel} is $i ${e.unit} now. Should it be taller or shorter?',
+        'Do the ${e.parts[0].label} and the ${e.parts[1].label} make ${e.counts ? 'that many' : 'a ${e.wholeLabel} that tall'}? Look at the bars.',
       ];
       final line = lines[_nudge++ % lines.length];
       site.markGap(key, short);

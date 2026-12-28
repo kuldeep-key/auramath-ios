@@ -12,8 +12,8 @@ void main() {
     test('a good story passes', () {
       expect(
         storyProblems(
-          'The fig tree is 79 cm tall. The lemon tree is 107 cm taller. '
-              'How tall is the lemon tree?',
+          'The fig tree has 79 blossoms. The lemon tree has 107 more. '
+              'How many blossoms does the lemon tree have?',
           'C',
         ),
         isEmpty,
@@ -55,8 +55,16 @@ void main() {
         storyProblems('A path is 4 m long. How long?', 'A'),
         contains('unit m in band A'),
       );
-      expect(storyProblems('A path is 4 cm long. How long?', 'B'), isEmpty);
+      // D-2026-12-24-07: no centimetres at any grade, metres from 2nd
+      for (final band in ['A', 'B', 'C', 'D']) {
+        expect(
+          storyProblems('A path is 4 cm long. How long?', band),
+          contains('unit cm in band $band'),
+        );
+      }
+      expect(storyProblems('A path is 4 m long. How long?', 'B'), isEmpty);
       expect(storyProblems('A path is 4 m long. How long?', 'D'), isEmpty);
+      expect(storyProblems('The wall is 4 blocks tall. How tall?', 'A'), isEmpty);
     });
 
     test('weights only of objects', () {
@@ -81,6 +89,7 @@ void main() {
       'a brand or character name',
       'for carrying',
       'a weight beside',
+      'unit ',
     ];
     var stories = 0;
     for (final def in content.problems) {
@@ -97,9 +106,7 @@ void main() {
       }
     }
     expect(stories, greaterThan(1000));
-    // Not asserted here, reported instead (23 Dec): the town's stories use
-    // m in bands A–C (6.5.2 has m only in band D), and 50 band A stories
-    // put two facts in one sentence. Both are content changes for Vishal
-    // and Julia, not code.
+    // Not asserted here, reported instead (23 Dec): 50 band A stories put
+    // two facts in one sentence, a content change for Vishal and Julia.
   });
 }

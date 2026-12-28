@@ -348,41 +348,52 @@ class _Gen {
         ),
       ];
     }
-    final t = i(4, 7), n = pk([6, 8, 9]), rr = i(3, 6), ii = pk([5, 10, 4]);
-    final a = i(4, 8) * 6;
+    // D-2026-12-24-09: no job uses multiplication, division or fractions.
+    // The demo's X1 (trays × buns), X2 (sharing) and BM (trays of buns)
+    // become the bakery's adding and taking away at 4th grade sizes, with
+    // a missing number (F8).
+    final t = i(1240, 4880), n = i(1150, 3870), rr = i(2400, 6800);
+    final ii = i(1300, rr - 600), cakes = i(120, 480);
     return [
       _Item(
-        'X1',
-        '$t trays. $n buns on each. How many buns?',
-        JobVis('array', {'rows': t, 'cols': n, 'emoji': '🥐'}),
-        l(t * n, 4, [t + n, t * n - n]),
-        '${t * n}',
-        '$t groups of $n. Skip count by $n.',
-        '$t × $n = ${t * n}',
+        'F16',
+        'Monday: $t buns. Tuesday: $n buns. How many in all?',
+        JobVis('column', {'a': t, 'b': n, 'op': '+'}),
+        l(t + n, 4, [t + n - 10]),
+        '${t + n}',
+        'Add the ones first, then the tens, the hundreds and the thousands.',
+        '$t + $n = ${t + n}',
       ),
       _Item(
-        'X2',
-        '$a buns go in 6 boxes. Same in each box. How many in one box?',
-        JobVis('share', {'total': a, 'groups': 6, 'emoji': '🥐'}),
-        l(a ~/ 6, 4),
-        '${a ~/ 6}',
-        '6 × ? = $a',
-        '$a ÷ 6 = ${a ~/ 6}',
+        'F8',
+        '__ + $ii = $rr',
+        JobVis('bars', {
+          'rows': [
+            {'label': 'baked', 'value': ii},
+            {'label': 'to bake', 'value': null},
+          ],
+          'total': rr,
+        }),
+        l(rr - ii, 4, [rr + ii]),
+        '${rr - ii}',
+        'What goes with $ii to make $rr? Take $ii away from $rr.',
+        '$rr − $ii = ${rr - ii}',
       ),
       _Item(
         'BM',
-        '$rr trays of $ii buns, and ${ii + 3} cakes. How many treats?',
+        '$rr buns on the shelves. $cakes more come out of the oven. Then $ii '
+            'are sold. How many now?',
         JobVis('bars', {
           'rows': [
-            {'label': 'buns', 'value': null, 'len': rr * ii},
-            {'label': 'cakes', 'value': ii + 3},
+            {'label': 'shelves', 'value': rr},
+            {'label': 'oven', 'value': cakes},
+            {'label': 'sold', 'value': ii},
           ],
-          'total': null,
         }),
-        l(rr * ii + ii + 3, 4, [rr * ii]),
-        '${rr * ii + ii + 3}',
-        'First the buns: $rr × $ii. Then add the cakes.',
-        '$rr × $ii = ${rr * ii}, + ${ii + 3} = ${rr * ii + ii + 3}',
+        l(rr + cakes - ii, 4, [rr - cakes + ii, rr + cakes]),
+        '${rr + cakes - ii}',
+        'Two steps: $rr + $cakes first. Then take away $ii.',
+        '$rr + $cakes = ${rr + cakes}, − $ii = ${rr + cakes - ii}',
       ),
     ];
   }
@@ -551,7 +562,10 @@ class _Gen {
       ];
     }
     final t = i(1240, 4880), n = i(350, 900), rr = i(600, 1400);
-    final ii = i(6, 9), a = i(4, 8);
+    // no × or ÷ (D-2026-12-24-09): seats taken away, and a missing number
+    // at the end (F8)
+    final seats = i(2400, 6800), taken = i(1150, seats - 400);
+    final on = i(1200, 3900), more = i(350, 2400);
     return [
       _Item(
         'BM',
@@ -569,22 +583,28 @@ class _Gen {
         '$t + $n = ${t + n}, − $rr = ${t + n - rr}',
       ),
       _Item(
-        'X1',
-        '$ii cars. $a seats in each. How many seats?',
-        JobVis('array', {'rows': ii, 'cols': a, 'emoji': '💺'}),
-        l(ii * a, 4, [ii + a]),
-        '${ii * a}',
-        '$ii groups of $a.',
-        '$ii × $a = ${ii * a}',
+        'F16',
+        'The train has $seats seats. $taken are taken. How many are free?',
+        JobVis('column', {'a': seats, 'b': taken, 'op': '−'}),
+        l(seats - taken, 4, [seats + taken]),
+        '${seats - taken}',
+        'Take away the ones first. Not enough? Swap a ten for 10 ones.',
+        '$seats − $taken = ${seats - taken}',
       ),
       _Item(
         'F8',
-        '${ii * a} = $ii × __',
-        JobVis('share', {'total': ii * a, 'groups': ii, 'emoji': '💺'}),
-        l(a, 4),
-        '$a',
-        'Share ${ii * a} into $ii cars.',
-        '${ii * a} ÷ $ii = $a',
+        '${on + more} = $on + __',
+        JobVis('bars', {
+          'rows': [
+            {'label': 'on', 'value': on},
+            {'label': 'more', 'value': null},
+          ],
+          'total': on + more,
+        }),
+        l(more, 4, [on + more]),
+        '$more',
+        'What goes with $on to make ${on + more}?',
+        '${on + more} − $on = $more',
       ),
     ];
   }
@@ -927,43 +947,52 @@ class _Gen {
         ),
       ];
     }
-    final t = i(150, 300), n = pk([2, 3, 4]), rr = i(6, 9), ii = i(7, 9);
+    // no × or ÷ (D-2026-12-24-09): "times as many" becomes "more than",
+    // the egg boxes the part-whole the market asks at 3rd grade (F6)
+    final t = i(1250, 3800), n = i(340, 980);
+    final cart = i(2400, 6800), green = i(1150, cart - 400);
     return [
       _Item(
         'BM',
-        'Bo has $t beans. Rosa has $n times as many. How many does Rosa have?',
+        'Bo has $t beans. Rosa has $n more than Bo. How many does Rosa have?',
         JobVis('bars', {
           'rows': [
             {'label': 'Bo', 'value': t},
-            {'label': 'Rosa', 'value': null, 'len': t * n},
+            {'label': 'Rosa', 'value': null, 'len': t + n},
           ],
         }),
-        l(t * n, 4, [t + n, t * (n + 1)]),
-        '${t * n}',
-        'Rosa’s bar is $n of Bo’s bars.',
-        '$t × $n = ${t * n}',
+        l(t + n, 4, [t - n]),
+        '${t + n}',
+        '"More than" means Rosa’s bar is longer.',
+        '$t + $n = ${t + n}',
       ),
       _Item(
-        'X2',
-        '${rr * ii} eggs. $ii in each box. How many boxes?',
-        JobVis('share', {'total': rr * ii, 'groups': rr, 'emoji': '🥚'}),
-        l(rr, 4, [ii]),
-        '$rr',
-        'How many ${ii}s make ${rr * ii}?',
-        '${rr * ii} ÷ $ii = $rr',
+        'F6',
+        '$cart grapes in the cart. $green are green. How many are red?',
+        JobVis('bars', {
+          'rows': [
+            {'label': 'green', 'value': green},
+            {'label': 'red', 'value': null},
+          ],
+          'total': cart,
+        }),
+        l(cart - green, 4, [cart + green]),
+        '${cart - green}',
+        'The total is $cart. Take away the green part.',
+        '$cart − $green = ${cart - green}',
       ),
       _Item(
         'F14',
-        'Pick a number that is 100 less than ${t * n}.',
+        'Pick a number that is 100 less than ${t + n}.',
         JobVis('compare', {
           'items': [
-            {'who': '100 less than', 'n': t * n},
+            {'who': '100 less than', 'n': t + n},
           ],
         }),
-        l(t * n - 100, 3, [t * n - 10, t * n + 100]),
-        '${t * n - 100}',
+        l(t + n - 100, 3, [t + n - 10, t + n + 100]),
+        '${t + n - 100}',
         'Only the hundreds digit goes down by one.',
-        '${t * n} − 100 = ${t * n - 100}',
+        '${t + n} − 100 = ${t + n - 100}',
       ),
     ];
   }
@@ -1183,18 +1212,20 @@ class _Gen {
   List<_Item> land(int g) {
     if (g == 4) return _fourthLand();
     if (g == 3) {
-      final e = pk([4, 5, 6]), t = pk([6, 8, 9]), n = pk([600, 750, 900]);
+      final n = pk([600, 750, 900]);
       final rr = i(15, 32) * 10, ii = i(12, 25) * 10;
+      // no × (D-2026-12-24-09): the trees are added, as the land asks at
+      // 2nd grade (F16)
+      final e = i(124, 468), t = i(117, 385);
       return [
         _Item(
-          'X1',
-          'Sam plants $e rows of trees. $t trees in each row. How many trees?',
-          JobVis('array', {'rows': e, 'cols': t, 'emoji': '🌳'}),
-          l(e * t, 4, [e + t, e * t - t]),
-          '${e * t}',
-          'Count in ${t}s, one row at a time.',
-          '${[for (var k = 0; k < e; k++) t * (k + 1)].join(', ')}. '
-              'So $e × $t = ${e * t}',
+          'F16',
+          'Sam plants $e trees. Then he plants $t more. How many trees?',
+          JobVis('column', {'a': e, 'b': t, 'op': '+'}),
+          l(e + t, 4, [e + t - 10]),
+          '${e + t}',
+          'Add the ones first, then the tens, then the hundreds.',
+          '$e + $t = ${e + t}',
         ),
         _Item(
           'BM',
@@ -1287,9 +1318,9 @@ class _Gen {
   /// The demo's `os`: the fourth-grade land round.
   List<_Item> _fourthLand() {
     final e = i(120, 350) * 10, t = i(80, 250) * 10;
-    final n = e + t + i(5, 30) * 10, r2 = i(3, 5), ii = pk([12, 15, 20, 25]);
-    final m = ii % 10 == 0 ? 10 : ii % 10;
-    final big = ii - m == 0 ? 10 : ii - m;
+    final n = e + t + i(5, 30) * 10;
+    // no × (D-2026-12-24-09): the rows of trees are added (F16)
+    final a = i(1240, 4880), b = i(1150, 3870);
     return [
       _Item(
         'BM',
@@ -1309,18 +1340,13 @@ class _Gen {
         '$e + $t = ${e + t}. $n − ${e + t} = ${n - e - t}',
       ),
       _Item(
-        'X1',
-        '$r2 rows of trees. $ii trees in each row. How many trees?',
-        JobVis('bars', {
-          'rows': [
-            for (var k = 0; k < r2; k++) {'label': 'row ${k + 1}', 'value': ii},
-          ],
-          'total': null,
-        }),
-        l(r2 * ii, 4, [r2 + ii, r2 * ii - ii]),
-        '${r2 * ii}',
-        '$ii is $big and $m. Do $r2 lots of each, then add.',
-        '$r2 × $ii = ${r2 * ii}',
+        'F16',
+        'Sam plants $a trees last year and $b this year. How many trees?',
+        JobVis('column', {'a': a, 'b': b, 'op': '+'}),
+        l(a + b, 4, [a + b - 10]),
+        '${a + b}',
+        'Add the ones first, then the tens, the hundreds and the thousands.',
+        '$a + $b = ${a + b}',
       ),
       _plank(4),
     ];
@@ -1379,10 +1405,11 @@ class _Gen {
       );
     }
 
+    // never centimetres (D-2026-12-24-07)
     return g == 2
-        ? rope(52, 95, 17, 38, 'cm')
+        ? rope(52, 95, 17, 38, lengthUnit(g))
         : g == 3
-        ? rope(420, 960, 135, 380, 'cm')
-        : rope(2100, 8900, 650, 1900, 'm');
+        ? rope(420, 960, 135, 380, lengthUnit(g))
+        : rope(2100, 8900, 650, 1900, lengthUnit(g));
   }
 }

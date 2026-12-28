@@ -208,24 +208,28 @@ void main() {
           final sizes = <num>[];
           for (final t in b.sets) {
             final e = Problem(p, band, t);
-            final scale = e.unit == 'cm' ? 100 : 1;
-            final biggest = [...t.values, e.answer].reduce(math.max) / scale;
-            expect(
-              biggest,
-              lessThanOrEqualTo(real[1]),
-              reason: '${p.id} $band $t',
-            );
-            expect(
-              biggest,
-              greaterThanOrEqualTo(real[0] - 1),
-              reason: '${p.id} $band $t',
-            );
+            final biggest = [...t.values, e.answer].reduce(math.max);
+            // only a size in metres has to be real; blocks and nails count
+            if (e.unit == 'm') {
+              expect(
+                biggest,
+                lessThanOrEqualTo(real[1]),
+                reason: '${p.id} $band $t',
+              );
+              expect(
+                biggest,
+                greaterThanOrEqualTo(real[0] - 1),
+                reason: '${p.id} $band $t',
+              );
+            }
             sizes.add([...t.values, e.answer].reduce(math.max));
           }
           sizes.sort();
           final mid = sizes[sizes.length ~/ 2];
-          // a band in cm counts in bigger numbers; D carries where C does not
-          if (before != null && band != 'D') {
+          // D carries where C does not. 1st grade's blocks and 2nd grade's
+          // metres are not one size: a small thing stays small in metres
+          // (doc 3, "Units")
+          if (before != null && band != 'D' && band != 'B') {
             expect(mid, greaterThan(before), reason: '${p.id} $band');
           }
           before = mid;
@@ -246,7 +250,7 @@ void main() {
             );
             expect(
               line,
-              isNot(matches(RegExp(r'\b\w+s is part'))),
+              isNot(matches(RegExp(r'(?<!with )\b\w+s is part'))),
               reason: p.id,
             );
             expect(
