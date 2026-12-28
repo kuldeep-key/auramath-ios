@@ -2454,6 +2454,18 @@ class TownFlow {
 
   int _practiceTurn = 0;
 
+  /// Point 14: after a right answer, "Therefore, the wall is 45 blocks
+  /// tall." shown and said, with no tap; the build goes on by itself.
+  // ponytail: a fixed wait, not the end of the spoken line (doc 9's
+  // 1,400–5,000 ms rule); wait on the voice once it reports the end.
+  Future<void> _therefore((String, String) frame, int answer) async {
+    final line = thereforeLine(frame, answer);
+    await ui.ask(line);
+    ui.say(line);
+    await wait(2200);
+    if (ui.helper?.text == line) ui.hideHelper();
+  }
+
   /// A problem served beside the build (a twin, a "What changed?" pair):
   /// solved as usual, with the reflection question after a miss, three
   /// tries; it counts as a problem like any other.
@@ -2627,6 +2639,7 @@ class TownFlow {
       if (right) {
         session.finishPiece(r, false);
         _learned(e, r);
+        await _g(_therefore(houseFrame(e), i));
         await ui.ask(
           misses > 0
               ? 'You spotted it and fixed it! The ${e.wholeLabel} is $i ${e.unit}.'
@@ -3732,6 +3745,8 @@ class TownFlow {
         ui.setPlate(ModelPlate(d.plate(u.answer), u.unit, band: u.band));
         session.finishPiece(log, taught);
         _learned(u, log);
+        // worked steps already end on the answer sentence
+        if (!taught) await _g(_therefore(d.frame, u.answer));
         // QST-28: practice on the finished model, after the credit is
         // kept (it changes none)
         if (u.family == 'CMm' || u.family == 'CMl') {

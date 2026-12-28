@@ -1102,6 +1102,13 @@ ProblemModel modelFor(Problem e) {
 (String, String) houseFrame(Problem e) =>
     ('The ${e.wholeLabel} ${isAre(e.wholeLabel)}', '${e.unit} tall.');
 
+/// Point 14 (Ashutosh, 24 Dec): after a right answer, the question's
+/// answer sentence (its [frame], doc 3) with "Therefore," in front:
+/// "Therefore, the wall is 45 blocks tall."
+String thereforeLine((String, String) frame, int answer) =>
+    'Therefore, ${frame.$1[0].toLowerCase()}${frame.$1.substring(1)} '
+    '${withCommas(answer)} ${frame.$2}';
+
 String houseSentence(Problem e, int? v) =>
     '${e.parts[0].value} + ${e.parts[1].value} = ${v ?? '___'}';
 
