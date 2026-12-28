@@ -47,11 +47,18 @@ class _Skill {
   String taughtDay = '';
   bool ease = false;
   int gentle = 0;
+
+  /// Kindergarten: this kind has moved past numbers up to 10.
+  bool pastTen = false;
 }
 
 class TownSkills {
-  TownSkills(this.start, {String? top, this.fiveInARow = false})
-    : top = top == null ? bandOrder.last : _higher(top, start);
+  TownSkills(
+    this.start, {
+    String? top,
+    this.fiveInARow = false,
+    this.tenFirst = false,
+  }) : top = top == null ? bandOrder.last : _higher(top, start);
 
   /// The band the child starts from. A child is never served below it
   /// but for a single easier question.
@@ -64,6 +71,9 @@ class TownSkills {
   /// QST-11: in bands A–B, moving up also needs the last [window]
   /// answers all right first time, in a row.
   final bool fiveInARow;
+
+  /// Kindergarten (point 17): band A, numbers up to 10 first.
+  final bool tenFirst;
   final _skills = <String, _Skill>{};
 
   /// The age's band [kept] skills were worked out from: for a visit when
@@ -128,11 +138,14 @@ class TownSkills {
     final needed = fiveInARow && (s.band == 'A' || s.band == 'B')
         ? window
         : cleanNeeded;
-    if (clean &&
-        i < bandOrder.indexOf(top) &&
+    final ready =
+        clean &&
         s.recent.length == window &&
         s.recent.where((r) => r.clean).length >= needed &&
-        {for (final r in s.recent) r.day}.length >= daysNeeded) {
+        {for (final r in s.recent) r.day}.length >= daysNeeded;
+    // at the top band, Kindergarten's "move up" is from 10 to 20
+    if (ready && tenFirst) s.pastTen = true;
+    if (ready && i < bandOrder.indexOf(top)) {
       s
         ..band = bandOrder[i + 1]
         ..recent.clear()
@@ -181,6 +194,17 @@ class TownSkills {
     }
   }
 
+  /// Kindergarten (point 17): numbers up to 10, until each kind band A
+  /// asks (adding, taking away, comparing) has moved up as a child moves
+  /// up a band; then band A's numbers up to 20.
+  bool get upToTen =>
+      tenFirst &&
+      !const [
+        'add',
+        'take',
+        'compare',
+      ].every((k) => _skills[k]?.pastTen ?? false);
+
   /// Anything is known of this child yet.
   bool get any => _skills.isNotEmpty;
 
@@ -198,6 +222,7 @@ class TownSkills {
         'taughtDay': s.taughtDay.isEmpty ? null : s.taughtDay,
         'ease': s.ease,
         'gentle': s.gentle,
+        if (s.pastTen) 'pastTen': true,
       },
   ];
 
@@ -233,7 +258,8 @@ class TownSkills {
         ..taught = count(j['taught'])
         ..taughtDay = j['taughtDay'] is String ? j['taughtDay'] as String : ''
         ..ease = j['ease'] == true
-        ..gentle = count(j['gentle']);
+        ..gentle = count(j['gentle'])
+        ..pastTen = j['pastTen'] == true;
       _skills[id] = s;
     }
   }
