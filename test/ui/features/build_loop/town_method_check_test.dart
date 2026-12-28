@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'town_harness.dart';
 
-// QST-12: after "I just knew it", one tap: "Which sum did you do?"
-// (behind method_check). Built and walked as a child would, from the start
+// QST-12: after a clean answer, one tap: "Which sum did you do?" (behind
+// method_check). "How did you get it?" is gone (D-2026-12-24-02). Built and walked as a child would, from the start
 // of the mayor's house.
 
 void main() {
@@ -40,8 +40,7 @@ void main() {
     });
   });
 
-  // Up to the walls' "How did you get it?": the walls answered right first
-  // time, then "Just knew it".
+  // The walls answered right first time.
   Future<TownHarness> toWhy(WidgetTester tester, TownSpec spec) async {
     final h = TownHarness(tester, 'method');
     await h.open(spec: spec);
@@ -57,10 +56,8 @@ void main() {
     await h.settle(800, 5);
     await h.tile(h.flow.session.log.last.answer);
     await h.settle(600, 6);
-    expect(find.text('Just knew it'), findsOneWidget, reason: 'the why');
-    await h.shot('how-did-you-get-it');
-    await h.tap('Just knew it');
-    await h.settle(400, 3);
+    expect(find.text('How did you get it?'), findsNothing);
+    expect(find.text('Just knew it'), findsNothing);
     return h;
   }
 
@@ -80,7 +77,7 @@ void main() {
     await h.close();
   });
 
-  testWidgets('without the flag: "Just knew it" asks nothing more', (
+  testWidgets('without the flag: a clean answer asks nothing more', (
     tester,
   ) async {
     final h = await toWhy(tester, const TownSpec());

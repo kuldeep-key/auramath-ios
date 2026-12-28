@@ -2143,31 +2143,14 @@ class TownFlow {
   @visibleForTesting
   Problem? lastServed;
 
+  /// After a clean answer. "How did you get it?" is gone (Ashutosh,
+  /// D-2026-12-24-02); "Which sum did you do?" is asked straight away, and
+  /// only behind method_check.
   Future<void> _howDidYou(Problem p) async {
-    final e = await _g(ui.why());
-    if (e == 'knew' && ui.spec.methodCheck) {
-      final sums = partWholeSums(p, _random);
-      if (sums != null) {
-        _strategies.add('knew');
-        await _whichSum(p, sums);
-        ui.closePanel();
-        return;
-      }
-    }
-    if (e != null) {
-      _strategies.add(e);
-      final t = const {
-        'hopped': 'Hopping on from the bigger part is quick!',
-        'bond': 'The bond shows the parts and the whole.',
-        'knew': 'You just knew it! That makes building fast.',
-        'counted': 'You counted every step, and it fits!',
-      }[e]!;
-      ui
-        ..coachSay(t)
-        ..clearControls()
-        ..say(t);
-      await wait(1800);
-    }
+    if (!ui.spec.methodCheck) return;
+    final sums = partWholeSums(p, _random);
+    if (sums == null) return;
+    await _whichSum(p, sums);
     ui.closePanel();
   }
 

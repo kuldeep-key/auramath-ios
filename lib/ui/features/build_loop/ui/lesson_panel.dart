@@ -1592,84 +1592,8 @@ class _Controls extends StatelessWidget {
             ],
           ],
         );
-      case WhyCtrls():
-        Widget why(String key, Widget pic, String label) => Expanded(
-          child: TownBtn(
-            label,
-            onTap: () => c.onPick(key),
-            kind: BtnKind.white,
-            minHeight: 84,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(height: 28, child: Center(child: pic)),
-                const SizedBox(height: 4),
-                Text(label, style: Tk.text(17, height: 1.1)),
-              ],
-            ),
-          ),
-        );
-        Widget e(String s) => Text(s, style: const TextStyle(fontSize: 24));
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                why('hopped', e('🐸'), 'Hopped on'),
-                const SizedBox(width: 10),
-                why(
-                  'bond',
-                  const CustomPaint(size: Size(28, 24), painter: _MiniBond()),
-                  'Used the bond',
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                why('knew', e('💡'), 'Just knew it'),
-                const SizedBox(width: 10),
-                why('counted', e('☝️'), 'Counted'),
-              ],
-            ),
-            _Quiet('Skip', () => c.onPick(null)),
-          ],
-        );
     }
   }
-}
-
-class _MiniBond extends CustomPainter {
-  const _MiniBond();
-  @override
-  void paint(Canvas c, Size size) {
-    final l = Paint()
-      ..color = const Color(0xFF2E4B45)
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-    c.drawLine(const Offset(14, 8), const Offset(8, 17), l);
-    c.drawLine(const Offset(14, 8), const Offset(20, 17), l);
-    c.drawCircle(
-      const Offset(14, 6),
-      5,
-      Paint()..color = const Color(0xFF7AD08A),
-    );
-    c.drawCircle(
-      const Offset(7, 18),
-      4.5,
-      Paint()..color = const Color(0xFFFFC531),
-    );
-    c.drawCircle(
-      const Offset(21, 18),
-      4.5,
-      Paint()..color = const Color(0xFF8FB7FF),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
 }
 
 /// Bands C–D type the answer: a number box, the unit, and Build.

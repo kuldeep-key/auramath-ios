@@ -275,8 +275,6 @@ void main() {
             onTap();
           case TwoCtrls(:final labels, :final onPick):
             onPick(labels.length - 1);
-          case WhyCtrls(:final onPick):
-            onPick(null);
           default:
             // the mayor's plot waits for a tap ("The mayor needs a house!")
             if (!home && h == null) {

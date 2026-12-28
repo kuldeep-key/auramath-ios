@@ -129,11 +129,6 @@ class ListCtrls extends Ctrls {
   final void Function(int) onPick;
 }
 
-class WhyCtrls extends Ctrls {
-  const WhyCtrls(this.onPick);
-  final void Function(String?) onPick;
-}
-
 /// Plain choice tiles for a site check.
 class AskCtrls extends Ctrls {
   const AskCtrls(this.options, this.last, this.onPick);
@@ -610,23 +605,6 @@ class TownUi extends ChangeNotifier {
     ctrls = TwoCtrls(labels, (i) {
       hush();
       if (!done.isCompleted) done.complete(i);
-    });
-    panelOn = true;
-    notifyListeners();
-    return done.future;
-  }
-
-  /// "How did you get it?" — a strategy, or null to skip.
-  Future<String?> why() {
-    final done = Completer<String?>();
-    stripHidden = true;
-    frameHidden = true;
-    const line = 'How did you get it?';
-    coach = line;
-    say(line);
-    ctrls = WhyCtrls((k) {
-      hush();
-      if (!done.isCompleted) done.complete(k);
     });
     panelOn = true;
     notifyListeners();
