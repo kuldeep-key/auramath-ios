@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
 import 'package:auramath/data/services/key_store.dart';
+import 'package:auramath/ui/features/build_loop/data/town_content.dart';
+import 'package:auramath/ui/features/build_loop/data/town_jobs.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,16 +66,96 @@ Set<Object?> _bands(TownHarness h) => {
 };
 
 void main() {
-  test('1st to 4th grade are bands A to D; Kindergarten, 5th grade and '
-      'none are left to the age', () {
+  test('1st to 4th grade are bands A to D; Kindergarten plays A, 5th grade '
+      'D; none is left to the age', () {
     expect(gradeBand('year_1'), 'A');
     expect(gradeBand('year_2'), 'B');
     expect(gradeBand('year_3'), 'C');
     expect(gradeBand('year_4'), 'D');
     expect(gradeBand('Year 2'), 'B', reason: 'as an older child was saved');
-    expect(gradeBand('kindergarten'), isNull);
-    expect(gradeBand('year_5'), isNull);
+    expect(gradeBand('kindergarten'), 'A');
+    expect(gradeBand('Kindergarten'), 'A');
+    expect(gradeBand('year_5'), 'D');
     expect(gradeBand(null), isNull);
+  });
+
+  testWidgets('a Kindergartner of 7 plays band A, never above, up to 10 '
+      'first', (tester) async {
+    final h = TownHarness(tester, 'grade-k');
+    await h.open(
+      startInTown: true,
+      firstDay: true,
+      childGrade: () async => (age: 7, year: 'kindergarten'),
+    );
+    await h.settle(500, 3);
+    expect(h.flow.band, 'A', reason: 'not the age of 7 (B)');
+    expect(h.flow.skills.upToTen, isTrue);
+    unawaited(h.flow.runFirstDay());
+    await h.settle(400, 3);
+    await h.tap('Let’s fill it!');
+    await h.settle(500, 3);
+    void upToTen(List<JobQuestion> qs) {
+      for (final q in qs) {
+        expect(q.answer, lessThanOrEqualTo(10), reason: q.text);
+        for (final m in RegExp(r'\d+').allMatches(q.text)) {
+          expect(int.parse(m[0]!), lessThanOrEqualTo(10), reason: q.text);
+        }
+      }
+    }
+
+    final qs = h.flow.lastRound!;
+    upToTen(qs);
+    for (final q in qs) {
+      for (final d in '${q.answer}'.split('')) {
+        await tester.tap(find.byKey(ValueKey('job-key-$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('job-check')));
+      await h.settle(600, 4);
+    }
+    await h.tap('Thank you!');
+    await h.settle(500, 3);
+    await h.tap('Too easy');
+    await h.settle(300, 2);
+    await h.tap('OK!');
+    await h.settle(500, 3);
+    // Ollie's post: a job round, up to 10 too
+    await h.tap('Let’s sort it');
+    await h.settle(500, 3);
+    expect(h.flow.lastRound, isNot(same(qs)));
+    upToTen(h.flow.lastRound!);
+    // the basket said up, and Kindergarten stays at A
+    for (final def in h.flow.content.problems) {
+      expect(h.flow.skills.next(def).band, 'A');
+      final p = makeProblem(def, 'A');
+      expect(
+        [...p.slots.values, p.answer].every((n) => n <= 10),
+        isTrue,
+        reason: def.id,
+      );
+    }
+    await h.close();
+  });
+
+  testWidgets('a 5th grader of 6 plays band D, never above', (tester) async {
+    final h = TownHarness(tester, 'grade-5th');
+    await h.open(childGrade: () async => (age: 6, year: 'year_5'));
+    await h.settle(500, 4);
+    expect(h.flow.band, 'D', reason: 'not the age of 6 (A)');
+    expect(h.flow.skills.top, 'D');
+    expect(h.flow.skills.upToTen, isFalse);
+    await h.close();
+  });
+
+  testWidgets('no grade (an old child record): the age’s band, as before', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'grade-none');
+    await h.open(childGrade: () async => (age: 8, year: null));
+    await h.settle(500, 4);
+    expect(h.flow.band, 'C');
+    expect(h.flow.skills.upToTen, isFalse);
+    await h.close();
   });
 
   testWidgets('a 2nd grader who aces everything stays in band B', (
@@ -122,11 +204,7 @@ void main() {
     tester,
   ) async {
     final h = TownHarness(tester, 'grade-basket');
-    await h.open(
-      startInTown: true,
-      firstDay: true,
-      childGrade: _secondGrader,
-    );
+    await h.open(startInTown: true, firstDay: true, childGrade: _secondGrader);
     await h.settle(500, 3);
     unawaited(h.flow.runFirstDay());
     await h.settle(400, 3);
