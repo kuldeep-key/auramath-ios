@@ -2039,7 +2039,7 @@ class TownFlow {
 
     var rung = 0;
     for (var n = _houseAt; n < a.length; n++) {
-      var c = a[n];
+      final c = a[n];
       final key = keys[n];
       final check = ui.spec.siteChecks && n > 0 && _checkAt == null
           ? content.checkBefore(c.def.id, band) ??
@@ -2068,32 +2068,8 @@ class TownFlow {
       if (n + 1 < a.length && _drawFirst.remove(a[n + 1].family)) {
         rung = math.max(rung, 2);
       }
-      if (d.taught && n == a.length - 1) {
-        // taught on the last piece: one more, alone, with new numbers
-        final e = makeProblem(
-          c.def,
-          band,
-          avoid: c.slots,
-          prefer: n == 2 ? {'a': a[1].answer} : null,
-          rnd: _random,
-        );
-        c = e;
-        site.truth = (
-          walls: key == 'walls' ? e.answer.toDouble() : site.truth.walls,
-          roof: key == 'roof' ? e.answer.toDouble() : site.truth.roof,
-          chimneyTop: key == 'chimneyTop'
-              ? e.answer.toDouble()
-              : site.truth.chimneyTop,
-        );
-        ui.closePanel();
-        await ui.ask('Let’s try one more, with new numbers.', const [
-          HelperBtn('OK', BtnKind.yellow),
-        ]);
-        ui.hideHelper();
-        await _solveHousePiece(e, key, 1);
-      }
-      _houseAt = n + 1;
-      save();
+      // no similar problem straight after help (D-2026-12-24-08): a
+      // piece taught by the worked steps goes on to the next piece
     }
     _house = null;
     _askedWhy = askedNow;

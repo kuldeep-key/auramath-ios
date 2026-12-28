@@ -425,16 +425,9 @@ class BarPlate extends StatelessWidget {
     final e = v.value;
     Widget whole;
     if (e == null) {
-      whole = SizedBox(
-        width: 46,
-        height: 124,
-        child: DashedBorder(
-          color: Fv.line,
-          radius: 10,
-          openTop: true,
-          child: Align(alignment: Alignment.topCenter, child: _qm(top: -14)),
-        ),
-      );
+      // the unknown has no length and no outline until it is answered
+      // (D-2026-12-24-07): its size would give the answer away
+      whole = SizedBox(width: 46, height: 32, child: Center(child: _qm()));
     } else {
       final h = math.min(_barH, e * o);
       final lo = math.min(h, i * o), hi = math.max(h, i * o);
@@ -527,35 +520,39 @@ class BarPlate extends StatelessWidget {
 
   (Widget, List<PlateKey>, String, bool) _model(ModelPlate v) {
     final p = v.plate;
-    final o = (_barH * 0.8) / p.max;
+    // scaled to the known bars only: the unknown's size is the answer
+    final top = p.cols
+        .map((c) => c.where((s) => !s.open).fold(0, (n, s) => n + s.v))
+        .reduce(math.max);
+    final o = (_barH * 0.8) / math.max(1, top);
     Widget seg(Seg e) {
+      // the unknown has no length and no outline until it is answered
+      // (D-2026-12-24-07): only its "?"
+      if (e.open) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SizedBox(width: 40, height: 32, child: Center(child: _qm())),
+        );
+      }
       final h = math.max(14.0, e.v * o);
-      final dashed = e.open
-          ? Fv.line
-          : e.cls == 'd dgap'
-          ? const Color(0xFF9B7FE0)
-          : null;
-      final label = e.open
-          ? null
-          : e.blank
+      final dashed = e.cls == 'd dgap' ? const Color(0xFF9B7FE0) : null;
+      final label = e.blank
           ? ''
           : e.label ?? (h >= 26 ? '${e.v} ${v.unit}' : '');
       Widget box = ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: e.cls == 'b same' && !e.open && !patterns
+        child: e.cls == 'b same' && !patterns
             ? const CustomPaint(painter: _Stripes(), child: SizedBox.expand())
             : ColoredBox(
-                color: e.open
-                    ? const Color(0x99FFFAF0)
-                    : switch (e.cls) {
-                        'a' => _barA,
-                        'b' || 'b same' => _barB,
-                        'w' => _barW,
-                        'd' => _barD,
-                        _ => const Color(0x66C9B2F2),
-                      },
+                color: switch (e.cls) {
+                  'a' => _barA,
+                  'b' || 'b same' => _barB,
+                  'w' => _barW,
+                  'd' => _barD,
+                  _ => const Color(0x66C9B2F2),
+                },
                 child: CustomPaint(
-                  painter: e.open ? null : _over(e.cls),
+                  painter: _over(e.cls),
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -573,12 +570,9 @@ class BarPlate extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Positioned.fill(child: box),
-              if (!e.open && _blocks(e.v) != null)
+              if (_blocks(e.v) != null)
                 Positioned.fill(child: CustomPaint(painter: _blocks(e.v))),
-              if (e.open)
-                _qm()
-              else if (label != null && label.isNotEmpty)
-                _barLabel(label),
+              if (label.isNotEmpty) _barLabel(label),
             ],
           ),
         ),
