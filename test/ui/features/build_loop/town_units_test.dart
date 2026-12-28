@@ -1,10 +1,35 @@
+import 'dart:math' as math;
+
+import 'package:auramath/ui/features/build_loop/data/job_items.dart';
 import 'package:auramath/ui/features/build_loop/data/town_content.dart';
+import 'package:auramath/ui/features/build_loop/data/town_jobs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Ashutosh's decisions D-2026-12-24-07 and -09 (points 6 and 8): the units
 // the town's questions use, and no job with ×, ÷ or a fraction.
 
+const _demoJobs = ['bakery', 'station', 'lane', 'market', 'queue', 'land'];
 const _bands = ['A', 'B', 'C', 'D'];
+
+/// Every job question either generator can serve, with where it came from.
+Iterable<(String, JobQuestion)> _jobQuestions() sync* {
+  for (final band in _bands) {
+    for (var seed = 0; seed < 150; seed++) {
+      for (final job in _demoJobs) {
+        for (final q in demoJobRound(job, band, math.Random(seed))!) {
+          yield ('demo $job $band seed $seed', q);
+        }
+      }
+      for (final job in townJobs.where((j) => !j.build)) {
+        for (final q in jobRound(job, band, math.Random(seed))) {
+          yield ('own ${job.id} $band seed $seed', q);
+        }
+      }
+    }
+  }
+}
+
+String _words(JobQuestion q) => [q.text, q.hint, ...q.steps].join(' | ');
 
 final _metres = RegExp(r'\d\s*(m|meters?|metres?)\b|\bmeters?\b|\bmetres?\b');
 final _cm = RegExp(r'\d\s*cm\b|centimet');
@@ -67,5 +92,33 @@ void main() {
     expect(houseFrame(e), ('The wall has', 'blocks.'));
     final big = served('D').firstWhere((e) => e.def.id == 'B01-P1');
     expect(big.text, contains('2,465 blocks'));
+  });
+
+  test('no job question uses multiplication, division or a fraction', () {
+    final banned = RegExp(
+      r'[×÷*½¼¾⅓]|\d\s*/\s*\d|\btimes\b|groups? of|\bshare|\beach box\b|'
+      r'\bin each\b|\bfraction|\bhalves\b|\bhalf of\b',
+      caseSensitive: false,
+    );
+    var n = 0;
+    for (final (where, q) in _jobQuestions()) {
+      n++;
+      final w = '$where: ${_words(q)}';
+      expect(banned.hasMatch(_words(q)), isFalse, reason: w);
+      expect(q.fmt, isNot(anyOf('X1', 'X2')), reason: w);
+      expect(q.vis?.k, isNot(anyOf('array', 'share')), reason: w);
+    }
+    expect(n, greaterThan(5000));
+  });
+
+  test('no job question says meters in 1st grade, or centimetres at all', () {
+    for (final (where, q) in _jobQuestions()) {
+      final w = '$where: ${_words(q)}';
+      expect(_cm.hasMatch(_words(q)), isFalse, reason: w);
+      expect(q.vis?.s('unit'), isNot('cm'), reason: w);
+      if (where.contains(' A ')) {
+        expect(_metres.hasMatch(_words(q)), isFalse, reason: w);
+      }
+    }
   });
 }
