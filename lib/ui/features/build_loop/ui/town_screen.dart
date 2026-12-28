@@ -762,6 +762,13 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                                     sat,
                                     counting: count != null,
                                   ),
+                                // a typed answer: the pad stays on screen
+                                // with a hint open, the scene down to 120
+                                // at the least (kit 3.6, D-2026-12-24-06)
+                                SlotCtrls() => math.max(
+                                  LessonPanel.stepsSheet(size.height, sat),
+                                  size.height * (small ? 0.7 : 0.64),
+                                ),
                                 _ => size.height * (small ? 0.7 : 0.64),
                               },
                             ),
