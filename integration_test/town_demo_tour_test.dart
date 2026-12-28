@@ -67,7 +67,11 @@ void main() {
     }
 
     Future<void> tapKey(String k) async {
-      await tester.tap(find.byKey(ValueKey(k)).hitTestable().last);
+      // a card or key below the fold (after a hint) is scrolled to first
+      final f = find.byKey(ValueKey(k));
+      await tester.ensureVisible(f.last);
+      await hold(300);
+      await tester.tap(f.hitTestable().last);
       await hold(900);
     }
 
