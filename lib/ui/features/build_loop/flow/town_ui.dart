@@ -546,6 +546,12 @@ class TownUi extends ChangeNotifier {
         final v = await typed.future;
         hush();
         if (v == answer) break;
+        if (isNearMiss(v, answer)) {
+          // the digits swapped: not a miss (D-2026-12-24-06)
+          coach = nearMissLine;
+          say(nearMissLine);
+          continue;
+        }
         misses++;
         var said = nearly;
         if (count != null) {

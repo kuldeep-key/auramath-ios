@@ -171,11 +171,16 @@ List<SumCard>? partWholeSums(Problem e, math.Random random) {
 }
 
 /// A near miss (6.6.1, "transposition"): the answer's digits swapped,
-/// as 97 for 79.
+/// as 97 for 79. Wherever the pad checks a number in the town it hears
+/// [nearMissLine] and is not a math mistake: no miss, no help step, not
+/// logged (D-2026-12-24-06).
 bool isNearMiss(int given, int answer) {
   if (given == answer || answer < 10) return false;
   return '$given' == '$answer'.split('').reversed.join();
 }
+
+/// What a near miss hears.
+const nearMissLine = 'Check your sum again.';
 
 /// QST-05: a twin of [u] (6.6.3): the same piece, so the same structure,
 /// with new numbers and at most one twist. The twist tried is "the bigger

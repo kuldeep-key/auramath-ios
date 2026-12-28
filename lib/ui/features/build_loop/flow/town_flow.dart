@@ -2508,6 +2508,14 @@ class TownFlow {
     void pick(int v) {
       if (done.isCompleted) return;
       ui.hush();
+      if (isNearMiss(v, e.answer)) {
+        // the digits swapped: not a math mistake, so the question stays
+        // and nothing hears of it (D-2026-12-24-06)
+        ui
+          ..coachSay(nearMissLine)
+          ..say(nearMissLine);
+        return;
+      }
       done.complete(v);
     }
 
