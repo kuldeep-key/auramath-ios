@@ -50,7 +50,8 @@ class NoCtrls extends Ctrls {
   const NoCtrls();
 }
 
-/// Answer cards (bands A–B) with "Help me" under them.
+/// Answer cards (bands A–B, behind `answer_cards`) with "Help me" under
+/// them.
 class TileCtrls extends Ctrls {
   const TileCtrls(this.values, this.last, this.unit, this.onPick, this.onHelp);
   final List<int> values;
@@ -60,7 +61,7 @@ class TileCtrls extends Ctrls {
   final VoidCallback? onHelp;
 }
 
-/// A number box and Build (bands C–D).
+/// A number box, Build and the number pad (every band).
 class SlotCtrls extends Ctrls {
   const SlotCtrls(
     this.unit,

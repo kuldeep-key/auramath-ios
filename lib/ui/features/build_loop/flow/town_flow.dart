@@ -2522,7 +2522,9 @@ class TownFlow {
               ) ??
               own
         : own;
-    ui.ctrls = tiles
+    // every grade types its numbers (D-2026-12-24-06); QST-11's answer
+    // cards for bands A–B wait behind their switch, which stays off
+    ui.ctrls = tiles && spec
         ? TileCtrls(values, start, e.unit, (v) {
             // a card of the question before, still fading out: not ours
             if (done.isCompleted) return;

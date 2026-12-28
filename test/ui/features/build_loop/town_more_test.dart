@@ -35,7 +35,7 @@ void main() {
     await h.settle(700, 6);
 
     // piece 1, right
-    await h.tile(h.flow.session.log.last.answer);
+    await h.answer(h.flow.session.log.last.answer);
     await h.settle(500, 3);
 
     // the site check before piece 2: which holds more
@@ -47,26 +47,22 @@ void main() {
     final pair = h.flow.content.checkBefore('B03-P2', 'B')!.firstPlay.options!;
     final big = pair.reduce((a, b) => a > b ? a : b);
     final small = pair.reduce((a, b) => a < b ? a : b);
-    await h.tile(small);
+    await h.answer(small);
     await h.shot('carts-wrong');
     await h.tap('Fix it');
-    await h.tile(big);
+    await h.answer(big);
     expect(find.text('Yes! ${compareWhy(big, small)}'), findsOneWidget);
     await h.tap('Next');
     await h.settle(500, 4);
 
     // piece 2: wrong twice, so the fox works it through
     final p2 = h.flow.session.log.last;
-    final wrong = tester
-        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
-        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-        .where((v) => v != p2.answer)
-        .toList();
-    await h.tile(wrong.first);
+    final wrong = [p2.answer + 1, p2.answer + 2];
+    await h.answer(wrong.first);
     expect(find.textContaining('Look at the bars again'), findsOneWidget);
     await h.shot('off-piece');
     await h.tap('Show me');
-    await h.tile(wrong.last);
+    await h.answer(wrong.last);
     expect(find.text('Next step'), findsOneWidget);
     await h.shot('worked-steps');
     await h.tap('Next step');
@@ -98,7 +94,7 @@ void main() {
     await h.settle(700, 6);
     for (var i = 0; i < 2; i++) {
       await h.settle(400, 3);
-      await h.tile(h.flow.session.log.last.answer);
+      await h.answer(h.flow.session.log.last.answer);
     }
     await h.settle(900, 8);
     expect(
@@ -154,15 +150,11 @@ void main() {
     expect(find.text('Picking the carrots'), findsOneWidget);
     expect(find.textContaining('How much is left to pick?'), findsWidgets);
     await h.shot('picking');
-    final off = tester
-        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
-        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-        .firstWhere((v) => v != q.answer);
-    await h.tile(off);
+    await h.answer(q.answer + 1);
     expect(find.textContaining('Look at the bars again'), findsOneWidget);
     expect(p.ready, isTrue); // a wrong answer picks nothing
     await h.tap('Fix it');
-    await h.tile(q.answer);
+    await h.answer(q.answer);
     await h.settle(700, 6);
     expect(find.textContaining('A basket of fresh carrots!'), findsOneWidget);
     await h.shot('picked');
@@ -293,7 +285,7 @@ void main() {
         .firstPlay
         .givens
         .first;
-    await h.tile(total);
+    await h.answer(total);
     expect(find.textContaining('The planks are ready!'), findsOneWidget);
     await h.tap('Next');
     await h.settle(500, 4);
@@ -315,14 +307,14 @@ void main() {
     await h.settle(600, 5);
     await h.tap('A part');
     await h.settle(800, 5);
-    await h.tile(h.game.site.truth.walls.round());
+    await h.answer(h.game.site.truth.walls.round());
     await h.settle(600, 4);
     if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
     await h.settle(500, 3);
     final set = h.flow.content.checkToTry('pegs', 'B')!.firstPlay;
     expect(find.textContaining('empty peg'), findsOneWidget);
     await h.shot('pegs');
-    await h.tile(set.answer);
+    await h.answer(set.answer);
     expect(find.textContaining('The peg is in!'), findsOneWidget);
     await h.shot('peg-in');
     await h.tap('Next');
@@ -357,9 +349,9 @@ void main() {
     expect(set.pegAnswers, hasLength(2));
     expect(find.textContaining('empty pegs'), findsOneWidget);
     await h.shot('pegs-two');
-    await h.tile(set.pegAnswers[0]);
+    await h.answer(set.pegAnswers[0]);
     await h.settle(500, 3);
-    await h.tile(set.pegAnswers[1]);
+    await h.answer(set.pegAnswers[1]);
     expect(find.textContaining('The pegs are in!'), findsOneWidget);
     // the row said in order, every peg in its place
     expect(
@@ -404,7 +396,7 @@ void main() {
     final set = h.flow.content.checkToTry('planks', 'D')!.firstPlay;
     expect(set.planks.hundreds, greaterThan(0));
     expect(find.textContaining('How many planks is that?'), findsOneWidget);
-    await h.tile(set.planksTotal);
+    await h.answer(set.planksTotal);
     expect(find.textContaining('The planks are ready!'), findsOneWidget);
     await h.tap('Next');
     await h.close();

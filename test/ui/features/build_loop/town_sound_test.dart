@@ -35,7 +35,7 @@ void main() {
       h.game.site.truth.chimneyTop,
     ]) {
       await h.settle(400, 3);
-      await h.tile(v.round());
+      await h.answer(v.round());
       await h.settle(500, 3);
       if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
     }

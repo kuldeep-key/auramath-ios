@@ -1596,7 +1596,7 @@ class _Controls extends StatelessWidget {
   }
 }
 
-/// Bands C–D type the answer: a number box, the unit, and Build.
+/// Every band types the answer: a number box, the unit, and Build.
 class _Slot extends StatefulWidget {
   const _Slot(this.c, this.big, {super.key});
   final SlotCtrls c;
@@ -1697,6 +1697,7 @@ class _SlotState extends State<_Slot> {
             const SizedBox(width: 8),
             TownBtn(
               widget.c.go,
+              key: const ValueKey('pad-go'),
               minHeight: big ? 72 : 64,
               padding: const EdgeInsets.symmetric(horizontal: 18),
               onTap: has ? () => widget.c.onBuild(int.parse(_typed)) : null,

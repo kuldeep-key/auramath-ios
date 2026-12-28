@@ -323,11 +323,7 @@ void main() {
   }
 
   Future<void> missTile(TownHarness h, int answer) async {
-    final v = h.tester
-        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
-        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-        .firstWhere((v) => v != answer);
-    await h.tile(v);
+    await h.answer(answer + 1);
   }
 
   testWidgets('a building, Grade 2: the second miss opens the steps the '

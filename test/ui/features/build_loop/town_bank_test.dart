@@ -83,7 +83,7 @@ void main() {
     await h.tap('Place here');
     await h.tap('Let’s build');
     await h.settle(700, 6);
-    await h.tile(h.flow.session.log.last.answer);
+    await h.answer(h.flow.session.log.last.answer);
     await h.settle(500, 3);
     await tester.runAsync(repo.flush);
     expect(kept, isNotEmpty);

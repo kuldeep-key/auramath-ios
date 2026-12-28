@@ -54,7 +54,7 @@ void main() {
     await h.settle(600, 5);
     await h.tap('A part');
     await h.settle(800, 5);
-    await h.tile(h.flow.session.log.last.answer);
+    await h.answer(h.flow.session.log.last.answer);
     await h.settle(600, 6);
     expect(find.text('How did you get it?'), findsNothing);
     expect(find.text('Just knew it'), findsNothing);
