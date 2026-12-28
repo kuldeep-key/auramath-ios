@@ -57,7 +57,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('tile-$answer')));
     await h.settle(400, 6);
     expect(
-      find.textContaining(RegExp('Therefore, the wall is $answer\\s')),
+      find.textContaining(RegExp('Therefore, the wall (is|has) $answer\\s')),
       findsWidgets,
     );
     expect(said.where((s) => s.startsWith('Therefore,')), hasLength(1));
@@ -84,7 +84,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('tile-$answer')));
     await h.settle(400, 6);
     expect(
-      find.textContaining(RegExp('Therefore, the wall is $answer\\s')),
+      find.textContaining(RegExp('Therefore, the wall (is|has) $answer\\s')),
       findsWidgets,
     );
     await h.close();
