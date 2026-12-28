@@ -38,16 +38,14 @@ void main() {
     return h;
   }
 
-  int wrongCard(WidgetTester tester, int answer) => tester
-      .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
-      .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-      .firstWhere((v) => v != answer && !isNearMiss(v, answer));
+  // one more is never the answer's digits swapped (that keeps 9 | the gap)
+  int wrongCard(WidgetTester tester, int answer) => answer + 1;
 
   testWidgets('first miss: the question about the bars, with Fix it and '
       'Show me; Fix it goes back with no line', (tester) async {
     final h = await toPatch(tester, 'B');
     final log = h.flow.session.log.last;
-    await h.tile(wrongCard(tester, log.answer));
+    await h.answer(wrongCard(tester, log.answer));
     final m = diagnose(h.flow.lastServed!, log.tries.last);
     expect(
       find.textContaining(m?.help ?? 'Look at the bars again'),
@@ -67,7 +65,7 @@ void main() {
   ) async {
     final h = await toPatch(tester, 'B');
     final log = h.flow.session.log.last;
-    await h.tile(wrongCard(tester, log.answer));
+    await h.answer(wrongCard(tester, log.answer));
     await h.tap('Show me');
     await h.settle(300, 2);
     expect(h.flow.ui.coach, isNotEmpty);
@@ -80,9 +78,9 @@ void main() {
       'no twin after', (tester) async {
     final h = await toPatch(tester, 'B');
     final log = h.flow.session.log.last;
-    await h.tile(wrongCard(tester, log.answer));
+    await h.answer(wrongCard(tester, log.answer));
     await h.tap('Fix it');
-    await h.tile(wrongCard(tester, log.answer));
+    await h.answer(wrongCard(tester, log.answer));
     expect(find.textContaining('Let’s work it out together'), findsWidgets);
     // the child types each step's number (the design docs' steps)
     while (find.text('Build it').evaluate().isEmpty) {
@@ -107,9 +105,9 @@ void main() {
   testWidgets('a mistake fixed: the next piece comes, no twin', (tester) async {
     final h = await toPatch(tester, 'B');
     final log = h.flow.session.log.last;
-    await h.tile(wrongCard(tester, log.answer));
+    await h.answer(wrongCard(tester, log.answer));
     await h.tap('Fix it');
-    await h.tile(log.answer);
+    await h.answer(log.answer);
     await h.settle(600, 4);
     expect(log.outcome, 'fixed');
     expect(find.textContaining('Let’s try one like it'), findsNothing);

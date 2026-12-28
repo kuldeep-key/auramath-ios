@@ -1,5 +1,4 @@
 import 'package:auramath/ui/features/build_loop/data/town_content.dart';
-import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,10 +21,18 @@ void main() {
     );
   });
 
-  int wrongCard(WidgetTester tester, int answer) => tester
-      .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
-      .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-      .firstWhere((v) => v != answer && !isNearMiss(v, answer));
+  // A plainly wrong number: not near the answer, not its digits swapped.
+  int wrongFor(int answer) => answer >= 50 ? answer - 40 : answer + 40;
+
+  // Types [v] on the pad and presses Build, then waits less than the
+  // "Therefore…" line stays (~2.2 s), so the line can be seen.
+  Future<void> give(WidgetTester tester, TownHarness h, int v) async {
+    await h.type(v);
+    final go = find.byKey(const ValueKey('pad-go'));
+    await tester.ensureVisible(go);
+    await tester.pump();
+    await tester.tap(go);
+  }
 
   // The walls of the mayor's house, the question open.
   Future<TownHarness> toWalls(WidgetTester tester, List<String> said) async {
@@ -52,9 +59,9 @@ void main() {
     final h = await toWalls(tester, said);
     final answer = h.flow.session.log.last.answer;
     // the question is open: no answer given yet
-    expect(find.byKey(ValueKey('tile-$answer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pad-go')), findsOneWidget);
     expect(therefore, findsNothing);
-    await tester.tap(find.byKey(ValueKey('tile-$answer')));
+    await give(tester, h, answer);
     await h.settle(400, 6);
     expect(
       find.textContaining(RegExp('Therefore, the wall (is|has) $answer\\s')),
@@ -74,14 +81,15 @@ void main() {
     final said = <String>[];
     final h = await toWalls(tester, said);
     final answer = h.flow.session.log.last.answer;
-    await h.tile(wrongCard(tester, answer));
+    await give(tester, h, wrongFor(answer));
+    await h.settle(500, 6);
     expect(find.textContaining('Fix it'), findsWidgets);
     expect(therefore, findsNothing);
     expect(said.where((s) => s.contains('Therefore')), isEmpty);
     await h.tap('Fix it');
     await h.settle(300, 2);
     expect(therefore, findsNothing);
-    await tester.tap(find.byKey(ValueKey('tile-$answer')));
+    await give(tester, h, answer);
     await h.settle(400, 6);
     expect(
       find.textContaining(RegExp('Therefore, the wall (is|has) $answer\\s')),
@@ -105,7 +113,7 @@ void main() {
     await h.settle(700, 6);
     final first = h.flow.session.log.last;
     expect(therefore, findsNothing);
-    await tester.tap(find.byKey(ValueKey('tile-${first.answer}')));
+    await give(tester, h, first.answer);
     await h.settle(400, 6);
     expect(therefore, findsWidgets);
     expect(

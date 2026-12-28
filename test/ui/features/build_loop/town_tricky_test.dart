@@ -73,16 +73,10 @@ void main() {
     for (var k = 0; k < pieces.length; k++) {
       final log = h.flow.session.log.last;
       if (miss && k == 0) {
-        final wrong = tester
-            .widgetList(
-              find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')),
-            )
-            .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-            .firstWhere((v) => v != log.answer);
-        await h.tile(wrong);
+        await h.answer(log.answer + 1);
         await h.tap('Fix it');
       }
-      await h.tile(log.answer);
+      await h.answer(log.answer);
       await h.settle(700, 6);
     }
     await h.settle(800, 6);
@@ -188,8 +182,9 @@ void main() {
     expect(u.def.id, h.flow.content.piecesOf('B03').last.id);
     expect(u.band, 'C');
     // one try, and Help does nothing
-    expect((h.flow.ui.ctrls as TileCtrls).onHelp, isNull);
-    await tester.tap(find.byKey(ValueKey('tile-${u.answer}')));
+    expect((h.flow.ui.ctrls as SlotCtrls).onHelp, isNull);
+    await h.type(u.answer);
+    await tester.tap(find.byKey(const ValueKey('pad-go')));
     await h.settle(300, 3);
     expect(h.flow.ui.helper?.text, 'Wow, you did the tricky one!');
     expect(h.flow.ui.helper?.buttons, isEmpty);
@@ -211,11 +206,7 @@ void main() {
     await h.tap('Yes, tricky!', exact: true);
     await h.settle(600, 6);
     final u = h.flow.lastServed!;
-    final wrong = tester
-        .widgetList(find.byWidgetPredicate((w) => '${w.key}'.contains('tile-')))
-        .map((w) => int.parse('${w.key}'.replaceAll(RegExp(r'\D'), '')))
-        .firstWhere((v) => v != u.answer);
-    await h.tile(wrong);
+    await h.answer(u.answer + 1);
     expect(
       find.textContaining('That one was tricky! Let’s look at it together.'),
       findsWidgets,

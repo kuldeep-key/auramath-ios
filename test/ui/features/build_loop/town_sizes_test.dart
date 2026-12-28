@@ -51,7 +51,7 @@ void main() {
         h.game.site.truth.chimneyTop,
       ]) {
         await h.settle(400, 3);
-        await h.tile(v.round());
+        await h.answer(v.round());
         await h.settle(500, 3);
         if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
       }
@@ -63,7 +63,8 @@ void main() {
       // the menu's names stay whole, on one line each
       for (final label in ['Goals', 'Build', 'Home']) {
         final box = tester.renderObject<RenderParagraph>(
-          find.text(label, findRichText: true).last,
+          // the menu's, not the number pad's Build, out of sight below
+          find.text(label, findRichText: true).hitTestable().last,
         );
         // one line of 13 px type is about 14 px tall; two are twice that
         expect(box.size.height, lessThan(20 * scale), reason: '"$label" on $name');
@@ -85,7 +86,7 @@ void main() {
       await h.tap('Let’s build');
       await h.settle(700, 6);
       await h.shot('piece');
-      await h.tile(h.flow.session.log.last.answer);
+      await h.answer(h.flow.session.log.last.answer);
       await h.settle(500, 3);
       // the site check, then the rest
       if (find.text('Site check').evaluate().isNotEmpty) {
@@ -94,13 +95,13 @@ void main() {
             .checkBefore('B03-P2', 'B')!
             .firstPlay
             .options!;
-        await h.tile(pair.reduce((a, b) => a > b ? a : b));
+        await h.answer(pair.reduce((a, b) => a > b ? a : b));
         await h.tap('Next');
         await h.settle(500, 4);
       }
       for (var i = 0; i < 3; i++) {
         await h.settle(400, 3);
-        await h.tile(h.flow.session.log.last.answer);
+        await h.answer(h.flow.session.log.last.answer);
       }
       await h.settle(900, 8);
       expect(find.textContaining('is finished!'), findsOneWidget);

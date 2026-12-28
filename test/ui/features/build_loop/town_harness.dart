@@ -125,7 +125,13 @@ class TownHarness {
   Future<void> tap(String text, {bool exact = false}) async {
     final f = exact ? find.text(text) : find.textContaining(text);
     expect(f, findsWidgets, reason: 'looking for "$text"');
-    await tester.tap(f.last, warnIfMissed: false);
+    // what is on screen: the number pad's Build stays in the sheet
+    // that has slid away below
+    final hit = f.hitTestable();
+    await tester.tap(
+      (hit.evaluate().isEmpty ? f : hit).last,
+      warnIfMissed: false,
+    );
     await settle();
   }
 
@@ -149,11 +155,42 @@ class TownHarness {
     await settle(500, 3);
   }
 
-  Future<void> tile(int v) async {
-    final f = find.byKey(ValueKey('tile-$v'));
-    expect(f, findsOneWidget, reason: 'the answer card $v');
-    await tester.tap(f);
+  /// Gives [v] as the answer: on the number pad (every grade types its
+  /// numbers), or, where choice tiles show (a site check, the answer cards
+  /// behind their switch), on its tile.
+  Future<void> answer(int v) async {
+    final tile = find.byKey(ValueKey('tile-$v'));
+    if (tile.evaluate().isNotEmpty) {
+      await tester.tap(tile);
+      await settle(500, 6);
+      return;
+    }
+    await type(v);
+    final go = find.byKey(const ValueKey('pad-go'));
+    expect(go, findsOneWidget, reason: 'the pad for $v');
+    await tester.ensureVisible(go);
+    await tester.pump();
+    await tester.tap(go);
     await settle(500, 6);
+  }
+
+  /// Types [v] on the open number pad, after rubbing out what is there.
+  Future<void> type(int v) async {
+    final rub = find.byKey(const ValueKey('pad-rub'));
+    expect(rub, findsOneWidget, reason: 'the number pad');
+    // on the smallest phones the sheet scrolls to its last row
+    await tester.ensureVisible(rub);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(rub);
+    }
+    for (final d in '$v'.split('')) {
+      final key = find.byKey(ValueKey('pad-$d'));
+      await tester.ensureVisible(key);
+      await tester.pump();
+      await tester.tap(key);
+      await tester.pump();
+    }
   }
 
   /// Taps the mayor's plot on the map.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../data/services/sound_effects.dart';
 import '../../../core/motion/motion.dart';
 import '../data/town_jobs.dart';
+import '../data/town_spec.dart';
 import '../flow/town_ui.dart';
 import 'job_pictures.dart';
 import 'town_kit.dart';
@@ -132,6 +133,13 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       widget.say(line);
       await Future<void>.delayed(const Duration(milliseconds: 1400));
       _nextQuestion();
+      return;
+    }
+    if (isNearMiss(v, _q.answer)) {
+      // the digits swapped: not a miss, so no hint and no steps
+      // (D-2026-12-24-06); the number stays to put right
+      setState(() => _line = nearMissLine);
+      widget.say(nearMissLine);
       return;
     }
     // a miss: quiet, and a way to look again (WRG-01)
@@ -547,7 +555,8 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
             _pad(),
             const SizedBox(height: 6),
             TownBtn(
-              '✓ Check',
+              // the basket's pad says Done (doc 6, "Welcome basket")
+              widget.basket ? 'Done' : '✓ Check',
               key: const ValueKey('job-check'),
               wide: true,
               kind: _typed.isEmpty ? BtnKind.grey : BtnKind.yellow,

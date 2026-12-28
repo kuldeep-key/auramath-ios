@@ -85,7 +85,7 @@ void main() {
     await _carryOn(h);
     while (!h.flow.state.built.contains('B03')) {
       await h.settle(400, 3);
-      await h.tile(h.flow.session.log.last.answer);
+      await h.answer(h.flow.session.log.last.answer);
       await h.settle(900, 8);
     }
     await h.tap('Yay!');
@@ -276,7 +276,7 @@ void main() {
           .any((s) => h.flow.ui.stripText.contains('${s.values.first}')),
       isTrue,
     );
-    await h.tile(answer);
+    await h.answer(answer);
     await h.settle(500, 4);
     final kept = h.flow.snapshot()['skills']! as List;
     expect(jsonEncode(kept), contains('"clean":true'));

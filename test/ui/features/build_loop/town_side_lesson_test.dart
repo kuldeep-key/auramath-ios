@@ -95,11 +95,11 @@ void main() {
       if (i == 0) {
         // one miss: "Look at the blocks again"
         final wrong = s.answer + 1;
-        await h.tile(wrong);
+        await h.answer(wrong);
         expect(find.textContaining('Look at the blocks again'), findsWidgets);
         await h.tap('Fix it');
       }
-      await h.tile(s.answer);
+      await h.answer(s.answer);
     }
     expect(find.textContaining('Now back to your build'), findsWidgets);
     await h.tap('OK');
