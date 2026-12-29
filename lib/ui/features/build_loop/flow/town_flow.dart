@@ -2174,17 +2174,20 @@ class TownFlow {
   }) async {
     // QST-18: a renaming slip steps back to its side lesson, right away
     // when it is today's one new idea or a skill met before; then back to
-    // the same piece
+    // the same piece. Once a problem: it counts as the first help, so the
+    // next miss moves on, never the same lesson again
     final slip = diagnose(u, v);
     if (ui.spec.sideLessons &&
         slip != null &&
-        renamingSlips.contains(slip.type)) {
+        renamingSlips.contains(slip.type) &&
+        !identical(_sideLessonOn, u)) {
       final skill = slip.type == 'carry_dropped'
           ? addRenaming
           : takeAwayRenaming;
       if (_mayStepBack(skill)) {
+        _sideLessonOn = u;
         await _sideLesson(skill);
-        return (ladder: ladder, taught: taught, coach: '', shown: false);
+        return (ladder: ladder + 1, taught: taught, coach: '', shown: false);
       }
       // a second new idea today: the side lesson first on the next day
       _sideFirst[skill] = _ymd(_now());
@@ -2223,6 +2226,9 @@ class TownFlow {
   final _metSkills = <String>{};
   String? _newIdeaDay;
   final _sideFirst = <String, String>{};
+
+  /// The problem a side lesson was given on (once a problem).
+  Problem? _sideLessonOn;
 
   /// Whether a step back into [skill] may happen now: a skill met before
   /// may; a new one only as the day's one new idea (journey J5).
