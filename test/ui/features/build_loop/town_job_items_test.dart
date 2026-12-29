@@ -97,4 +97,22 @@ void main() {
     expect(place.labels!(3), '3rd');
     expect(place.steps.single, isNot(contains(place.labels!(place.answer))));
   });
+
+  test('"Pick a number she could have": every number fewer than n is '
+      'right on the pad, n and above are not', () {
+    for (var seed = 0; seed < 20; seed++) {
+      final q = demoJobRound(
+        'market',
+        'B',
+        math.Random(seed),
+      )!.firstWhere((q) => q.text.contains('could have'));
+      final n = int.parse(RegExp(r'fewer than (\d+)').firstMatch(q.text)![1]!);
+      expect(q.labels, isNull, reason: 'typed on the pad');
+      for (var v = 0; v < n; v++) {
+        expect(q.isRight(v), isTrue, reason: '$v is fewer than $n');
+      }
+      expect(q.isRight(n), isFalse);
+      expect(q.isRight(n + 4), isFalse);
+    }
+  });
 }

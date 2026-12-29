@@ -45,11 +45,16 @@ class _Item {
     this.hint,
     this.why, {
     this.also,
+    this.anyBelow,
   });
   final String fmt, text, answer, hint, why;
 
   /// A second right card (the demo's `any`).
   final String? also;
+
+  /// Typed on the pad, every number from 0 up to (not including) this is
+  /// right too ("Pick a number she could have": fewer than n).
+  final int? anyBelow;
   final JobVis vis;
   final List<String> choices;
 }
@@ -94,6 +99,9 @@ JobQuestion _question(_Item raw) {
     alsoRight: [
       if (it.also case final a?)
         if (labels == null) int.parse(a) else it.choices.indexOf(a),
+      if (labels == null)
+        if (it.anyBelow case final b?)
+          for (var v = 0; v < b; v++) v,
     ],
   );
 }
@@ -133,6 +141,7 @@ _Item _dedupe(_Item it) {
     it.hint,
     it.why,
     also: it.also,
+    anyBelow: it.anyBelow,
   );
 }
 
@@ -899,6 +908,7 @@ class _Gen {
           '${n - 3}',
           'Which number comes before $n?',
           'Fewer than $n comes before $n. Count back 3: $n − 3 = ${n - 3}',
+          anyBelow: n,
         ),
       ];
     }
