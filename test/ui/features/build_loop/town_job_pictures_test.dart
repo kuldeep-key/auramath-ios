@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:auramath/ui/features/build_loop/data/job_items.dart';
 import 'package:auramath/ui/features/build_loop/data/job_vis.dart';
+import 'package:auramath/ui/features/build_loop/data/puzzle_items.dart';
 import 'package:auramath/ui/features/build_loop/ui/job_pictures.dart';
 
 // QST-10 / QST-31: every job picture draws at phone and wide widths with no
@@ -46,6 +50,18 @@ const _cases = <String, (JobVis, String, String?)>{
   ),
   'column': (
     JobVis('column', {'a': 47, 'b': 38, 'op': '+'}),
+    'column sum',
+    '?',
+  ),
+  // the bakery and land F16 sums use thousands (1240–4880); band D tops
+  // out at 10,000, so five digits must draw too
+  'column thousands': (
+    JobVis('column', {'a': 4880, 'b': 3870, 'op': '+'}),
+    'column sum',
+    '?',
+  ),
+  'column ten thousands': (
+    JobVis('column', {'a': 10000, 'b': 2400, 'op': '−'}),
     'column sum',
     '?',
   ),
@@ -161,5 +177,63 @@ void main() {
     expect(find.text('?'), findsNothing);
     expect(find.text('7'), findsOneWidget);
     expect(find.byType(SizedBox), findsWidgets);
+  });
+
+  testWidgets('a column answer longer than its rows still fits the grid', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 345,
+              child: JobPicture(
+                JobVis('column', {'a': 6800, 'b': 4880, 'op': '+'}),
+                shown: 11680,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ten thousands'), findsOneWidget);
+  });
+
+  testWidgets('every job and puzzle picture, every band, draws on a phone', (
+    tester,
+  ) async {
+    const jobs = ['bakery', 'station', 'lane', 'market', 'queue', 'land'];
+    for (final band in ['A', 'B', 'C', 'D']) {
+      for (var seed = 0; seed < 40; seed++) {
+        final qs = [
+          for (final j in jobs) ...demoJobRound(j, band, math.Random(seed))!,
+          ...puzzleRound(band, math.Random(seed)),
+        ];
+        for (final q in qs) {
+          if (q.vis == null) continue;
+          for (final shown in [null, q.answer]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      width: 345,
+                      child: JobPicture(q.vis!, shown: shown),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '$band seed $seed shown $shown: ${q.text}',
+            );
+          }
+        }
+      }
+    }
   });
 }

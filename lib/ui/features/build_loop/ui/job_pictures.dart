@@ -601,10 +601,16 @@ class _Column extends StatelessWidget {
     // QST-19 missing digits: the sum is shown and one digit of a or b,
     // named by `gap` ("a0" is a's first digit), is the "?"
     final sum = vis.n('sum'), gap = vis.s('gap');
-    final r = [a, b, ?sum].map((n) => '$n'.length).reduce(math.max);
-    final heads = const ['Hundreds', 'Tens', 'Ones'].sublist(3 - r);
+    // as many places as the longest number, the typed answer included
+    final r = [a, b, ?sum, ?shown].map((n) => '$n'.length).reduce(math.max);
+    const names = ['Ten thousands', 'Thousands', 'Hundreds', 'Tens', 'Ones'];
+    final heads = [
+      for (var p = r - 1; p >= 0; p--) p < names.length ? names[4 - p] : '',
+    ];
+    // five 58-wide places overflow a phone, so the cells narrow past three
+    final w = r <= 3 ? 58.0 : 50.0;
     Widget cell(String t, {double size = 34, Color color = Fv.ink}) => SizedBox(
-      width: 58,
+      width: w,
       child: Text(
         t,
         textAlign: TextAlign.center,
@@ -657,7 +663,7 @@ class _Column extends StatelessWidget {
           row(digits(b, 'b'), lead: op),
           Container(
             height: 4,
-            width: 58.0 * r,
+            width: w * r,
             margin: const EdgeInsets.fromLTRB(30, 4, 0, 4),
             decoration: BoxDecoration(
               color: Fv.ink,
