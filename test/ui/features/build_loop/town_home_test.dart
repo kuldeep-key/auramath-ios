@@ -122,4 +122,39 @@ void main() {
     expect(own.night, isFalse); // yesterday's night is over
     expect(townHomeInfo({'introSeen': true}, now: today).town, 'Sunny Meadow');
   });
+
+  testWidgets('a long mayor name and big text: the top row fits', (
+    tester,
+  ) async {
+    // an Android phone, 29 Dec: "Mayor Harbor Ch…" and Grown-ups overflowed
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(393, 852),
+          textScaler: TextScaler.linear(1.3),
+        ),
+        child: MaterialApp(
+          home: TownHomeScreen(
+            info: () async => (
+              nickname: 'Harbor Chauhan',
+              town: 'Sunny Meadow',
+              night: false,
+              rested: false,
+            ),
+            onGo: () {},
+            onGrownUps: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final key = tester.getRect(
+      find.byKey(const ValueKey('town-home-grown-ups')),
+    );
+    expect(key.right, lessThanOrEqualTo(393 - 20));
+  });
 }
