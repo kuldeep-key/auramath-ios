@@ -30,7 +30,10 @@ bool _says(String s, String label) {
 final _leaks = <String, String>{};
 
 void _check(JobQuestion q, String where) {
-  final rights = [q.answer, ...q.alsoRight];
+  // an open question ("Pick a number she could have": any number fewer than
+  // n) has no one answer to give away; its own answer is still checked
+  final open = q.alsoRight.length > 3;
+  final rights = [q.answer, if (!open) ...q.alsoRight];
   for (final a in rights) {
     final label = q.labels?.call(a) ?? '$a';
     // a number the question itself gives ("11", "11th") is fair to repeat
