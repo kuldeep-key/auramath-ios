@@ -127,6 +127,9 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   // a grown-up looking in
   bool _reached = true;
   double _cardHeight = 0;
+  // the top bar as laid out: its back key and the phone's text size make it
+  // taller than a fixed guess, and the plate and the bond go under it
+  double _topBarHeight = 64;
   String? _caption;
   bool _captionOn = false;
   Timer? _captionTimer;
@@ -434,11 +437,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
             final stage = ui.buildLite ? ui.stage : null;
             final avail = stage != null
                 ? stage.bottom - stage.top
-                : size.height - panelH - 10 - (sat + 74);
+                : size.height - panelH - 10 - (sat + 14 + _topBarHeight);
             final view = ui.plate;
             var compact = true;
             var fit = 1.0;
-            var plateTop = sat + 74.0;
+            var plateTop = sat + 14 + _topBarHeight;
             if (view != null) {
               final full = BarPlate.naturalHeight(view, false);
               compact = !ui.helped || avail / full < (small ? 0.75 : 0.92);
@@ -737,7 +740,14 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           child: AnimatedOpacity(
                             opacity: ui.topOn ? 1 : 0,
                             duration: const Duration(milliseconds: 300),
-                            child: LessonTopBar(ui: ui),
+                            child: SizeReporter(
+                              onChange: (s) {
+                                if (mounted && s.height != _topBarHeight) {
+                                  setState(() => _topBarHeight = s.height);
+                                }
+                              },
+                              child: LessonTopBar(ui: ui),
+                            ),
                           ),
                         ),
                       ),
