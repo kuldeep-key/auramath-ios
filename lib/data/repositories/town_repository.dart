@@ -180,6 +180,39 @@ class TownRepository {
     if (identical(_sending, done)) _sending = null;
   }
 
+  /// [state] without today's Tricky one (`day.tricky`, `day.trickyOn`) or
+  /// a Kindergartner's step past ten (a skill's `pastTen`), for a server
+  /// from before them; null if it has none of them. Tried first, so the
+  /// skills and the day are not dropped for these.
+  static Map<String, Object?>? _withoutNewest(Map<String, Object?> state) {
+    const day = {'tricky', 'trickyOn'};
+    final d = state['day'], skills = state['skills'];
+    final inDay = d is Map && d.keys.any(day.contains);
+    final inSkills =
+        skills is List &&
+        skills.any((s) => s is Map && s.containsKey('pastTen'));
+    if (!inDay && !inSkills) return null;
+    return _earlier({
+      ...state,
+      if (inDay)
+        'day': {
+          for (final e in d.entries)
+            if (!day.contains(e.key)) e.key: e.value,
+        },
+      if (inSkills)
+        'skills': [
+          for (final s in skills)
+            if (s is Map)
+              {
+                for (final e in s.entries)
+                  if (e.key != 'pastTen') e.key: e.value,
+              }
+            else
+              s,
+        ],
+    });
+  }
+
   /// [state] with no word of how hard the questions are, for a server
   /// from before that was kept; null if it has none to leave out.
   static Map<String, Object?>? _withoutSkills(Map<String, Object?> state) =>
@@ -297,7 +330,8 @@ class TownRepository {
       // before, so the rest is still kept there; what was left out stays
       // on this phone, which is the later copy either way.
       final bare = e.status == 400
-          ? _withoutSkills(state) ??
+          ? _withoutNewest(state) ??
+                _withoutSkills(state) ??
                 _withoutCrops(state) ??
                 _withoutTown(state) ??
                 _withoutRest(state)
