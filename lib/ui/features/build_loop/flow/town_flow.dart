@@ -1748,11 +1748,14 @@ class TownFlow {
       ? null
       : town.placed.where((p) => p.id == _trickyOn && p.done).firstOrNull;
 
-  /// The band the "Tricky one" on [e] asks from, or null when there is
-  /// none: one up from the band its last piece plays at, never above the
-  /// school grade.
-  String? _trickyBandFor(Placed e) =>
-      trickyBand(skills.next(content.piecesOf(e.id).last).band, grade ?? band);
+  /// The "Tricky one" on [e], or null when there is none (point 9): its
+  /// last piece one band up, or a harder question of it in the band it
+  /// plays at (the grade's); never above the school grade.
+  ({String band, bool harder})? _trickyFor(Placed e) {
+    final playing = skills.next(content.piecesOf(e.id).last).band;
+    final b = trickyBand(playing, grade ?? band, kindergarten: kindergarten);
+    return b == null ? null : (band: b, harder: b == playing);
+  }
 
   /// After [e] is finished (not an upgrade, not a crop picked): with no
   /// miss in it, fewer than 3 today and a band to go up to, the bubble
@@ -1761,7 +1764,7 @@ class TownFlow {
     if (!ui.spec.trickyOne ||
         !_cleanBuild ||
         _trickyOffers >= trickyADay ||
-        _trickyBandFor(e) == null) {
+        _trickyFor(e) == null) {
       return;
     }
     _trickyOn = e.id;
@@ -1789,9 +1792,12 @@ class TownFlow {
     // (if the band moved up since the bubble showed, the grade is the
     // limit)
     final def = content.piecesOf(e.id).last;
+    final t = _trickyFor(e);
     final u = makeProblem(
       def,
-      _trickyBandFor(e) ?? grade ?? band,
+      t?.band ?? grade ?? band,
+      harder: t?.harder ?? true,
+      avoid: _lastSlots[def.id],
       rnd: _random,
     );
     final d = modelFor(u);
