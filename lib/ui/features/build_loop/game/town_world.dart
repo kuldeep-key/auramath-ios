@@ -78,6 +78,7 @@ class Folk {
     this.stroll = 0,
     this.phase = 0,
     this.rig,
+    this.job,
   });
 
   /// Its picture, and the other pose it takes now and then.
@@ -90,6 +91,9 @@ class Folk {
 
   /// A walker's legs, in its picture (see [FigureRig]).
   final FigureRig? rig;
+
+  /// The job this person asks for: its bubble sits over their head.
+  final String? job;
 
   /// A person (not a hen or a cow): people walk and stand, they do not hop.
   bool get person => art.startsWith('n-folk');
@@ -254,7 +258,7 @@ const _strider = FigureRig(
 final _folkShade = Paint()..color = const Color(0x30243A16);
 
 const folk = [
-  Folk('n-folk-b', 52.6, 53.4, phase: 0.4),
+  Folk('n-folk-b', 52.6, 53.4, phase: 0.4, job: 'bakery'),
   Folk('n-folk-c', 34.0, 49.9, stroll: 9, rig: _strider),
   Folk('n-hen-a', 37.4, 56.6, alt: 'n-hen-c', phase: 1.2),
   Folk('n-hen-b', 40.6, 58.8, alt: 'n-hen-c', phase: 3.1),
@@ -436,8 +440,16 @@ class TownWorld {
   bool jobPinsVisible = false;
   final _pinText = <String, TextPainter>{};
 
-  /// Where a job's pin stands, in world coordinates.
+  /// Where a job's pin stands, in world coordinates: over the head of the
+  /// person who asks for it, when they are on the map (the product owner
+  /// overruled doc 6's "a bubble belongs to a tile"), else at its place.
   Offset jobPlace(String id) {
+    // ponytail: the asker stands still, so the pin is fixed; a walking
+    // asker would need the pin moved each frame
+    final who = folk.where((f) => f.job == id && f.stroll == 0).firstOrNull;
+    if (who != null) {
+      return sprites.bounds(who.art, iso(who.wx, who.wy), 0.5).topCenter;
+    }
     final a = (mayorPlot.i + 2) * 4.0, b = _crossLane * 4.0;
     final square = iso(a + 2, b + 2);
     return switch (id) {
