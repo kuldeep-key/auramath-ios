@@ -254,8 +254,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       firstDay: widget.firstDay,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
-      onLeaveTown: widget.onHome,
-      pickLook: widget.onPickLook,
+      // the screen's latest callbacks, not the first build's: the router
+      // rebuilds the page, and a context kept from then is gone (going from
+      // it broke the app: "_dependents.isEmpty", 29 Dec)
+      onLeaveTown: () => widget.onHome(),
+      pickLook: widget.onPickLook == null ? null : () => widget.onPickLook!(),
       mayorFace: widget.mayorFace,
       townIsHome: widget.isHome,
       saved: kept,
