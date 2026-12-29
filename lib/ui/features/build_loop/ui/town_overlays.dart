@@ -849,8 +849,12 @@ class PlaceBar extends StatelessWidget {
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
+                  // every tip is laid out at the column's full width, so
+                  // one never wraps a word a line ("Nice road! / Draw /
+                  // more, or", seen on a phone, 29 Dec)
                   layoutBuilder: (cur, prev) => Stack(
                     alignment: Alignment.centerLeft,
+                    fit: StackFit.passthrough,
                     children: [...prev, ?cur],
                   ),
                   child: Text(
