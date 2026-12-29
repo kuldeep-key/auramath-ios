@@ -379,7 +379,11 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 8),
-          Center(child: Text(job.whoPic, style: const TextStyle(fontSize: 64))),
+          Center(
+            child: job.who.contains('Bramble')
+                ? const BrambleFace(size: 72)
+                : Text(job.whoPic, style: const TextStyle(fontSize: 64)),
+          ),
           const SizedBox(height: 8),
           Text(
             'Thank you, Mayor!',
@@ -452,7 +456,9 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Text(job.whoPic, style: const TextStyle(fontSize: 30)),
+            job.who.contains('Bramble')
+                ? const BrambleFace()
+                : Text(job.whoPic, style: const TextStyle(fontSize: 30)),
             const SizedBox(width: 8),
             Text(job.who, style: Fv.label),
           ],
@@ -512,10 +518,18 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
                           : Fv.butterSoft,
                       borderRadius: BorderRadius.circular(Fv.rControl),
                     ),
-                    child: Text(
-                      '🦊 $_line',
-                      key: const ValueKey('job-line'),
-                      style: Tk.text(17, height: 1.3),
+                    child: Row(
+                      children: [
+                        const BrambleFace(size: 28),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _line!,
+                            key: const ValueKey('job-line'),
+                            style: Tk.text(17, height: 1.3),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

@@ -80,18 +80,7 @@ class _FarmLookPickerState extends State<FarmLookPicker> {
       children: [
         Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(
-                color: Fv.pictureWell,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: const ExcludeSemantics(
-                child: Text('🦊', style: TextStyle(fontSize: 20)),
-              ),
-            ),
+            const BrambleFace(),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

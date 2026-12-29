@@ -764,7 +764,7 @@ class _HelperCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _Picture('🦊', size: small ? 36 : 44),
+                  BrambleFace(size: small ? 36 : 44),
                   const SizedBox(width: 10),
                   // who is speaking, as the kit's speech card names him
                   Expanded(
@@ -844,7 +844,7 @@ class PlaceBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              const _Picture('🦊', size: 36),
+              const BrambleFace(),
               const SizedBox(width: 10),
               Expanded(
                 child: AnimatedSwitcher(
@@ -1502,7 +1502,7 @@ class _GoodnightState extends State<Goodnight>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _Picture('🦊', size: 44),
+                      const BrambleFace(size: 44, sleepy: true),
                       const SizedBox(height: 8),
                       Text(
                         widget.resting

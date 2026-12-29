@@ -1,6 +1,5 @@
 import 'package:auramath/ui/features/build_loop/ui/lesson_panel.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'town_harness.dart';
