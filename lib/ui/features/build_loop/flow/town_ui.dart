@@ -4,7 +4,11 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/town_content.dart';
+import '../data/spoken_math.dart';
+import '../data/town_spec.dart';
+import '../data/worked_steps.dart';
 import '../ui/build_stage.dart';
+import '../ui/count_board.dart';
 
 // What is on screen over the town, as plain state the widgets draw: the
 // fox's helper card, the bottom sheet, the lesson panel with its bar plate
@@ -46,7 +50,8 @@ class NoCtrls extends Ctrls {
   const NoCtrls();
 }
 
-/// Answer cards (bands A–B) with "Help me" under them.
+/// Answer cards (bands A–B, behind `answer_cards`) with "Help me" under
+/// them.
 class TileCtrls extends Ctrls {
   const TileCtrls(this.values, this.last, this.unit, this.onPick, this.onHelp);
   final List<int> values;
@@ -56,7 +61,7 @@ class TileCtrls extends Ctrls {
   final VoidCallback? onHelp;
 }
 
-/// A number box and Build (bands C–D).
+/// A number box, Build and the number pad (every band).
 class SlotCtrls extends Ctrls {
   const SlotCtrls(
     this.unit,
@@ -65,9 +70,16 @@ class SlotCtrls extends Ctrls {
     this.onType,
     this.onHelp, {
     this.go = 'Build',
+    this.maxDigits = 5,
+    this.keyHeight,
   });
   final String unit;
   final int? start;
+
+  /// The most digits the pad takes, and its keys' height (null: the
+  /// kit's own); QST-11 sets both.
+  final int maxDigits;
+  final double? keyHeight;
 
   /// What the button that takes the answer says ("Build"; "Pick" when a
   /// crop is being picked).
@@ -83,13 +95,26 @@ class WideCtrls extends Ctrls {
   final VoidCallback onTap;
 }
 
-/// The worked steps, one lit at a time, and Next.
+/// The worked steps, one lit at a time, and Next. With [slot] the step is
+/// typed: the answer box, Check and the pad in place of Next; with
+/// [count] its blocks show above it, and a tap on them is [onCount].
 class StepCtrls extends Ctrls {
-  const StepCtrls(this.steps, this.now, this.label, this.onNext);
+  const StepCtrls(
+    this.steps,
+    this.now,
+    this.label,
+    this.onNext, {
+    this.slot,
+    this.count,
+    this.onCount,
+  });
   final List<String> steps;
   final int now;
   final String label;
   final VoidCallback onNext;
+  final SlotCtrls? slot;
+  final CountPicture? count;
+  final VoidCallback? onCount;
 }
 
 class TwoCtrls extends Ctrls {
@@ -98,9 +123,11 @@ class TwoCtrls extends Ctrls {
   final void Function(int) onPick;
 }
 
-class WhyCtrls extends Ctrls {
-  const WhyCtrls(this.onPick);
-  final void Function(String?) onPick;
+/// Longer choices, one under another (QST-28's questions and sentences).
+class ListCtrls extends Ctrls {
+  const ListCtrls(this.labels, this.onPick);
+  final List<String> labels;
+  final void Function(int) onPick;
 }
 
 /// Plain choice tiles for a site check.
@@ -124,9 +151,12 @@ class HousePlate extends PlateView {
 }
 
 class ModelPlate extends PlateView {
-  const ModelPlate(this.plate, this.unit);
+  const ModelPlate(this.plate, this.unit, {this.band});
   final Plate plate;
   final String unit;
+
+  /// The problem's band (null: not known), for QST-09's blocks.
+  final String? band;
 }
 
 class TownUi extends ChangeNotifier {
@@ -165,11 +195,19 @@ class TownUi extends ChangeNotifier {
   /// dots on the bars as well as colours.
   bool biggerKeys = false, barPatterns = false;
 
+  /// Question spec v0.6 parts the server has turned on (all off: the
+  /// town as the demo has it).
+  TownSpec spec = const TownSpec();
+
+  /// The child's band, for the words a sum is said in (QST-32).
+  String band = 'B';
+
   /// Reads [text] aloud (the demo's `B`): by itself only with Read aloud
   /// on; always when [asked] for.
   void say(String text, {bool asked = false}) {
     if (text.trim().isEmpty || !(readAloud || asked)) return;
-    speaker?.call(text);
+    // QST-32: symbols said as words, never by their names
+    speaker?.call(spokenSymbols(text, band));
   }
 
   void hush() => silencer?.call();
@@ -402,6 +440,168 @@ class TownUi extends ChangeNotifier {
     }
   }
 
+  /// For tests: the worked step in use.
+  @visibleForTesting
+  WorkStep? stepNow;
+
+  /// The worked steps as the design docs set them (doc 3, "Worked steps:
+  /// how they play"): one at a time, read aloud; a step with a sum is
+  /// typed, with any number of tries, and its number is never shown. In
+  /// bands A–B a step missed twice is made smaller (once), or opens its
+  /// blocks to tap and count; in C–D every third miss reads it again.
+  /// Help reads the step again and is not a miss. [onLast] runs as the
+  /// answer sentence shows. [grade] is the problem's band (null: the
+  /// child's).
+  Future<void> workSteps(
+    String line,
+    List<WorkStep> given,
+    String lastLabel, {
+    bool small = false,
+    String? grade,
+    VoidCallback? onLast,
+  }) async {
+    const nearly = 'Nearly. Try that step again.';
+    const countLine = 'Let’s count the blocks. Tap the green ones.';
+    final steps = [...given];
+    final twoGrades = const {'A', 'B'}.contains(grade ?? band);
+    final title = topTitle;
+    final opening = small ? '' : line;
+    frameHidden = true;
+    stripHidden = true;
+    coach = opening;
+    panelOn = true;
+    say(line);
+    steps:
+    for (var e = 0; e < steps.length; e++) {
+      final s = stepNow = steps[e];
+      final last = e == steps.length - 1;
+      final shown = [for (final p in steps.take(e)) p.done, s.text];
+      final answer = s.answer;
+      if (last) onLast?.call();
+      say(s.text);
+      if (answer == null) {
+        final next = Completer<void>();
+        ctrls = StepCtrls(shown, e, last ? lastLabel : 'Next step', () {
+          if (!next.isCompleted) next.complete();
+        });
+        notifyListeners();
+        await next.future;
+        continue;
+      }
+      var misses = 0, taps = 0;
+      var aloud = false;
+      CountTask? count;
+      var typed = Completer<int>();
+      void help() =>
+          say(count == null ? s.text : '$countLine ${s.text}', asked: true);
+      late SlotCtrls slot;
+      void show() {
+        final c = count;
+        // in tap and count only the step in use shows, under its blocks
+        ctrls = StepCtrls(
+          c == null ? shown : [s.text],
+          c == null ? e : 0,
+          'Check',
+          () {},
+          slot: slot,
+          count: c?.after(taps),
+          onCount: c == null
+              ? null
+              : () {
+                  // once every part to find is lit, more taps do nothing
+                  if (taps >= c.taps.length) return;
+                  taps++;
+                  if (aloud) {
+                    // a new tap stops the last number; never the answer
+                    final words = countWords(c, answer);
+                    hush();
+                    if (words[taps - 1].isNotEmpty) say(words[taps - 1]);
+                    if (taps == c.taps.length && words.every((w) => w == '')) {
+                      say('You found it! Now try the step again.');
+                    }
+                  }
+                  show();
+                },
+        );
+        notifyListeners();
+      }
+
+      for (;;) {
+        typed = Completer<int>();
+        // a new box for each try: a miss clears what was typed
+        slot = SlotCtrls(
+          '',
+          null,
+          (v) {
+            if (!typed.isCompleted) typed.complete(v);
+          },
+          (_) {
+            if (count != null) hush();
+          },
+          help,
+          go: 'Check',
+          maxDigits: 5,
+        );
+        show();
+        final v = await typed.future;
+        hush();
+        if (v == answer) break;
+        if (isNearMiss(v, answer)) {
+          // the digits swapped: not a miss (D-2026-12-24-06)
+          coach = nearMissLine;
+          say(nearMissLine);
+          continue;
+        }
+        misses++;
+        var said = nearly;
+        if (count != null) {
+          // the taps clear, and this time Bramble counts with the child
+          taps = 0;
+          aloud = true;
+        } else if (twoGrades && misses >= 2) {
+          final sum = s.sum;
+          final parts = sum == null || s.smaller
+              ? const <WorkStep>[]
+              : smallSteps(sum, smaller: true);
+          if (parts.isNotEmpty) {
+            steps.replaceRange(e, e + 1, parts);
+            coach = 'Let’s make it smaller.';
+            say(coach);
+            e--;
+            continue steps;
+          }
+          count = s.count;
+          if (count != null) {
+            said = countLine;
+            topTitle = 'Tap the green ones';
+          }
+        } else if (!twoGrades && misses % 3 == 0) {
+          said = s.text;
+        }
+        coach = said;
+        say(said);
+      }
+      topTitle = title;
+      coach = opening;
+    }
+  }
+
+  /// QST-28: a choice among longer [labels], one under another.
+  Future<int> choose(String line, List<String> labels) {
+    final done = Completer<int>();
+    stripHidden = true;
+    frameHidden = true;
+    coach = line;
+    say(line);
+    ctrls = ListCtrls(labels, (i) {
+      hush();
+      if (!done.isCompleted) done.complete(i);
+    });
+    panelOn = true;
+    notifyListeners();
+    return done.future;
+  }
+
   /// A two-way choice (the demo's `decide`): 0 or 1.
   Future<int> decide(String line, List<String> labels) {
     final done = Completer<int>();
@@ -412,23 +612,6 @@ class TownUi extends ChangeNotifier {
     ctrls = TwoCtrls(labels, (i) {
       hush();
       if (!done.isCompleted) done.complete(i);
-    });
-    panelOn = true;
-    notifyListeners();
-    return done.future;
-  }
-
-  /// "How did you get it?" — a strategy, or null to skip.
-  Future<String?> why() {
-    final done = Completer<String?>();
-    stripHidden = true;
-    frameHidden = true;
-    const line = 'How did you get it?';
-    coach = line;
-    say(line);
-    ctrls = WhyCtrls((k) {
-      hush();
-      if (!done.isCompleted) done.complete(k);
     });
     panelOn = true;
     notifyListeners();

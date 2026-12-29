@@ -244,9 +244,9 @@ void main() {
         case TwoCtrls(:final labels, :final onPick):
           if (fresh) await shot('two ${labels.join('/')}');
           onPick(labels.length - 1);
-        case WhyCtrls(:final onPick):
-          if (fresh) await shot('why');
-          onPick(null);
+        case ListCtrls(:final labels, :final onPick):
+          if (fresh) await shot('list ${labels.first}');
+          onPick(0);
         case NoCtrls():
           if (u.tabBar && !u.panelOn) {
             built++;

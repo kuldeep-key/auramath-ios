@@ -66,6 +66,31 @@ void main() {
       expect(s.next(d).band, 'B');
     });
 
+    test('Kindergarten: up to 10 until adding, taking away and comparing '
+        'each move up as a band would; then up to 20, still band A, and '
+        'kept', () {
+      final s = TownSkills('A', top: 'A', tenFirst: true);
+      expect(s.upToTen, isTrue);
+      for (final k in ['add', 'take']) {
+        play(s, of(k), 'ccc', day: '2026-12-16');
+        play(s, of(k), 'cc');
+      }
+      expect(s.upToTen, isTrue, reason: 'comparing is not there yet');
+      play(s, of('compare'), 'ccc', day: '2026-12-16');
+      play(s, of('compare'), 'cc');
+      expect(s.upToTen, isFalse);
+      expect(s.next(of('add')).band, 'A');
+      expect(
+        (TownSkills(
+          'A',
+          top: 'A',
+          tenFirst: true,
+        )..restore(s.toJson())).upToTen,
+        isFalse,
+      );
+      expect(TownSkills('A', top: 'A').upToTen, isFalse, reason: '1st grade');
+    });
+
     test('each kind moves by itself', () {
       final s = TownSkills('B');
       play(s, of('add'), 'ccc', day: '2026-12-16');
@@ -103,7 +128,8 @@ void main() {
       expect(back.toJson(), s.toJson());
       expect(back.next(d), s.next(d));
       expect(TownSkills.startOf(kept), 'B');
-      // a birthday never makes it easier; an age put right starts afresh
+      // a birthday never makes it easier; a grade or age put right starts
+      // from the new start
       expect((TownSkills('D')..restore(kept)).next(d).band, 'D');
       expect((TownSkills('A')..restore(kept)).next(d).band, 'A');
       // nonsense opens as new
@@ -208,24 +234,28 @@ void main() {
           final sizes = <num>[];
           for (final t in b.sets) {
             final e = Problem(p, band, t);
-            final scale = e.unit == 'cm' ? 100 : 1;
-            final biggest = [...t.values, e.answer].reduce(math.max) / scale;
-            expect(
-              biggest,
-              lessThanOrEqualTo(real[1]),
-              reason: '${p.id} $band $t',
-            );
-            expect(
-              biggest,
-              greaterThanOrEqualTo(real[0] - 1),
-              reason: '${p.id} $band $t',
-            );
+            final biggest = [...t.values, e.answer].reduce(math.max);
+            // only a size in metres has to be real; blocks and nails count
+            if (e.unit == 'm') {
+              expect(
+                biggest,
+                lessThanOrEqualTo(real[1]),
+                reason: '${p.id} $band $t',
+              );
+              expect(
+                biggest,
+                greaterThanOrEqualTo(real[0] - 1),
+                reason: '${p.id} $band $t',
+              );
+            }
             sizes.add([...t.values, e.answer].reduce(math.max));
           }
           sizes.sort();
           final mid = sizes[sizes.length ~/ 2];
-          // a band in cm counts in bigger numbers; D carries where C does not
-          if (before != null && band != 'D') {
+          // D carries where C does not. 1st grade's blocks and 2nd grade's
+          // metres are not one size: a small thing stays small in metres
+          // (doc 3, "Units")
+          if (before != null && band != 'D' && band != 'B') {
             expect(mid, greaterThan(before), reason: '${p.id} $band');
           }
           before = mid;
@@ -246,7 +276,7 @@ void main() {
             );
             expect(
               line,
-              isNot(matches(RegExp(r'\b\w+s is part'))),
+              isNot(matches(RegExp(r'(?<!with )\b\w+s is part'))),
               reason: p.id,
             );
             expect(

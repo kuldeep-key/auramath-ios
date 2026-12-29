@@ -60,6 +60,7 @@ void main() {
       final (deps, _) = await setupDeps(tester, stored: parentPhone);
       await show(tester, LockScreen(deps: deps, childId: child, name: 'Aarav'));
       await tapAndWait(tester, find.text('Use Face ID'));
+      await tapAndWait(tester, find.text("Yes, it's mine"));
       expect(deps.account.useFaceId, isTrue);
       expect(find.text(passcodePath), findsOneWidget);
     });
@@ -69,6 +70,7 @@ void main() {
       (deps.deviceLock as FakeDeviceLock).passes = false;
       await show(tester, LockScreen(deps: deps, childId: child, name: 'Aarav'));
       await tapAndWait(tester, find.text('Use Face ID'));
+      await tapAndWait(tester, find.text("Yes, it's mine"));
       expect(deps.account.useFaceId, isFalse);
       expect(
         find.text("Face ID didn't work. You can use a passcode instead."),
@@ -81,7 +83,24 @@ void main() {
       (deps.deviceLock as FakeDeviceLock).has = false;
       await show(tester, LockScreen(deps: deps, childId: child, name: 'Aarav'));
       await tapAndWait(tester, find.text('Use Face ID'));
+      await tapAndWait(tester, find.text("Yes, it's mine"));
       expect(find.textContaining("Face ID isn't set up"), findsOneWidget);
+    });
+
+    // D-2026-12-24-13: a shared phone offers Face ID only once the
+    // grown-up says the face is their own
+    testWidgets('Face ID asks whose face it is first; "No" uses a passcode', (
+      tester,
+    ) async {
+      final (deps, _) = await setupDeps(tester, stored: parentPhone);
+      await show(tester, LockScreen(deps: deps, childId: child, name: 'Aarav'));
+      await tapAndWait(tester, find.text('Use Face ID'));
+      expect(deps.account.useFaceId, isFalse);
+      expect(find.textContaining('yours, not your child'), findsOneWidget);
+      expect(find.text(passcodePath), findsNothing);
+      await tapAndWait(tester, find.text('No, use a passcode'));
+      expect(deps.account.useFaceId, isFalse);
+      expect(find.text(passcodePath), findsOneWidget);
     });
 
     testWidgets('Use a passcode opens Choose a passcode', (tester) async {

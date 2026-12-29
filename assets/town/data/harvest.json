@@ -24,39 +24,39 @@
      "numbers_from": "B03-P1",
      "bands": {
       "A": {
-       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "template": "The carrot row is {w} blocks long. You have picked {a} blocks of it. How much is left to pick?",
        "first_play": {
-        "w": 10,
-        "a": 8
+        "w": 5,
+        "a": 2
        },
        "sets": [
         {
-         "w": 5,
+         "w": 6,
          "a": 4
         },
         {
-         "w": 8,
+         "w": 9,
+         "a": 7
+        },
+        {
+         "w": 5,
+         "a": 2
+        },
+        {
+         "w": 9,
          "a": 6
         },
         {
          "w": 10,
-         "a": 8
+         "a": 6
         },
         {
-         "w": 8,
-         "a": 5
+         "w": 9,
+         "a": 4
         },
         {
-         "w": 7,
+         "w": 9,
          "a": 3
-        },
-        {
-         "w": 8,
-         "a": 3
-        },
-        {
-         "w": 8,
-         "a": 2
         },
         {
          "w": 10,
@@ -68,7 +68,9 @@
         "a": "part picked",
         "missing": "part left to pick"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "blocks",
+       "counts": false
       },
       "B": {
        "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
@@ -123,78 +125,80 @@
         "a": "part picked",
         "missing": "part left to pick"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "m",
+       "counts": false
       },
       "C": {
-       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "template": "The whole row needs {w} carrots in all. The part picked has {a}. How many carrots does the part left to pick need?",
        "first_play": {
-        "w": 37,
-        "a": 25
+        "w": 417,
+        "a": 239
        },
        "sets": [
         {
-         "w": 22,
-         "a": 12
+         "w": 200,
+         "a": 158
         },
         {
-         "w": 34,
-         "a": 24
+         "w": 200,
+         "a": 101
         },
         {
-         "w": 28,
-         "a": 17
+         "w": 253,
+         "a": 124
         },
         {
-         "w": 23,
-         "a": 11
+         "w": 693,
+         "a": 538
         },
         {
-         "w": 37,
-         "a": 25
+         "w": 417,
+         "a": 239
         },
         {
-         "w": 36,
-         "a": 23
+         "w": 480,
+         "a": 279
         },
         {
-         "w": 35,
-         "a": 21
+         "w": 301,
+         "a": 74
         },
         {
-         "w": 34,
-         "a": 19
+         "w": 650,
+         "a": 399
         },
         {
-         "w": 37,
-         "a": 21
+         "w": 482,
+         "a": 203
         },
         {
-         "w": 39,
-         "a": 22
+         "w": 434,
+         "a": 119
         },
         {
-         "w": 30,
-         "a": 11
+         "w": 650,
+         "a": 301
         },
         {
-         "w": 37,
-         "a": 17
+         "w": 781,
+         "a": 386
         },
         {
-         "w": 34,
-         "a": 12
+         "w": 722,
+         "a": 277
         },
         {
-         "w": 40,
-         "a": 17
+         "w": 874,
+         "a": 369
         },
         {
-         "w": 36,
-         "a": 10
+         "w": 774,
+         "a": 186
         },
         {
-         "w": 39,
-         "a": 10
+         "w": 997,
+         "a": 209
         }
        ],
        "bars": {
@@ -202,78 +206,80 @@
         "a": "part picked",
         "missing": "part left to pick"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "carrots",
+       "counts": true
       },
       "D": {
-       "template": "The carrot row is {w} m long. You have picked {a} m of it. How much is left to pick?",
+       "template": "The whole row needs {w} carrots in all. The part picked has {a}. How many carrots does the part left to pick need?",
        "first_play": {
-        "w": 33,
-        "a": 18
+        "w": 2464,
+        "a": 715
        },
        "sets": [
         {
-         "w": 40,
-         "a": 29
+         "w": 2080,
+         "a": 1658
         },
         {
-         "w": 31,
-         "a": 19
+         "w": 4715,
+         "a": 3738
         },
         {
-         "w": 31,
-         "a": 17
+         "w": 3321,
+         "a": 2046
         },
         {
-         "w": 40,
-         "a": 26
+         "w": 4224,
+         "a": 2705
         },
         {
-         "w": 33,
-         "a": 18
+         "w": 2464,
+         "a": 715
         },
         {
-         "w": 31,
-         "a": 15
+         "w": 7702,
+         "a": 5729
         },
         {
-         "w": 40,
-         "a": 24
+         "w": 7082,
+         "a": 4868
         },
         {
-         "w": 32,
-         "a": 15
+         "w": 4204,
+         "a": 1737
         },
         {
-         "w": 36,
-         "a": 19
+         "w": 5025,
+         "a": 2266
         },
         {
-         "w": 31,
-         "a": 13
+         "w": 9171,
+         "a": 6079
         },
         {
-         "w": 34,
-         "a": 16
+         "w": 5274,
+         "a": 1819
         },
         {
-         "w": 40,
-         "a": 22
+         "w": 8823,
+         "a": 4965
         },
         {
-         "w": 34,
-         "a": 15
+         "w": 8276,
+         "a": 3919
         },
         {
-         "w": 40,
-         "a": 21
+         "w": 8015,
+         "a": 3037
         },
         {
-         "w": 40,
-         "a": 14
+         "w": 9801,
+         "a": 4005
         },
         {
-         "w": 40,
-         "a": 12
+         "w": 9996,
+         "a": 2068
         }
        ],
        "bars": {
@@ -281,7 +287,9 @@
         "a": "part picked",
         "missing": "part left to pick"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "carrots",
+       "counts": true
       }
      },
      "real_size_m": [
@@ -307,39 +315,39 @@
      "numbers_from": "B03-P4",
      "bands": {
       "A": {
-       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "template": "You picked two carrot rows, {w} blocks in all. The first row was {a} blocks. How long was the second row?",
        "first_play": {
-        "w": 5,
-        "a": 2
+        "w": 8,
+        "a": 5
        },
        "sets": [
         {
-         "w": 5,
-         "a": 3
+         "w": 7,
+         "a": 5
         },
         {
-         "w": 9,
-         "a": 7
+         "w": 10,
+         "a": 8
         },
         {
-         "w": 5,
+         "w": 8,
+         "a": 5
+        },
+        {
+         "w": 6,
          "a": 2
         },
         {
-         "w": 10,
-         "a": 7
+         "w": 7,
+         "a": 3
         },
         {
-         "w": 5,
-         "a": 1
+         "w": 7,
+         "a": 2
         },
         {
-         "w": 10,
-         "a": 6
-        },
-        {
-         "w": 9,
-         "a": 4
+         "w": 8,
+         "a": 2
         },
         {
          "w": 9,
@@ -351,7 +359,9 @@
         "a": "first row",
         "missing": "second row"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "blocks",
+       "counts": false
       },
       "B": {
        "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
@@ -406,78 +416,80 @@
         "a": "first row",
         "missing": "second row"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "m",
+       "counts": false
       },
       "C": {
-       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "template": "Both rows need {w} carrots in all. The first row has {a}. How many carrots does the second row need?",
        "first_play": {
-        "w": 46,
-        "a": 30
+        "w": 564,
+        "a": 385
        },
        "sets": [
         {
-         "w": 23,
-         "a": 13
+         "w": 210,
+         "a": 168
         },
         {
-         "w": 49,
-         "a": 38
+         "w": 353,
+         "a": 254
         },
         {
-         "w": 34,
-         "a": 21
+         "w": 538,
+         "a": 409
         },
         {
-         "w": 55,
-         "a": 41
+         "w": 202,
+         "a": 45
         },
         {
-         "w": 46,
-         "a": 30
+         "w": 564,
+         "a": 385
         },
         {
-         "w": 43,
-         "a": 25
+         "w": 860,
+         "a": 655
         },
         {
-         "w": 41,
-         "a": 21
+         "w": 625,
+         "a": 398
         },
         {
-         "w": 35,
-         "a": 13
+         "w": 373,
+         "a": 118
         },
         {
-         "w": 60,
-         "a": 37
+         "w": 363,
+         "a": 78
         },
         {
-         "w": 60,
-         "a": 35
+         "w": 500,
+         "a": 183
         },
         {
-         "w": 43,
-         "a": 15
+         "w": 960,
+         "a": 608
         },
         {
-         "w": 55,
-         "a": 25
+         "w": 791,
+         "a": 398
         },
         {
-         "w": 49,
-         "a": 16
+         "w": 950,
+         "a": 506
         },
         {
-         "w": 50,
-         "a": 14
+         "w": 690,
+         "a": 188
         },
         {
-         "w": 50,
-         "a": 10
+         "w": 751,
+         "a": 165
         },
         {
-         "w": 59,
-         "a": 12
+         "w": 993,
+         "a": 199
         }
        ],
        "bars": {
@@ -485,78 +497,80 @@
         "a": "first row",
         "missing": "second row"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "carrots",
+       "counts": true
       },
       "D": {
-       "template": "You picked two carrot rows, {w} m in all. The first row was {a} m. How long was the second row?",
+       "template": "Both rows need {w} carrots in all. The first row has {a}. How many carrots does the second row need?",
        "first_play": {
-        "w": 37,
-        "a": 19
+        "w": 2342,
+        "a": 558
        },
        "sets": [
         {
-         "w": 50,
-         "a": 39
+         "w": 2001,
+         "a": 1589
         },
         {
-         "w": 42,
-         "a": 28
+         "w": 2554,
+         "a": 1558
         },
         {
-         "w": 53,
-         "a": 38
+         "w": 3560,
+         "a": 2276
         },
         {
-         "w": 33,
-         "a": 16
+         "w": 2970,
+         "a": 1429
         },
         {
-         "w": 37,
-         "a": 19
+         "w": 2342,
+         "a": 558
         },
         {
-         "w": 33,
-         "a": 14
+         "w": 3243,
+         "a": 1209
         },
         {
-         "w": 56,
-         "a": 37
+         "w": 5681,
+         "a": 3404
         },
         {
-         "w": 41,
-         "a": 17
+         "w": 7020,
+         "a": 4476
         },
         {
-         "w": 42,
-         "a": 16
+         "w": 4243,
+         "a": 1404
         },
         {
-         "w": 46,
-         "a": 19
+         "w": 5012,
+         "a": 1837
         },
         {
-         "w": 52,
-         "a": 24
+         "w": 5164,
+         "a": 1628
         },
         {
-         "w": 52,
-         "a": 23
+         "w": 9550,
+         "a": 5607
         },
         {
-         "w": 50,
-         "a": 16
+         "w": 5970,
+         "a": 1532
         },
         {
-         "w": 50,
-         "a": 13
+         "w": 7200,
+         "a": 2167
         },
         {
-         "w": 60,
-         "a": 22
+         "w": 7503,
+         "a": 1647
         },
         {
-         "w": 60,
-         "a": 14
+         "w": 9974,
+         "a": 2037
         }
        ],
        "bars": {
@@ -564,7 +578,9 @@
         "a": "first row",
         "missing": "second row"
        },
-       "family": "PM"
+       "family": "PM",
+       "unit": "carrots",
+       "counts": true
       }
      },
      "real_size_m": [

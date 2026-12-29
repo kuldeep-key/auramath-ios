@@ -1,7 +1,8 @@
 import 'town_content.dart';
 
-// How hard the town's questions are, for one child. The age says where a
-// child starts (a band, A to D); from there their own answers move each
+// How hard the town's questions are, for one child. The school grade says
+// where a child starts, and no child goes above it (point 17,
+// D-2026-12-24-19) (a band, A to D); from there their own answers move each
 // kind of question by itself, so a child quick at adding is not held back
 // by comparing. The child is never told, and no grown-up's screen shows
 // it: nothing here is a score to look at (SKL-02, PAR-03).
@@ -36,6 +37,8 @@ String skillOf(String family) => switch (family) {
 String _higher(String a, String b) =>
     bandOrder.indexOf(a) >= bandOrder.indexOf(b) ? a : b;
 
+String _lower(String a, String b) => _higher(a, b) == a ? b : a;
+
 class _Skill {
   _Skill(this.band);
   String band;
@@ -44,14 +47,33 @@ class _Skill {
   String taughtDay = '';
   bool ease = false;
   int gentle = 0;
+
+  /// Kindergarten: this kind has moved past numbers up to 10.
+  bool pastTen = false;
 }
 
 class TownSkills {
-  TownSkills(this.start);
+  TownSkills(
+    this.start, {
+    String? top,
+    this.fiveInARow = false,
+    this.tenFirst = false,
+  }) : top = top == null ? bandOrder.last : _higher(top, start);
 
-  /// The band the child's age gives. A child is never served below it
+  /// The band the child starts from. A child is never served below it
   /// but for a single easier question.
   final String start;
+
+  /// The highest band a child is ever served: their school grade's
+  /// (point 17), never below [start]. Null: D.
+  final String top;
+
+  /// QST-11: in bands A–B, moving up also needs the last [window]
+  /// answers all right first time, in a row.
+  final bool fiveInARow;
+
+  /// Kindergarten (point 17): band A, numbers up to 10 first.
+  final bool tenFirst;
   final _skills = <String, _Skill>{};
 
   /// The age's band [kept] skills were worked out from: for a visit when
@@ -66,7 +88,8 @@ class TownSkills {
 
   String _skill(PieceDef def) => skillOf(def.band(start).family ?? def.family);
 
-  String _bandOf(_Skill? s) => s == null ? start : _higher(s.band, start);
+  String _bandOf(_Skill? s) =>
+      s == null ? start : _lower(_higher(s.band, start), top);
 
   /// The band [def]'s next question comes from; [gentle]: from its
   /// smaller numbers.
@@ -112,11 +135,17 @@ class TownSkills {
       }
     }
     final i = bandOrder.indexOf(s.band);
-    if (clean &&
-        i < bandOrder.length - 1 &&
+    final needed = fiveInARow && (s.band == 'A' || s.band == 'B')
+        ? window
+        : cleanNeeded;
+    final ready =
+        clean &&
         s.recent.length == window &&
-        s.recent.where((r) => r.clean).length >= cleanNeeded &&
-        {for (final r in s.recent) r.day}.length >= daysNeeded) {
+        s.recent.where((r) => r.clean).length >= needed &&
+        {for (final r in s.recent) r.day}.length >= daysNeeded;
+    // at the top band, Kindergarten's "move up" is from 10 to 20
+    if (ready && tenFirst) s.pastTen = true;
+    if (ready && i < bandOrder.indexOf(top)) {
       s
         ..band = bandOrder[i + 1]
         ..recent.clear()
@@ -126,25 +155,55 @@ class TownSkills {
     }
   }
 
+  /// QST-12: [def]'s last answer was right, but the sum the child said
+  /// they did doesn't fit: it counts as an answer without the method, not
+  /// as right alone.
+  void withoutMethod(PieceDef def) {
+    final s = _skills[_skill(def)];
+    if (s == null || s.recent.isEmpty || !s.recent.last.clean) return;
+    s.recent.last = (clean: false, day: s.recent.last.day);
+  }
+
+  /// QST-28 (6.8.1): [def]'s kind is secure: its last 3 answers right
+  /// first time without help, over at least 2 days.
+  bool secure(PieceDef def) {
+    final s = _skills[_skill(def)];
+    if (s == null || s.recent.length < 3) return false;
+    final last = s.recent.sublist(s.recent.length - 3);
+    return last.every((r) => r.clean) &&
+        {for (final r in last) r.day}.length >= 2;
+  }
+
   /// The kinds of question a child is followed on.
   static const kinds = ['add', 'take', 'two-step', 'compare'];
 
   /// Where to start, from the welcome basket and how it felt: [step] 1 is
-  /// a band up; -1 is smaller numbers first, never below the age's band.
-  /// Only for kinds nothing is known of yet.
+  /// a band up, never above [top]; -1 is smaller numbers first, never
+  /// below the start. Only for kinds nothing is known of yet.
   void nudge(int step) {
     if (step == 0) return;
     final i = bandOrder.indexOf(start);
     for (final k in kinds) {
       if (_skills.containsKey(k)) continue;
       if (step > 0) {
-        if (i < 0 || i >= bandOrder.length - 1) return;
+        if (i < 0 || i >= bandOrder.indexOf(top)) return;
         _skills[k] = _Skill(bandOrder[i + 1]);
       } else {
         _skills[k] = _Skill(start)..gentle = gentleFor;
       }
     }
   }
+
+  /// Kindergarten (point 17): numbers up to 10, until each kind band A
+  /// asks (adding, taking away, comparing) has moved up as a child moves
+  /// up a band; then band A's numbers up to 20.
+  bool get upToTen =>
+      tenFirst &&
+      !const [
+        'add',
+        'take',
+        'compare',
+      ].every((k) => _skills[k]?.pastTen ?? false);
 
   /// Anything is known of this child yet.
   bool get any => _skills.isNotEmpty;
@@ -163,21 +222,27 @@ class TownSkills {
         'taughtDay': s.taughtDay.isEmpty ? null : s.taughtDay,
         'ease': s.ease,
         'gentle': s.gentle,
+        if (s.pastTen) 'pastTen': true,
       },
   ];
 
   /// Puts back what [toJson] kept; anything that does not read is left
-  /// out, and so is what was worked out from an older age than the child's
-  /// (the grown-up has put the age right since).
+  /// out. A band above [top] (an older save that climbed past the school
+  /// grade) comes back down to it, and one worked out from a higher start
+  /// than the child's (the grade or age put right since) to the start;
+  /// the answers kept with it stay.
   void restore(Object? json) {
     if (json is! List) return;
     for (final j in json.whereType<Map>()) {
-      final id = j['id'], band = j['band'];
-      if (id is! String || !bandOrder.contains(band)) continue;
-      if (bandOrder.indexOf('${j['from']}') > bandOrder.indexOf(start)) {
+      final id = j['id'];
+      var band = j['band'];
+      if (id is! String || band is! String || !bandOrder.contains(band)) {
         continue;
       }
-      final s = _Skill(band as String);
+      if (bandOrder.indexOf('${j['from']}') > bandOrder.indexOf(start)) {
+        band = _lower(band, start);
+      }
+      final s = _Skill(_lower(band, top));
       final recent = j['recent'];
       for (final r in recent is List ? recent.whereType<Map>() : <Map>[]) {
         final clean = r['clean'], day = r['day'];
@@ -193,7 +258,8 @@ class TownSkills {
         ..taught = count(j['taught'])
         ..taughtDay = j['taughtDay'] is String ? j['taughtDay'] as String : ''
         ..ease = j['ease'] == true
-        ..gentle = count(j['gentle']);
+        ..gentle = count(j['gentle'])
+        ..pastTen = j['pastTen'] == true;
       _skills[id] = s;
     }
   }

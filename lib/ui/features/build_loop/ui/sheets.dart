@@ -280,57 +280,60 @@ class TownDaysSheet extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 14),
-      const SheetHeading('This week’s lanterns'),
-      Semantics(
-        label: '$lit of $total lanterns lit this week',
-        // the lanterns share the row: each up to 62 wide, narrower on a
-        // small phone
-        child: Row(
-          children: [
-            for (var i = 0; i < total; i++)
-              Flexible(
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 62),
-                  height: 72,
-                  margin: EdgeInsets.only(right: i < total - 1 ? 10 : 0),
-                  decoration: BoxDecoration(
-                    color: i < lit ? Fv.butterSoft : Fv.creamEdge,
-                    borderRadius: BorderRadius.circular(Fv.rKey + 4),
-                    border: i < lit
-                        ? Border.all(color: Fv.butter, width: 2.5)
-                        : null,
-                    boxShadow: i < lit
-                        ? const [
-                            BoxShadow(
-                              color: Color(0x73FFD45E),
-                              blurRadius: 18,
-                              offset: Offset(0, 6),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  alignment: Alignment.center,
-                  child: Opacity(
-                    opacity: i < lit ? 1 : 0.3,
-                    child: const FittedBox(
-                      child: Text('🏮', style: TextStyle(fontSize: 34)),
+      // the lanterns sit behind a switch that starts off (handoff 2)
+      if (total > 0) ...[
+        const SheetHeading('This week’s lanterns'),
+        Semantics(
+          label: '$lit of $total lanterns lit this week',
+          // the lanterns share the row: each up to 62 wide, narrower on a
+          // small phone
+          child: Row(
+            children: [
+              for (var i = 0; i < total; i++)
+                Flexible(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 62),
+                    height: 72,
+                    margin: EdgeInsets.only(right: i < total - 1 ? 10 : 0),
+                    decoration: BoxDecoration(
+                      color: i < lit ? Fv.butterSoft : Fv.creamEdge,
+                      borderRadius: BorderRadius.circular(Fv.rKey + 4),
+                      border: i < lit
+                          ? Border.all(color: Fv.butter, width: 2.5)
+                          : null,
+                      boxShadow: i < lit
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x73FFD45E),
+                                blurRadius: 18,
+                                offset: Offset(0, 6),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    alignment: Alignment.center,
+                    child: Opacity(
+                      opacity: i < lit ? 1 : 0.3,
+                      child: const FittedBox(
+                        child: Text('🏮', style: TextStyle(fontSize: 34)),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        'Each day you visit, a lantern lights up. Light $total and the town has a lantern festival, with 20 seeds for you!',
-        style: Tk.text(
-          16,
-          weight: FontWeight.w700,
-          color: Tk.muted,
-          height: 1.4,
+        const SizedBox(height: 12),
+        Text(
+          'Each day you visit, a lantern lights up. Light $total and the town has a lantern festival, with 20 seeds for you!',
+          style: Tk.text(
+            16,
+            weight: FontWeight.w700,
+            color: Tk.muted,
+            height: 1.4,
+          ),
         ),
-      ),
+      ],
       const SizedBox(height: 14),
       TownBtn('OK', onTap: onOk, wide: true),
     ],
@@ -358,7 +361,7 @@ class NeighboursSheet extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('Neighbour towns', bottom: 8),
+      const SheetTitle('Neighbor towns', bottom: 8),
       Text(
         'Towns in the valley, building this week. Town stars = builds finished + land explored.',
         style: Tk.text(

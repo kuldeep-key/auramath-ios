@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:auramath/ui/features/build_loop/ui/mayor_card_sheet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,11 @@ void main() {
       'a sticker for each townsperson helped', (tester) async {
     final thursday = DateTime(2026, 12, 24, 10);
     final h = TownHarness(tester, 'mayor-lanterns');
-    await h.open(startInTown: true, now: () => thursday);
+    await h.open(
+      startInTown: true,
+      now: () => thursday,
+      spec: const TownSpec(lanterns: true, scrapbook: true),
+    );
     await h.settle(500, 3);
     h.flow.visits
       ..clear()
@@ -77,6 +82,35 @@ void main() {
     expect(find.text('Lantern festival!'), findsOneWidget);
     expect(find.textContaining(RegExp(r'\d+ (days|of)')), findsNothing);
     await h.shot('card-lanterns');
+    await h.tap('Back to my town');
+    await h.close();
+  });
+
+  testWidgets('switches off (the handoff\'s start): no lanterns, no '
+      'festival, no Three Lanterns trophy and no Scrapbook', (tester) async {
+    final thursday = DateTime(2026, 12, 24, 10);
+    final h = TownHarness(tester, 'mayor-no-lanterns');
+    await h.open(startInTown: true, now: () => thursday);
+    await h.settle(500, 3);
+    h.flow.visits
+      ..clear()
+      ..addAll([for (var d = 21; d <= 24; d++) DateTime(2026, 12, d)]);
+    expect(h.flow.lanterns, 4);
+    final before = h.flow.session.seeds;
+    unawaited(h.flow.runFestival());
+    await h.settle(600, 4);
+    expect(find.textContaining('lantern festival'), findsNothing);
+    expect(h.flow.session.seeds, before);
+    expect([
+      for (final t in h.flow.trophies) t.name,
+    ], isNot(contains('Three Lanterns')));
+    h.flow.deeds.addAll({'job-post'});
+    unawaited(h.flow.mayorCard());
+    await h.settle(600, 4);
+    // the card itself is open, with its way back
+    expect(find.text('Back to my town'), findsOneWidget);
+    expect(find.text('My Scrapbook'), findsNothing);
+    expect(find.text('This week’s lanterns'), findsNothing);
     await h.tap('Back to my town');
     await h.close();
   });

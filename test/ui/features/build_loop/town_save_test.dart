@@ -229,7 +229,7 @@ void main() {
       h.game.site.truth.chimneyTop,
     ]) {
       await h.settle(400, 3);
-      await h.tile(v.round());
+      await h.answer(v.round());
       await h.settle(500, 3);
       if (find.text('Skip').evaluate().isNotEmpty) await h.tap('Skip');
     }
@@ -244,7 +244,7 @@ void main() {
     await h.tap('Place here');
     await h.tap('Let’s build');
     await h.settle(700, 6);
-    await h.tile(h.flow.session.log.last.answer);
+    await h.answer(h.flow.session.log.last.answer);
     await h.settle(500, 4);
     final spot = (
       i: h.game.town.placed.single.i,
@@ -286,7 +286,7 @@ void main() {
     await h.settle(700, 6);
     for (var i = 0; i < 2; i++) {
       await h.settle(400, 3);
-      await h.tile(h.flow.session.log.last.answer);
+      await h.answer(h.flow.session.log.last.answer);
     }
     await h.settle(900, 8);
     expect(find.textContaining('The pond is finished!'), findsOneWidget);
@@ -464,7 +464,7 @@ void main() {
     await h.tap('A part');
     await h.settle(800, 5);
     final walls = h.game.site.truth.walls;
-    await h.tile(walls.round());
+    await h.answer(walls.round());
     await h.settle(600, 5);
     await h.close();
 
@@ -481,7 +481,7 @@ void main() {
     );
     await h.tap('Let’s build');
     await h.settle(600, 6);
-    expect(find.textContaining('How tall is the roof?'), findsOneWidget);
+    expect(find.textContaining('How many blocks does the roof have'), findsOneWidget);
     expect(h.game.site.built.walls, walls);
     await h.shot('roof-next');
     await h.close();

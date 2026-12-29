@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'worked_steps.dart';
+
 // The town's content, as the v5 demo ships it (assets/town/data): the
 // builds, each build's pieces with their problem templates and number
 // sets per band, and the site checks. Read as data, so new builds and
@@ -48,15 +50,22 @@ class BandDef {
       ],
       bars = (j['bars'] as Map?)?.cast<String, String>(),
       family = j['family'] as String?,
-      unit = RegExp(
-        r'\} (cm|m)\b',
-      ).firstMatch(j['template'] as String)?.group(1);
+      unit =
+          j['unit'] as String? ??
+          RegExp(r'\} (cm|m)\b').firstMatch(j['template'] as String)?.group(1),
+      counts = j['counts'] == true;
 
   final String template;
 
-  /// The unit this band's words use, where it is not the piece's own: the
-  /// older bands measure some pieces in cm.
+  /// The unit this band's words use, where it is not the piece's own. The
+  /// data sets it per band and building (tool/town_number_sets.py: 1st
+  /// grade counts blocks, the mayor's house clay blocks, 3rd and 4th grade
+  /// nails, tiles, seeds and the like, D-2026-12-24-07).
   final String? unit;
+
+  /// The band counts things ("The roof has 188 tiles."), not a length
+  /// ("The wall is 4 m tall.").
+  final bool counts;
   final Map<String, int> firstPlay;
   final List<Map<String, int>> sets;
   final Map<String, String>? bars;
@@ -408,8 +417,9 @@ class TownContent {
     this.problems,
     this.siteChecks,
     this._ageToBand,
-    this.crops,
-  ) {
+    this.crops, {
+    this.bankVersion = '',
+  }) {
     catalog = [
       for (final b in _builds)
         if (b['kind'] == 'build' && _catalog.containsKey(b['id']))
@@ -456,6 +466,9 @@ class TownContent {
   /// What grows where (assets/town/data/harvest.json).
   final List<CropDef> crops;
 
+  /// QST-22: the bank's name and when it was synced.
+  final String bankVersion;
+
   /// The crop that grows on [build] once it is finished, if one does.
   CropDef? cropOf(String build) {
     for (final c in crops) {
@@ -490,6 +503,8 @@ class TownContent {
           : const [],
       (c['age_to_band'] as Map?)?.cast<String, String>() ?? const {},
       [for (final k in h['crops'] as List) CropDef(k as Map<String, dynamic>)],
+      // QST-22: which bank every problem comes from
+      bankVersion: '${c['synced_from'] ?? ''}@${c['synced_at'] ?? ''}',
     );
   }
 
@@ -580,7 +595,7 @@ class Problem {
     bars = b.bars ?? def.bars;
     text = b.template.replaceAllMapped(
       RegExp(r'\{(\w+)\}'),
-      (m) => '${slots[m[1]]}',
+      (m) => withCommas(slots[m[1]]!),
     );
     parts = [
       for (final k in ['a', 'b'])
@@ -597,6 +612,7 @@ class Problem {
   late final List<Part> parts;
 
   String get unit => def.band(band).unit ?? def.unit;
+  bool get counts => def.band(band).counts;
   String get wholeLabel => bars['whole'] ?? 'whole';
 }
 
@@ -606,7 +622,8 @@ bool _sameSlots(Map<String, int> a, Map<String, int> b) =>
 /// Picks a number set for [def] in [band] (the demo's `da`): never one
 /// whose answer equals a given number (the child could copy it); the
 /// first-play set on a first play; otherwise at random, [gentle] among
-/// the half with the smaller numbers.
+/// the half with the smaller numbers, [harder] among the half with the
+/// bigger ones.
 Problem makeProblem(
   PieceDef def,
   String band, {
@@ -614,6 +631,7 @@ Problem makeProblem(
   Map<String, int>? prefer,
   Map<String, int>? avoid,
   bool gentle = false,
+  bool harder = false,
   math.Random? rnd,
 }) {
   final r = def.band(band);
@@ -636,13 +654,12 @@ Problem makeProblem(
   } else if (firstPlay && ok(r.firstPlay)) {
     slots = r.firstPlay;
   } else {
-    if (gentle && pool.length > 1) {
+    if ((gentle || harder) && pool.length > 1) {
       int size(Map<String, int> t) =>
           [...t.values, answerFor(family, t)].reduce(math.max);
-      pool = (pool..sort((a, b) => size(a).compareTo(size(b)))).sublist(
-        0,
-        (pool.length / 2).ceil(),
-      );
+      final half = (pool.length / 2).ceil();
+      pool.sort((a, b) => size(a).compareTo(size(b)));
+      pool = gentle ? pool.sublist(0, half) : pool.sublist(pool.length - half);
     }
     slots = pool.isEmpty ? r.firstPlay : pool[random.nextInt(pool.length)];
   }
@@ -683,9 +700,14 @@ List<int> _cards(int answer, int? last, Iterable<int> more) {
 
 /// The four answer cards for the mayor's house (the demo's `Ba`): the
 /// answer, the last wrong try, and near misses.
-List<int> houseChoices(Problem e, int? last) {
-  final n = e.parts[0].value, r = e.parts[1].value, i = e.answer;
-  return _cards(i, last, [(n - r).abs(), math.max(n, r)]);
+List<int> houseChoices(Problem e, int? last) =>
+    _cards(e.answer, last, houseMistakes(e));
+
+/// The answers the house's mistakes give: the parts' difference, or one
+/// part taken for the whole.
+List<int> houseMistakes(Problem e) {
+  final n = e.parts[0].value, r = e.parts[1].value;
+  return [(n - r).abs(), math.max(n, r)];
 }
 
 // ── words the lines are made of ──
@@ -694,13 +716,19 @@ String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// "is" or "are" for a bar's name: "the walls are", "both rows are",
 /// "the walls and roof are", "all the fence is".
-String isAre(String s) =>
-    !s.startsWith('all ') &&
-        (s.contains(' and ') ||
-            s.startsWith('both ') ||
-            (s.endsWith('s') && !s.endsWith('grass')))
-    ? 'are'
-    : 'is';
+String isAre(String s) {
+  // "the part with stones is": one part
+  final head = s.split(' with ').first;
+  return !s.startsWith('all ') &&
+          (head.contains(' and ') ||
+              s.startsWith('both ') ||
+              (head.endsWith('s') && !head.endsWith('grass')))
+      ? 'are'
+      : 'is';
+}
+
+/// "has" or "have" for a bar's name, where a band counts things.
+String hasHave(String s) => isAre(s) == 'are' ? 'have' : 'has';
 
 /// A bar's name with "the" in front, unless it has its own word for it.
 String _the(String s) => RegExp(r'^(all|both) ').hasMatch(s) ? s : 'the $s';
@@ -744,7 +772,7 @@ class Seg {
   /// d dgap (dashed purple).
   final String cls;
 
-  /// The unknown: a dashed, empty box with a ?.
+  /// The unknown: only a ?, with no length and no outline until answered.
   final bool open;
 
   /// Text in the bar instead of its value; [blank] shows nothing at all.
@@ -778,10 +806,14 @@ class ProblemModel {
     required this.steps,
     required this.tooSmall,
     required this.tooBig,
+    this.mistakes = const [],
   });
   final String unknown;
   final (String, String) frame;
   final List<int> Function(int? last) choices;
+
+  /// The answers the problem's mistakes give (QST-11: the wrong cards).
+  final List<int> mistakes;
   final Plate Function(int? value) plate;
   final List<String> hints, steps;
 
@@ -795,19 +827,27 @@ ProblemModel modelFor(Problem e) {
   final r = e.slots;
   final i = e.answer;
   final a = e.bars;
-  final o = t.upright ? 'tall' : 'long';
+  // a band that counts things (D-2026-12-24-07) has, has more or fewer
+  final c = e.counts;
+  String be(String s) => c ? hasHave(s) : isAre(s);
+  final o = c ? 'many' : (t.upright ? 'tall' : 'long');
   // a pile, a tree or a wheel is taller; a row, a rope or a path longer
-  final more = t.upright ? 'taller' : 'longer';
-  (String, String) frame(String s) =>
-      ('${_cap(_the(s))} ${isAre(s)}', '$n $o.');
+  final more = c ? 'more' : (t.upright ? 'taller' : 'longer');
+  final less = c ? 'fewer' : 'less';
+  (String, String) frame(String s) => c
+      ? ('${_cap(_the(s))} ${hasHave(s)}', '$n.')
+      : ('${_cap(_the(s))} ${isAre(s)}', '$n $o.');
   String val(int? v) => v == null ? '?' : '$v $n';
   String? lab(int? v) => v == null ? null : '$v $n';
   // the plate only ever shows the right answer filled in
   int? shown(int? v) => v == i ? v : null;
-  final tooSmall = 'Hmm, that looks too short. Look at the bars again.';
-  final tooBig =
-      'Hmm, that looks too ${t.upright ? 'tall' : 'long'}. '
-      'Look at the bars again.';
+  final tooSmall = c
+      ? 'Hmm, that is too few. Look at the bars again.'
+      : 'Hmm, that looks too short. Look at the bars again.';
+  final tooBig = c
+      ? 'Hmm, that is too many. Look at the bars again.'
+      : 'Hmm, that looks too ${t.upright ? 'tall' : 'long'}. '
+            'Look at the bars again.';
 
   switch (e.family) {
     case 'PM':
@@ -821,6 +861,7 @@ ProblemModel modelFor(Problem e) {
         unknown: miss,
         frame: frame(miss),
         choices: (last) => _cards(i, last, [w + pa, w, pa]),
+        mistakes: [w + pa, w, pa],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -842,7 +883,7 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Look at the bars. ${_cap(_theWhole(wl))} ${isAre(wl)} $w $n. '
+          'Look at the bars. ${_cap(_theWhole(wl))} ${be(wl)} $w $n. '
               '${_cap(_the(part))} ${isAre(part)} part of it. Which part is missing?',
           'Take ${_the(part)} away from the whole. What is left?',
           // a long way back to a small answer: count up the short gap
@@ -851,8 +892,8 @@ ProblemModel modelFor(Problem e) {
               : '$w take away $pa. ${countBack(w, pa)}',
         ],
         steps: [
-          '${_cap(_theWhole(wl))} ${isAre(wl)} $w $n.',
-          '${_cap(_the(part))} ${isAre(part)} $pa $n. That is one part.',
+          '${_cap(_theWhole(wl))} ${be(wl)} $w $n.',
+          '${_cap(_the(part))} ${be(part)} $pa $n. That is one part.',
           pa <= 10
               ? 'Count back $pa from $w: $w − $pa = $i.'
               : 'Take $pa away from $w: $w − $pa = $i.',
@@ -872,6 +913,7 @@ ProblemModel modelFor(Problem e) {
         unknown: u,
         frame: frame(u),
         choices: (last) => _cards(i, last, [plus ? pa - d : pa + d, pa, d]),
+        mistakes: [plus ? pa - d : pa + d, pa, d],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -903,10 +945,15 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Look at the two bars. ${_cap(isAre(u))} ${_the(u)} $more or shorter '
-              'than ${_the(ref)}?',
+          c
+              ? 'Look at the two bars. ${isAre(u) == 'are' ? 'Do' : 'Does'} '
+                    '${_the(u)} have more or fewer than ${_the(ref)}?'
+              : 'Look at the two bars. ${_cap(isAre(u))} ${_the(u)} $more or '
+                    'shorter than ${_the(ref)}?',
           plus
-              ? '${_cap(_the(u))} ${isAre(u)} as $o as ${_the(ref)}, and $d $n more.'
+              ? '${_cap(_the(u))} ${be(u)} as $o as ${_the(ref)}, and $d $n more.'
+              : c
+              ? '${_cap(_the(u))} ${be(u)} $d $n fewer than ${_the(ref)}.'
               : '${_cap(_the(u))} ${isAre(u)} ${_the(ref)} with $d $n taken off.',
           plus
               ? countOn(pa, d)
@@ -915,8 +962,8 @@ ProblemModel modelFor(Problem e) {
               : countBack(pa, d),
         ],
         steps: [
-          '${_cap(_the(ref))} ${isAre(ref)} $pa $n.',
-          '${_cap(_the(u))} ${isAre(u)} $d $n ${plus ? 'more' : 'less'}.',
+          '${_cap(_the(ref))} ${be(ref)} $pa $n.',
+          '${_cap(_the(u))} ${be(u)} $d $n ${plus ? 'more' : less}.',
           '$pa ${plus ? '+' : '−'} $d = $i.',
           '${frame(u).$1} $i ${frame(u).$2}',
         ],
@@ -932,6 +979,7 @@ ProblemModel modelFor(Problem e) {
         unknown: add,
         frame: ('We add', '$n so they match.'),
         choices: (last) => _cards(i, last, [pa + pb, pa, pb]),
+        mistakes: [pa + pb, pa, pb],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -966,8 +1014,8 @@ ProblemModel modelFor(Problem e) {
               : 'Start at $pb. Jump on in tens, then in ones, until you reach $pa.',
         ],
         steps: [
-          '${_cap(_the(big))} ${isAre(big)} $pa $n. '
-              '${_cap(_the(small))} ${isAre(small)} $pb $n.',
+          '${_cap(_the(big))} ${be(big)} $pa $n. '
+              '${_cap(_the(small))} ${be(small)} $pb $n.',
           'The gap is from $pb up to $pa.',
           '$pa − $pb = $i.',
           'We add $i $n so they match.',
@@ -992,6 +1040,7 @@ ProblemModel modelFor(Problem e) {
         frame: frame(wl),
         choices: (last) =>
             _cards(i, last, [pa + d, u, plus ? pa + d + 1 : pa - d + 1]),
+        mistakes: [pa + d, u, plus ? pa + d + 1 : pa - d + 1],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -1013,14 +1062,17 @@ ProblemModel modelFor(Problem e) {
           );
         },
         hints: [
-          'Two steps! First, how $o ${isAre(second)} ${_the(second)}?',
-          '${_cap(_the(second))} ${isAre(second)} $pa $op $d. Work that out, '
+          c
+              ? 'Two steps! First, how many $n ${isAre(second) == 'are' ? 'do' : 'does'} '
+                    '${_the(second)} have?'
+              : 'Two steps! First, how $o ${isAre(second)} ${_the(second)}?',
+          '${_cap(_the(second))} ${be(second)} $pa $op $d. Work that out, '
               'then put both together.',
           '$pa + $u. ${countOn(math.max(pa, u), math.min(pa, u))}',
         ],
         steps: [
-          '${_cap(_the(first))} ${isAre(first)} $pa $n.',
-          '${_cap(_the(second))} ${isAre(second)} $d $n ${plus ? 'more' : 'less'}: '
+          '${_cap(_the(first))} ${be(first)} $pa $n.',
+          '${_cap(_the(second))} ${be(second)} $d $n ${plus ? 'more' : less}: '
               '$pa $op $d = $u.',
           'Both together: $pa + $u = $i.',
           '${frame(wl).$1} $i ${frame(wl).$2}',
@@ -1038,6 +1090,7 @@ ProblemModel modelFor(Problem e) {
         unknown: wl,
         frame: frame(wl),
         choices: (last) => _cards(i, last, [(pa - pb).abs(), big]),
+        mistakes: [(pa - pb).abs(), big],
         plate: (raw) {
           final v = shown(raw);
           return Plate(
@@ -1077,8 +1130,16 @@ ProblemModel modelFor(Problem e) {
 
 // ── the mayor's house lines (the demo's `pa`, `ha`, `ga`, `_a`) ──
 
-(String, String) houseFrame(Problem e) =>
-    ('The ${e.wholeLabel} ${isAre(e.wholeLabel)}', '${e.unit} tall.');
+(String, String) houseFrame(Problem e) => e.counts
+    ? ('The ${e.wholeLabel} ${hasHave(e.wholeLabel)}', '${e.unit}.')
+    : ('The ${e.wholeLabel} ${isAre(e.wholeLabel)}', '${e.unit} tall.');
+
+/// Point 14 (Ashutosh, 24 Dec): after a right answer, the question's
+/// answer sentence (its [frame], doc 3) with "Therefore," in front:
+/// "Therefore, the wall is 45 blocks tall."
+String thereforeLine((String, String) frame, int answer) =>
+    'Therefore, ${frame.$1[0].toLowerCase()}${frame.$1.substring(1)} '
+    '${withCommas(answer)} ${frame.$2}';
 
 String houseSentence(Problem e, int? v) =>
     '${e.parts[0].value} + ${e.parts[1].value} = ${v ?? '___'}';
@@ -1091,7 +1152,8 @@ List<String> houseHints(Problem e) {
   return [
     'Look at the two bars, the ${t.label} and the ${n.label}. Which bar shows ${_theWhole(e.wholeLabel)}?',
     'In the bond, ${t.value} and ${n.value} are the parts. What goes in the top circle for the ${e.wholeLabel}?',
-    'Put the ${t.label} and the ${n.label} end to end. How tall is that?',
+    'Put the ${t.label} and the ${n.label} end to end. '
+        '${e.counts ? 'How many ${e.unit} is that?' : 'How tall is that?'}',
   ];
 }
 
@@ -1109,6 +1171,72 @@ List<String> houseSteps(Problem e) {
         : 'Now add the other part, $i.',
     '${t.value} + ${n.value} = ${e.answer}. ${f.$1} ${e.answer} ${f.$2}',
   ];
+}
+
+/// The worked steps the design docs set for [e] (doc 3, "Worked steps:
+/// the words for each type"): the opening lines, each sum split (bands
+/// A–B by the small-step tables, C–D a place at a time), then
+/// [sentence], the answer. The two "from … up to …" lines are for A–B.
+List<WorkStep> workedSteps(Problem e, String sentence) {
+  final r = e.slots, u = e.unit, a = e.bars;
+  final small = e.band == 'A' || e.band == 'B';
+  String isOf(String? label, int v) {
+    final s = label ?? '';
+    return '${_cap(_the(s))} ${e.counts ? hasHave(s) : isAre(s)} ${withCommas(v)} $u';
+  }
+
+  List<WorkStep> split(Sum s, {bool gap = false}) {
+    final out = small ? smallSteps(s, gap: gap) : placeSteps(s);
+    return out.isEmpty
+        ? [WorkStep(s.text, answer: s.value, sum: s, count: sumBlocks(s))]
+        : out;
+  }
+
+  final List<WorkStep> lines;
+  switch (e.family) {
+    case 'PM':
+      final w = r['w'] ?? r['whole']!, pa = r['a']!;
+      lines = [
+        WorkStep('${isOf(a['w'] ?? a['whole'] ?? 'whole', w)} in all.'),
+        WorkStep('${isOf(a['a'] ?? 'part', pa)}.'),
+        ...split(Sum(w, pa, plus: false)),
+      ];
+    case 'CMm' || 'CMl' || 'CTm' || 'CTl':
+      final pa = r['a']!, d = r['d']!;
+      final plus = e.family.endsWith('m');
+      final second = Sum(pa, d, plus: plus);
+      lines = [
+        WorkStep('${isOf(a['a'], pa)}.'),
+        WorkStep(
+          '${isOf(a['b'], d)} ${plus ? 'more' : (e.counts ? 'fewer' : 'less')}.',
+        ),
+        ...split(second),
+        if (e.family.startsWith('CT')) ...[
+          const WorkStep('Now put both together.'),
+          ...split(Sum(pa, second.value, plus: true)),
+        ],
+      ];
+    case 'CE':
+      final pa = r['a']!, pb = r['b']!;
+      lines = [
+        WorkStep('${isOf(a['a'], pa)}. ${isOf(a['b'], pb)}.'),
+        if (small) WorkStep('The gap is from $pb up to $pa.'),
+        ...split(Sum(pa, pb, plus: false), gap: true),
+      ];
+    default:
+      final pa = r['a']!, pb = r['b']!;
+      final big = math.max(pa, pb);
+      lines = [
+        WorkStep('${isOf(a['a'], pa)}. ${isOf(a['b'], pb)}.'),
+        WorkStep(
+          pa == pb
+              ? 'Start at ${withCommas(pa)}.'
+              : 'Start at the bigger one, ${withCommas(big)}.',
+        ),
+        ...split(Sum(pa, pb, plus: true)),
+      ];
+  }
+  return [...lines, WorkStep(sentence)];
 }
 
 // ── the session log (the demo's `va`) ──
@@ -1133,6 +1261,8 @@ class SiteCheckLog {
 }
 
 class TownSession {
+  /// QST-22: the question bank these problems came from.
+  String bankVersion = '';
   final log = <PieceLog>[];
   final checks = <SiteCheckLog>[];
   int seeds = 0;

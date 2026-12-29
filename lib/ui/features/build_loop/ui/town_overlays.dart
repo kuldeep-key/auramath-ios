@@ -43,16 +43,12 @@ class TownHud extends StatelessWidget {
     this.visiting = false,
     this.isHome = false,
     this.onCoins,
-    this.onJobs,
   });
   final TownUi ui;
   final VoidCallback onHome, onLeave;
 
   /// A tap on the coins plate: the fox says what coins are for.
   final VoidCallback? onCoins;
-
-  /// The 📋 clipboard: today's jobs from the chief of staff.
-  final VoidCallback? onJobs;
 
   /// A grown-up looking in: the keys only. The seeds and the growth bar
   /// are the child's own game, and read too much like a score here.
@@ -125,22 +121,8 @@ class TownHud extends StatelessWidget {
               child: _VoiceKey(ui: ui),
             ),
           ),
-        if (!visiting && onJobs != null)
-          Positioned(
-            top: 60,
-            right: 0,
-            child: _Eased(
-              on: ui.tabBar,
-              child: TownIconBtn(
-                key: const ValueKey('town-jobs'),
-                onTap: onJobs,
-                label: 'Today’s jobs',
-                child: const Text('📋', style: TextStyle(fontSize: 26)),
-              ),
-            ),
-          ),
         Positioned(
-          top: visiting ? 0 : (onJobs != null ? 124 : 64),
+          top: visiting ? 0 : 64,
           right: 0,
           child: _Eased(
             on: ui.homeBtn,
@@ -499,6 +481,9 @@ class TownTabBar extends StatelessWidget {
             : Stack(
                 clipBehavior: Clip.none,
                 alignment: Alignment.topCenter,
+                // the key keeps the tab's full width, like its neighbours
+                // (a loose Stack shrank Build to its icon and label)
+                fit: StackFit.passthrough,
                 children: [
                   _key(icon, label, onTap),
                   Positioned(
@@ -779,7 +764,7 @@ class _HelperCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _Picture('🦊', size: small ? 36 : 44),
+                  BrambleFace(size: small ? 36 : 44),
                   const SizedBox(width: 10),
                   // who is speaking, as the kit's speech card names him
                   Expanded(
@@ -859,13 +844,17 @@ class PlaceBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              const _Picture('🦊', size: 36),
+              const BrambleFace(),
               const SizedBox(width: 10),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
+                  // every tip is laid out at the column's full width, so
+                  // one never wraps a word a line ("Nice road! / Draw /
+                  // more, or", seen on a phone, 29 Dec)
                   layoutBuilder: (cur, prev) => Stack(
                     alignment: Alignment.centerLeft,
+                    fit: StackFit.passthrough,
                     children: [...prev, ?cur],
                   ),
                   child: Text(
@@ -1517,7 +1506,7 @@ class _GoodnightState extends State<Goodnight>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _Picture('🦊', size: 44),
+                      const BrambleFace(size: 44, sleepy: true),
                       const SizedBox(height: 8),
                       Text(
                         widget.resting

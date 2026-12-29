@@ -63,8 +63,28 @@ void main() {
     Future<void> tap(String text, {bool exact = false}) async {
       final f = exact ? find.text(text) : find.textContaining(text);
       expect(f, findsWidgets, reason: 'looking for "$text"');
-      await tester.tap(f.last, warnIfMissed: false);
+      // what is on screen: the number pad's Build stays in the sheet
+      // that has slid away below
+      final hit = f.hitTestable();
+      await tester.tap(
+        (hit.evaluate().isEmpty ? f : hit).last,
+        warnIfMissed: false,
+      );
       await settle();
+    }
+
+    // every grade types its answer on the number pad, then Build
+    Future<void> answer(int v) async {
+      final rub = find.byKey(const ValueKey('pad-rub'));
+      expect(rub, findsOneWidget, reason: 'the number pad for $v');
+      for (var i = 0; i < 6; i++) {
+        await tester.tap(rub);
+      }
+      for (final d in '$v'.split('')) {
+        await tester.tap(find.byKey(ValueKey('pad-$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('pad-go')));
     }
 
     await settle(300, 8);
@@ -111,18 +131,25 @@ void main() {
     await tap('A part');
     await settle(800, 5);
 
-    // walls: 1 + 2. First a wrong answer (4), then fix it.
-    expect(find.textContaining('How tall is the wall?'), findsOneWidget);
+    // walls: 2nd grade counts clay blocks, 24 + 13 (doc 3, D-2026-12-24-07).
+    // First a wrong answer, then fix it.
+    expect(
+      find.textContaining('How many blocks does the wall have in all?'),
+      findsOneWidget,
+    );
     await shot('walls-question');
-    await tester.tap(find.byKey(const ValueKey('tile-4')));
+    const wrong = 4;
+    await answer(wrong);
     await settle(500, 5);
     expect(
-      find.textContaining('Should it be taller or shorter?'),
+      find.textContaining(
+        'that makes $wrong blocks. Should it be more or fewer?',
+      ),
       findsOneWidget,
     );
     await shot('walls-wrong');
     await tap('🔧 Fix it');
-    await tester.tap(find.byKey(const ValueKey('tile-3')));
+    await answer(37);
     await settle(600, 6);
     await shot('walls-right');
     await settle(600, 4);
@@ -134,13 +161,14 @@ void main() {
           : game.site.truth.chimneyTop;
       await settle(400, 3);
       expect(
-        find.byKey(ValueKey('tile-${truth.round()}')),
+        find.byKey(const ValueKey('pad-go')),
         findsOneWidget,
-        reason: 'the $piece cards',
+        reason: 'the $piece pad',
       );
       if (piece == 'roof') await shot('roof-question');
-      await tester.tap(find.byKey(ValueKey('tile-${truth.round()}')));
-      await settle(500, piece == 'roof' ? 8 : 7);
+      await answer(truth.round());
+      // the "Therefore…" line (point 14) comes first, ~2.2 s
+      await settle(500, piece == 'roof' ? 13 : 12);
       // "How did you get it?" may come up after a clean answer
       if (find.text('Skip').evaluate().isNotEmpty) {
         await shot('how-did-you');
@@ -155,7 +183,7 @@ void main() {
     await tap('Yay!');
     await tap('OK!');
     await settle(400, 3);
-    expect(find.text('Build'), findsOneWidget);
+    expect(find.text('Build').hitTestable(), findsOneWidget);
     await shot('free-play');
 
     // the catalogue
@@ -191,7 +219,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await settle(400, 3);
       final log = flow.session.log.last;
-      await tester.tap(find.byKey(ValueKey('tile-${log.answer}')));
+      await answer(log.answer);
       await settle(600, 6);
       if (i == 1) await shot('cottage-stage');
     }

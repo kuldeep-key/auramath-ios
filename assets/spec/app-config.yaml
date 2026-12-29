@@ -99,6 +99,17 @@ flags:                          # PLAT-06. Remote flags; defaults shown
   matched_sets: false             # QST-31 (Q1): comparison at band A L1 opens with a matched-sets picture drawn from the numbers (MatchedSetsView); object art is Apoorv's (QST-10), glyph placeholder until then
   model_by_band: false            # QST-08 (Q1): how much of the model the app draws vs the child builds climbs A→D (model_build.dart); engine selects steps by band once band is served (QST-25); today's board is band D
   build_loop: false               # DEV SLICE: town → Today's jobs → a bar-model job builds the game piece at the answer's size (lib/ui/features/build_loop); local fixtures, no backend; Flame town + lesson-scaffolding reuse are follow-ups
+  variety_rules: false            # QST-27: story variety rules in town
+  help_order: false               # QST-05, QST-16: twin after a fix; worked example on the child's own problem
+  bank_checks: false              # QST-22: bank checks in town
+  side_lessons: false             # QST-18: side lessons in town
+  new_actions: false              # QST-28: which question fits, true or false, what changed
+  job_pictures: false             # QST-07, 10, 31: the demo's job items with pictures and answer cards
+  new_activities: false           # QST-19, 28, 29: the Puzzles with Grandpa Bramble job
+  lanterns: false                 # Design docs 2 and 4: lanterns, their festival and the Three Lanterns trophy, behind a switch that starts off
+  scrapbook: false                # Design doc 6: My Scrapbook is not in version one unless switched on
+  site_checks: false              # Design doc 1: site checks (a short extra question between pieces) are left out; behind a switch that starts off
+  tricky_one: false               # Design docs 3, 4, 6, 9: the "Tricky one" bubble after a building with no miss, one harder question a band up
   weight_stories: false         # CON-11 (M3): the selector skips stories whose quantity is mass while off
   # v0.5.0 rewards and celebrations (rewards/rules.yaml, D-51)
   habit_badges: false           # REW-10

@@ -11,6 +11,7 @@ import '../../../routing/paths.dart';
 import '../../core/motion/screen_motion.dart';
 import '../../core/parts/journey_art.dart' show LookPortrait;
 import 'ui/town_home_screen.dart';
+import 'data/town_spec.dart';
 import 'ui/town_screen.dart';
 
 // DEV SLICE (flag `build_loop`) — the town, Sunny Meadow: the whole v5
@@ -22,7 +23,7 @@ import 'ui/town_screen.dart';
 // grown-ups', to the Family area behind the passcode.
 //
 // For trying things out, as the v5 demo's own links: `?band=A..D` picks
-// the number sets (else the child's age decides), `?start=town` opens a
+// the number sets (else the child's school grade decides), `?start=town` opens a
 // new town with the mayor's house built, and
 // `?day=<seconds>` sets how long a town day lasts (else the grown-up's
 // town time for the child, Settings), and
@@ -111,19 +112,18 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
             repository: town,
             childId: deps.account.childId,
             band: const {'A', 'B', 'C', 'D'}.contains(band) ? band : null,
-            childAge: () async {
+            childGrade: () async {
               final id = deps.account.childId;
               for (final c in await deps.family.children()) {
-                if (c.id == id) return c.age;
+                if (c.id == id) return (age: c.age, year: c.schoolYear);
               }
-              return null;
+              return (age: null, year: null);
             },
             startInTown: q['start'] == 'town',
             tryCheck: q['sitecheck'],
             // two sittings, with a rest halfway, unless a length is
             // being tried out
             restHalfway: day == null,
-            morningJobs: true,
             buyLand: true,
             firstDay: true,
             // the demo's mayor maker: today's look picker, after the welcome
@@ -157,6 +157,7 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
               );
             },
             isHome: true,
+            spec: TownSpec.fromFlags(deps.flags.on),
             // a child's own phone has a grown-up sign in; a grown-up's
             // goes to the passcode, and from there straight to the Family
             // area (its ✕ goes on to the other children)

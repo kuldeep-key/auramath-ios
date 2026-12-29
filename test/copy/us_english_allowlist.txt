@@ -2,3 +2,6 @@
 # written exactly as the scanned value. Ids and keys are never scanned, so
 # this stays short. Add a line only for a value that must keep an
 # Australian form (and say why above it).
+# The server's JSON field for the valley (GET /api/children/{id}/town), a key
+# read in town_repository.dart, never shown.
+neighbours

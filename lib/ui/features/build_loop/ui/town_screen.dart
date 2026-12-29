@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
 import '../../lesson/views/break_views.dart' show LessonsPausedView;
+import '../../setup/views/year_screen.dart' show yearIdFrom;
+import '../data/town_spec.dart';
 import '../data/town_content.dart';
 import '../data/town_skill.dart';
 import '../flow/town_flow.dart';
@@ -35,12 +37,11 @@ class TownScreen extends StatefulWidget {
     this.repository,
     this.childId,
     this.band,
-    this.childAge,
+    this.childGrade,
     this.startInTown = false,
     this.dayLength = const Duration(minutes: 30),
     this.dayFor,
     this.restHalfway = false,
-    this.morningJobs = false,
     this.buyLand = false,
     this.firstDay = false,
     this.helpsFor,
@@ -48,6 +49,7 @@ class TownScreen extends StatefulWidget {
     this.now,
     this.visitOf,
     this.isHome = false,
+    this.spec = const TownSpec(),
   });
 
   /// Back to the app's Home (the tab bar's Home, and from Goodnight); for
@@ -76,9 +78,11 @@ class TownScreen extends StatefulWidget {
   final TownRepository? repository;
   final String? childId;
 
-  /// The child's band, A–D. Null: from [childAge], else B.
+  /// The child's band, A–D. Null: from [childGrade], else B.
   final String? band;
-  final Future<int?> Function()? childAge;
+
+  /// The child's age and school grade (a setup year id, `year_2`).
+  final Future<({int? age, String? year})> Function()? childGrade;
 
   /// For trying things out: a new town opens with the mayor's house built.
   final bool startInTown;
@@ -90,9 +94,6 @@ class TownScreen extends StatefulWidget {
 
   /// The day in two sittings, with a rest halfway (the v5 demo).
   final bool restHalfway;
-
-  /// Today's jobs open by themselves on the first free moment.
-  final bool morningJobs;
 
   /// New land is bought with coins and three tricky questions.
   final bool buyLand;
@@ -107,6 +108,9 @@ class TownScreen extends StatefulWidget {
   /// For trying a site check out: carts, pegs or planks.
   final String? tryCheck;
   final DateTime Function()? now;
+
+  /// Question spec v0.6 parts the server has turned on.
+  final TownSpec spec;
 
   @override
   State<TownScreen> createState() => TownScreenState();
@@ -123,6 +127,9 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   // a grown-up looking in
   bool _reached = true;
   double _cardHeight = 0;
+  // the top bar as laid out: its back key and the phone's text size make it
+  // taller than a fixed guess, and the plate and the bond go under it
+  double _topBarHeight = 64;
   String? _caption;
   bool _captionOn = false;
   Timer? _captionTimer;
@@ -187,15 +194,26 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       kept = (await repo.load(child)).state;
     }
     var band = widget.band;
-    if (!visiting && band == null && widget.childAge != null) {
+    // the school grade's band (point 17): the band, unless one was given,
+    // and the highest the child is ever served; with tricky_one, the
+    // "Tricky one"'s limit too
+    String? grade;
+    var kindergarten = false;
+    if (!visiting &&
+        widget.childGrade != null &&
+        (band == null || widget.spec.trickyOne)) {
       try {
-        band = content.bandForAge(
-          await widget.childAge!().timeout(const Duration(seconds: 3)),
+        final c = await widget.childGrade!().timeout(
+          const Duration(seconds: 3),
         );
+        // a child with no grade keeps the band their age gives
+        grade = gradeBand(c.year) ?? content.bandForAge(c.age);
+        kindergarten = _yearId(c.year) == 'kindergarten';
       } on Object {
         // not known just now: below
       }
     }
+    band ??= grade;
     // not known (no internet): what it was last time, else the middle one
     band ??= TownSkills.startOf(kept?['skills']) ?? 'B';
     if (!visiting && widget.helpsFor != null) {
@@ -220,20 +238,27 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     final game = TownGame(sprites);
+    ui
+      ..spec = widget.spec
+      ..band = band;
     final flow = TownFlow(
       game: game,
       ui: ui,
       content: content,
       band: band,
+      grade: grade,
+      kindergarten: kindergarten,
       dayLength: day,
       restHalfway: widget.restHalfway,
-      morningJobs: widget.morningJobs,
       buyLand: widget.buyLand,
       firstDay: widget.firstDay,
       tryCheck: widget.tryCheck,
       startInTown: widget.startInTown,
-      onLeaveTown: widget.onHome,
-      pickLook: widget.onPickLook,
+      // the screen's latest callbacks, not the first build's: the router
+      // rebuilds the page, and a context kept from then is gone (going from
+      // it broke the app: "_dependents.isEmpty", 29 Dec)
+      onLeaveTown: () => widget.onHome(),
+      pickLook: widget.onPickLook == null ? null : () => widget.onPickLook!(),
       mayorFace: widget.mayorFace,
       townIsHome: widget.isHome,
       saved: kept,
@@ -415,11 +440,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
             final stage = ui.buildLite ? ui.stage : null;
             final avail = stage != null
                 ? stage.bottom - stage.top
-                : size.height - panelH - 10 - (sat + 74);
+                : size.height - panelH - 10 - (sat + 14 + _topBarHeight);
             final view = ui.plate;
             var compact = true;
             var fit = 1.0;
-            var plateTop = sat + 74.0;
+            var plateTop = sat + 14 + _topBarHeight;
             if (view != null) {
               final full = BarPlate.naturalHeight(view, false);
               compact = !ui.helped || avail / full < (small ? 0.75 : 0.92);
@@ -546,7 +571,6 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                             visiting: visitOf != null,
                             isHome: widget.isHome,
                             onCoins: flow.tapCoins,
-                            onJobs: flow.tabJobs,
                           ),
                         ),
                       ),
@@ -677,6 +701,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                                     view: view,
                                     compact: compact,
                                     patterns: ui.barPatterns,
+                                    blockBars: ui.spec.blockBars,
                                   ),
                                 ),
                               ),
@@ -718,7 +743,14 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           child: AnimatedOpacity(
                             opacity: ui.topOn ? 1 : 0,
                             duration: const Duration(milliseconds: 300),
-                            child: LessonTopBar(ui: ui),
+                            child: SizeReporter(
+                              onChange: (s) {
+                                if (mounted && s.height != _topBarHeight) {
+                                  setState(() => _topBarHeight = s.height);
+                                }
+                              },
+                              child: LessonTopBar(ui: ui),
+                            ),
                           ),
                         ),
                       ),
@@ -736,7 +768,25 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                           curve: Curves.easeOutCubic,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: size.height * (small ? 0.7 : 0.64),
+                              maxHeight: switch (ui.ctrls) {
+                                // typed worked steps: the sheet grows until
+                                // the scene is down to 120 (kit 3.6), and
+                                // the blocks of tap and count take its place
+                                StepCtrls(slot: _?, :final count) =>
+                                  LessonPanel.stepsSheet(
+                                    size.height,
+                                    sat,
+                                    counting: count != null,
+                                  ),
+                                // a typed answer: the pad stays on screen
+                                // with a hint open, the scene down to 120
+                                // at the least (kit 3.6, D-2026-12-24-06)
+                                SlotCtrls() => math.max(
+                                  LessonPanel.stepsSheet(size.height, sat),
+                                  size.height * (small ? 0.7 : 0.64),
+                                ),
+                                _ => size.height * (small ? 0.7 : 0.64),
+                              },
                             ),
                             child: SizeReporter(
                               onChange: _panelSized,
@@ -898,3 +948,20 @@ class WashPainter extends CustomPainter {
   bool shouldRepaint(WashPainter old) =>
       old.center != center || old.radius != radius;
 }
+
+/// Point 17 (D-2026-12-24-19): 1st to 4th grade play bands A to D (numbers
+/// to 20, 100, 999 and 10,000); Kindergarten plays 1st grade's (A, up to
+/// 10 first), 5th grade 4th grade's (D); null for none. [year] is a setup
+/// year id (`year_2`), or as an older child was saved ("Year 2").
+String? gradeBand(String? year) {
+  return switch (_yearId(year)) {
+    'kindergarten' || 'year_1' => 'A',
+    'year_2' => 'B',
+    'year_3' => 'C',
+    'year_4' || 'year_5' => 'D',
+    _ => null,
+  };
+}
+
+String? _yearId(String? year) =>
+    year == null || year.startsWith('year_') ? year : yearIdFrom(year);

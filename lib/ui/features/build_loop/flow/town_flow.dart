@@ -7,15 +7,24 @@ import '../../../../data/repositories/town_repository.dart';
 import '../../../../data/services/sound_effects.dart';
 import '../../../core/motion/motion.dart';
 import '../data/town_content.dart';
+import '../data/job_items.dart';
 import '../data/town_jobs.dart';
 import '../data/town_names.dart';
 import '../data/town_skill.dart';
+import '../data/practice_actions.dart';
+import '../data/puzzle_items.dart';
+import '../data/side_lessons.dart';
+import '../data/story_rules.dart';
+import '../data/town_mistakes.dart';
+import '../data/town_spec.dart';
+import '../data/worked_steps.dart' show withCommas;
 import '../game/build_site.dart';
 import '../game/gfx.dart';
 import '../game/house_sprite.dart';
 import '../game/town_game.dart';
 import '../game/town_world.dart';
 import '../ui/build_stage.dart';
+import '../ui/count_board.dart';
 import '../ui/job_round_sheet.dart';
 import '../ui/mayor_card_sheet.dart';
 import '../ui/name_town_sheet.dart';
@@ -47,12 +56,13 @@ class TownFlow {
     required this.content,
     required this.band,
     required this.onLeaveTown,
+    this.grade,
+    this.kindergarten = false,
     this.townIsHome = false,
     this.dayLength = const Duration(minutes: 30),
     this.pickLook,
     this.mayorFace,
     this.restHalfway = false,
-    this.morningJobs = false,
     this.buyLand = false,
     this.firstDay = false,
     this.offPiece = true,
@@ -71,11 +81,20 @@ class TownFlow {
   final TownUi ui;
   final TownContent content;
 
-  /// The band the child's age gives, A–D: where their questions start
+  /// The band the child's school grade gives, A–D: where their questions start
   /// ([skills] moves them from there), and whether answers are cards (A–B)
   /// or typed (C–D).
   final String band;
   final VoidCallback onLeaveTown;
+
+  /// The child's school grade as a band (1st–4th grade are A–D, point
+  /// 17); null: [band]. No question, the "Tricky one"'s included, goes
+  /// above it.
+  final String? grade;
+
+  /// Kindergarten (point 17): band A, numbers up to 10 first
+  /// ([TownSkills.upToTen]).
+  final bool kindergarten;
 
   /// The town is the app's home: leaving it is the grown-ups' way to the
   /// Family area, and is named so.
@@ -92,10 +111,6 @@ class TownFlow {
   /// The day in two sittings (the v5 demo): halfway through, at a quiet
   /// moment, the child rests and comes back later to finish the day.
   final bool restHalfway;
-
-  /// The chief of staff's list opens by itself on the first free moment
-  /// of a visit while no job is done today (the v5 demo's morning brief).
-  final bool morningJobs;
 
   /// New land is bought (the v5 demo): when its turn comes it is for
   /// sale, for coins and three tricky questions, instead of opening.
@@ -146,12 +161,17 @@ class TownFlow {
   TownWorld get town => game.town;
   BuildSite get site => game.site;
 
-  final session = TownSession();
+  late final session = TownSession()..bankVersion = content.bankVersion;
   final state = TownState();
 
   /// How hard each kind of question is for this child. Kept with the town;
   /// told to nobody.
-  late final skills = TownSkills(band);
+  late final skills = TownSkills(
+    band,
+    top: grade ?? band,
+    fiveInARow: ui.spec.answerCards,
+    tenFirst: kindergarten,
+  );
   double safeTop = 0, safeBottom = 0;
 
   bool get tiles => band == 'A' || band == 'B';
@@ -191,9 +211,8 @@ class TownFlow {
     if (deeds.add(id)) ui.change();
   }
 
-  /// Today's jobs ticked off (the chief of staff's list).
+  /// Today's jobs ticked off.
   final _jobsDone = <String>{};
-  bool _briefed = false;
 
   /// The town's day: 1 on the first day the child came, and on.
   int get townDay => math.max(1, visits.length);
@@ -202,6 +221,8 @@ class TownFlow {
   List<TownJob> get jobsToday => [
     for (final j in jobsForDay(townDay))
       if (j.id != 'land' || forSale.isNotEmpty || _jobsDone.contains('land')) j,
+    // QST-19: the puzzle job, with the flag
+    if (ui.spec.newActivities && townDay >= puzzleJob.fromDay) puzzleJob,
   ];
   Set<String> get jobsDone => {..._jobsDone};
   bool _introSeen = false;
@@ -348,6 +369,8 @@ class TownFlow {
         if (_rested) 'rested': true,
         if (_jobsDone.isNotEmpty) 'jobs': _jobsDone.toList(),
         'built': _builtIds,
+        if (_trickyOffers > 0) 'tricky': _trickyOffers,
+        if (_trickyOn != null) 'trickyOn': _trickyOn,
       },
       'log': [
         for (final l in session.log)
@@ -516,6 +539,8 @@ class TownFlow {
       _rested = day['rested'] == true;
       _jobsDone.addAll((at<List>(day['jobs']) ?? const []).whereType());
       _builtIds.addAll((at<List>(day['built']) ?? const []).whereType());
+      _trickyOffers = (at<num>(day['tricky'])?.toInt() ?? 0).clamp(0, 3);
+      if (!_night) _trickyOn = at<String>(day['trickyOn']);
       for (final l in (at<List>(j['log']) ?? const []).whereType<Map>()) {
         final id = l['id'];
         if (id is! String) continue;
@@ -555,6 +580,11 @@ class TownFlow {
     // the fox is asking: the map waits for the answer (a second card over
     // the first would lose it, and the story with it)
     if (_foxAsking) return;
+    // the "Tricky one" stands over its building: the bubble takes the tap
+    if (town.jobPinAt(p) == _trickyPin) {
+      _only(_trickyAsk);
+      return;
+    }
     final hit = town.placedAt(p);
     final pin = hit == null ? town.jobPinAt(p) : null;
     if (pin != null) {
@@ -682,16 +712,22 @@ class TownFlow {
         town.visible;
     town.jobPinsVisible = show;
     if (!show) return;
+    final tricky = _trickyPlaced;
     final want = [
       for (final j in jobsToday)
         if (!_jobsDone.contains(j.id) && j.id != 'land') j,
-    ].take(4).toList();
+    ].take(tricky == null ? 4 : 3).toList();
     final ids = [for (final p in town.jobPins) p.id];
-    if (ids.length == want.length &&
-        [for (final j in want) j.id].every(ids.contains)) {
+    final wantIds = [
+      if (tricky != null) _trickyPin,
+      for (final j in want) j.id,
+    ];
+    if (ids.length == wantIds.length && wantIds.every(ids.contains)) {
       return;
     }
     town.jobPins = [
+      // doc 6: "Tricky one" before the jobs, a star over its building
+      if (tricky != null) (id: _trickyPin, icon: '⭐', at: town.over(tricky)),
       for (final j in want) (id: j.id, icon: j.icon, at: town.jobPlace(j.id)),
     ];
   }
@@ -735,7 +771,12 @@ class TownFlow {
         ..zoomOutDim = !r.zoomOut
         ..change();
     }
-    town.zoomable = zoom;
+    // two fingers zoom the map at all times except during a build or under
+    // a full-screen sheet (doc 1, Apoorv 21 Dec: "It should always work"):
+    // so while placing, drawing a road, or with Bramble's card up too. The
+    // keys follow [zoom], as the bars and cards sit where they would go
+    town.zoomable =
+        onTown && !ui.building && !ui.grown && !ui.sheetOpen && !ui.goodnight;
     // (a grown-up looking in sees the crops as they were left)
     town.cropsGrow = _started && !_night && !visiting;
     // a look at the date now and then (not every frame)
@@ -1005,8 +1046,13 @@ class TownFlow {
     if (state.built.contains('B01')) (icon: '🧱', name: 'First Brick'),
     if (state.built.length >= 3) (icon: '🔨', name: 'Busy Builder'),
     if (state.explored.length > 1) (icon: '🧭', name: 'Land Explorer'),
-    if (visits.length >= 3) (icon: '🏮', name: 'Three Lanterns'),
-    if (deeds.contains('land') && buyLand) (icon: '🏆', name: 'Tricky Champ'),
+    if (ui.spec.lanterns && visits.length >= 3)
+      (icon: '🏮', name: 'Three Lanterns'),
+    // doc 4: one right "Tricky one" (the demo gave it for buying land)
+    if (ui.spec.trickyOne
+        ? deeds.contains('tricky')
+        : deeds.contains('land') && buyLand)
+      (icon: '🏆', name: 'Tricky Champ'),
   ];
 
   /// The Scrapbook's stickers: a townsperson helped, once each.
@@ -1039,7 +1085,7 @@ class TownFlow {
   Future<void> runFestival() => _festival();
 
   Future<void> _festival() async {
-    if (lanterns < 4) return;
+    if (!ui.spec.lanterns || lanterns < 4) return;
     final week = 'fest-${_ymd(_weekOf(_now()))}';
     if (deeds.contains(week)) return;
     deeds
@@ -1069,8 +1115,8 @@ class TownFlow {
           deeds: roadDeeds,
           plants: plants,
           trophies: trophies,
-          stickers: stickers,
-          lanterns: lanterns,
+          stickers: ui.spec.scrapbook ? stickers : null,
+          lanterns: ui.spec.lanterns ? lanterns : null,
           face: mayorFace,
           voiceOn: ui.readAloud,
           onVoice: (on) {
@@ -1098,43 +1144,6 @@ class TownFlow {
     final another = await done.future;
     await ui.closeSheet();
     if (another) await pickLook?.call();
-  }
-
-  void tabJobs() => _only(jobs);
-
-  /// The chief of staff's list: tap a job to start it.
-  Future<void> jobs({bool morning = false}) async {
-    final list = jobsToday;
-    final picked = Completer<TownJob?>();
-    ui.openSheet(
-      (_) => JobsSheet(
-        jobs: list,
-        done: jobsDone,
-        morning: morning,
-        arriving: arrivesTomorrow(townDay),
-        onPick: (j) {
-          if (!picked.isCompleted) picked.complete(j);
-        },
-        onBack: () {
-          if (!picked.isCompleted) picked.complete(null);
-        },
-      ),
-    );
-    final allDone = list.every((j) => _jobsDone.contains(j.id));
-    ui.say(
-      [
-        JobsSheet.title(morning, allDone),
-        if (!allDone) ...[
-          for (final j in list)
-            if (!_jobsDone.contains(j.id)) '${j.title}.',
-          'Do them in any order. Tap a job to start.',
-        ],
-      ].join(' '),
-    );
-    final job = await picked.future;
-    await ui.closeSheet();
-    if (job == null) return;
-    await _startJob(job);
   }
 
   Future<void> _startJob(TownJob job) async {
@@ -1173,7 +1182,7 @@ class TownFlow {
     if (go != 1) return;
     final job = townJobs.firstWhere((j) => j.id == 'land');
     final done = Completer<JobRoundResult>();
-    final qs = lastRound = jobRound(job, band, _random);
+    final qs = lastRound = _roundFor(job);
     ui.openSheet(
       (_) => JobRoundSheet(
         job: job,
@@ -1217,8 +1226,36 @@ class TownFlow {
   @visibleForTesting
   List<JobQuestion>? lastRound;
 
+  /// QST-07/31: with `job_pictures`, the demo's items for [job] (drawn
+  /// pictures, answer cards); a job the demo doesn't write keeps its own.
+  List<JobQuestion> _roundFor(TownJob job) {
+    List<JobQuestion> draw({bool pictures = true}) => job.id == puzzleJob.id
+        ? puzzleRound(band, _random)
+        : (pictures && ui.spec.jobPictures
+                  ? demoJobRound(job.id, band, _random)
+                  : null) ??
+              jobRound(job, band, _random);
+    if (!skills.upToTen) return draw();
+    // Kindergarten, up to 10 first: a round with no number above 10. The
+    // demo's 1st grade rounds for some jobs always have one (teen
+    // numbers), so the job's own questions are tried after them.
+    // ponytail: drawn until one fits; a 1st grade generator capped at 10
+    // if a job never fits.
+    var round = draw();
+    for (var n = 0; n < 200 && !round.every(_upToTen); n++) {
+      round = draw(pictures: n < 50);
+    }
+    return round;
+  }
+
+  static bool _upToTen(JobQuestion q) =>
+      q.answer <= 10 &&
+      (q.choices ?? const []).every((c) => c <= 10) &&
+      RegExp(r'\d+').allMatches(q.text).every((m) => int.parse(m[0]!) <= 10) &&
+      (q.unchained == null || _upToTen(q.unchained!));
+
   Future<void> _jobRound(TownJob job) async {
-    final qs = lastRound = jobRound(job, band, _random);
+    final qs = lastRound = _roundFor(job);
     final done = Completer<JobRoundResult>();
     ui.openSheet(
       (_) => JobRoundSheet(
@@ -1387,7 +1424,7 @@ class TownFlow {
       questions: 2,
       pays: false,
     );
-    final qs = lastRound = jobRound(job, band, _random);
+    final qs = lastRound = _roundFor(job);
     final done = Completer<JobRoundResult>();
     ui.openSheet(
       (_) => JobRoundSheet(
@@ -1449,6 +1486,7 @@ class TownFlow {
   }
 
   Future<void> townDays([int lanterns = 4]) async {
+    if (!ui.spec.lanterns) lanterns = 0;
     final now = _now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     final lit = visits.where((v) => !v.isBefore(monday)).length;
@@ -1464,7 +1502,9 @@ class TownFlow {
       ),
     );
     ui.say(
-      '$n ${n == 1 ? 'day' : 'days'} in $townName. $lit of $lanterns lanterns are lit this week.',
+      lanterns == 0
+          ? '$n ${n == 1 ? 'day' : 'days'} in $townName.'
+          : '$n ${n == 1 ? 'day' : 'days'} in $townName. $lit of $lanterns lanterns are lit this week.',
     );
     await done.future;
     await ui.closeSheet();
@@ -1689,6 +1729,150 @@ class TownFlow {
     await _houseLoop();
   }
 
+  // ── the harder question (docs 3, 4, 6 and 9: the "Tricky one") ──
+
+  /// The finished building the "Tricky one" bubble stands over, by id
+  /// (doc 10's day.trickyOn); null: no bubble. It goes when the question
+  /// is answered or refused, and at goodnight.
+  String? _trickyOn;
+
+  /// Today's bubbles shown, answered or not; a new day starts at 0.
+  int _trickyOffers = 0;
+  static const trickyADay = 3;
+  static const _trickyPin = 'tricky';
+
+  /// The last building finished had no miss in any piece.
+  bool _cleanBuild = false;
+
+  Placed? get _trickyPlaced => _trickyOn == null || !ui.spec.trickyOne
+      ? null
+      : town.placed.where((p) => p.id == _trickyOn && p.done).firstOrNull;
+
+  /// The "Tricky one" on [e], or null when there is none (point 9): its
+  /// last piece one band up, or a harder question of it in the band it
+  /// plays at (the grade's); never above the school grade.
+  ({String band, bool harder})? _trickyFor(Placed e) {
+    final playing = skills.next(content.piecesOf(e.id).last).band;
+    final b = trickyBand(playing, grade ?? band, kindergarten: kindergarten);
+    return b == null ? null : (band: b, harder: b == playing);
+  }
+
+  /// After [e] is finished (not an upgrade, not a crop picked): with no
+  /// miss in it, fewer than 3 today and a band to go up to, the bubble
+  /// waits over it. Showing it uses one of the day's 3.
+  void _offerTricky(Placed e) {
+    if (!ui.spec.trickyOne ||
+        !_cleanBuild ||
+        _trickyOffers >= trickyADay ||
+        _trickyFor(e) == null) {
+      return;
+    }
+    _trickyOn = e.id;
+    _trickyOffers++;
+    save();
+  }
+
+  /// A tap on the bubble: "Want a tricky one?". "Not now" takes the
+  /// bubble away; ‹ on the question leaves it there.
+  Future<void> _trickyAsk() async {
+    final e = _trickyPlaced;
+    if (e == null) return;
+    const ask = 'You got them all! Want a tricky one?';
+    ui.say(ask);
+    final yes = await ui.ask(ask, const [
+      HelperBtn('Not now', BtnKind.white),
+      HelperBtn('Yes, tricky!', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    if (yes != 1) {
+      _trickyOn = null;
+      save();
+      return;
+    }
+    // (if the band moved up since the bubble showed, the grade is the
+    // limit)
+    final def = content.piecesOf(e.id).last;
+    final t = _trickyFor(e);
+    final u = makeProblem(
+      def,
+      t?.band ?? grade ?? band,
+      harder: t?.harder ?? true,
+      avoid: _lastSlots[def.id],
+      rnd: _random,
+    );
+    final d = modelFor(u);
+    lastServed = u;
+    ui
+      ..building = true
+      ..buildLite = true
+      ..change();
+    town.calmAround(e, true);
+    final stage = BuildStage.of(town.screen, safeTop, 0);
+    ui.stage = stage;
+    await _frame(
+      e,
+      stage.centre.dx / town.screen.width,
+      stage.centre.dy / town.screen.height,
+      stage.radius * BuildStage.artFill,
+    );
+    ui
+      ..say('Here comes a tricky one!')
+      ..step(content.item(e.id).name, 0, 1);
+    _armLeave();
+    // ‹ goes straight back to the town, with no "Take a break?"
+    ui.onBack = () {
+      final l = _leave;
+      if (l != null && !l.isCompleted) l.complete();
+    };
+    var right = false;
+    try {
+      // one try, no Help
+      final v = await _g(_solve(u, model: d, go: 'Check'));
+      _trickyOn = null;
+      right = v == u.answer;
+      ui.closePanel();
+      if (!right) {
+        // nothing is lost, and the answer is never shown or said
+        await _g(
+          ui.teachSteps(
+            'That one was tricky! Let’s look at it together.',
+            trickySteps(d.steps, u.answer),
+            'OK',
+            (_) {},
+            small: town.screen.height < 700,
+          ),
+        );
+      }
+    } on LeftBuild {
+      // the bubble stays until goodnight
+    } finally {
+      _disarmLeave();
+      ui
+        ..onBack = null
+        ..closePanel()
+        ..hideChrome()
+        ..building = false
+        ..buildLite = false
+        ..change();
+      town
+        ..calmAround(e, false)
+        ..badgesVisible = true;
+    }
+    await town.lookAt(e.i, e.j, e.w, e.h, toScale: 1.4, fy: 0.5);
+    if (right) _deed('tricky');
+    save();
+    if (!right) return;
+    // a line, not a card
+    const won = 'Wow, you did the tricky one!';
+    ui.say(won);
+    unawaited(ui.ask(won));
+    unawaited(
+      wait(2600).then((_) {
+        if (ui.helper?.text == won) ui.hideHelper();
+      }),
+    );
+  }
+
   // ── leaving a build part-way ("Take a break?") ──
 
   Completer<void>? _leave;
@@ -1850,9 +2034,9 @@ class TownFlow {
 
     var rung = 0;
     for (var n = _houseAt; n < a.length; n++) {
-      var c = a[n];
+      final c = a[n];
       final key = keys[n];
-      final check = n > 0 && _checkAt == null
+      final check = ui.spec.siteChecks && n > 0 && _checkAt == null
           ? content.checkBefore(c.def.id, band) ??
                 (n == 1 ? content.checkToTry(tryCheck, band) : null)
           : null;
@@ -1871,35 +2055,16 @@ class TownFlow {
       save();
       if (d.clean && !askedNow && !_askedWhy && _plays % 3 == 1) {
         askedNow = true;
-        await _howDidYou();
+        await _howDidYou(c);
       }
       rung = d.rung >= 3 ? 1 : 0;
-      if (d.taught && n == a.length - 1) {
-        // taught on the last piece: one more, alone, with new numbers
-        final e = makeProblem(
-          c.def,
-          band,
-          avoid: c.slots,
-          prefer: n == 2 ? {'a': a[1].answer} : null,
-          rnd: _random,
-        );
-        c = e;
-        site.truth = (
-          walls: key == 'walls' ? e.answer.toDouble() : site.truth.walls,
-          roof: key == 'roof' ? e.answer.toDouble() : site.truth.roof,
-          chimneyTop: key == 'chimneyTop'
-              ? e.answer.toDouble()
-              : site.truth.chimneyTop,
-        );
-        ui.closePanel();
-        await ui.ask('Let’s try one more, with new numbers.', const [
-          HelperBtn('OK', BtnKind.yellow),
-        ]);
-        ui.hideHelper();
-        await _solveHousePiece(e, key, 1);
+      // QST-12: a sum that didn't fit: the next piece starts with the
+      // drawing (the bond shown)
+      if (n + 1 < a.length && _drawFirst.remove(a[n + 1].family)) {
+        rung = math.max(rung, 2);
       }
-      _houseAt = n + 1;
-      save();
+      // no similar problem straight after help (D-2026-12-24-08): a
+      // piece taught by the worked steps goes on to the next piece
     }
     _house = null;
     _askedWhy = askedNow;
@@ -1943,22 +2108,365 @@ class TownFlow {
       ..closePanel();
   }
 
-  Future<void> _howDidYou() async {
-    final e = await _g(ui.why());
-    if (e != null) {
-      _strategies.add(e);
-      final t = const {
-        'hopped': 'Hopping on from the bigger part is quick!',
-        'bond': 'The bond shows the parts and the whole.',
-        'knew': 'You just knew it! That makes building fast.',
-        'counted': 'You counted every step, and it fits!',
-      }[e]!;
+  /// QST-12: families whose next problem starts with the drawing, after a
+  /// sum that didn't fit.
+  final _drawFirst = <String>{};
+
+  /// QST-27: each piece's last numbers, so the next time it comes they
+  /// change.
+  final _lastSlots = <String, Map<String, int>>{};
+
+  /// The build piece served last (for tests).
+  @visibleForTesting
+  Problem? lastServed;
+
+  /// After a clean answer. "How did you get it?" is gone (Ashutosh,
+  /// D-2026-12-24-02); "Which sum did you do?" is asked straight away, and
+  /// only behind method_check.
+  Future<void> _howDidYou(Problem p) async {
+    if (!ui.spec.methodCheck) return;
+    final sums = partWholeSums(p, _random);
+    if (sums == null) return;
+    await _whichSum(p, sums);
+    ui.closePanel();
+  }
+
+  /// "Which sum did you do?" (QST-12), after "I just knew it": one tap.
+  /// A sum that fits leaves the answer as right alone; one that doesn't
+  /// counts it as an answer without the method, and the next problem of
+  /// that kind starts with the drawing. Nothing is said to be wrong.
+  Future<void> _whichSum(Problem p, List<SumCard> sums) async {
+    final t = await _g(
+      ui.decide('Which sum did you do?', [for (final c in sums) c.text]),
+    );
+    if (sums[t].fits) {
+      const line = 'Yes, that sum fits!';
       ui
-        ..coachSay(t)
+        ..coachSay(line)
         ..clearControls()
-        ..say(t);
-      await wait(1800);
+        ..say(line);
+    } else {
+      skills.withoutMethod(p.def);
+      _drawFirst.add(p.family);
+      final right = sums.firstWhere((c) => c.fits).text;
+      final line = 'This sum fits the bars: $right';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
     }
+    await wait(2200);
+  }
+
+  /// The help after a wrong answer [v] to [u], as the design docs set it
+  /// (doc 1, step 5; doc 3, "What each miss does"): the first miss offers
+  /// "Fix it", back to the question with no line so the child tries first,
+  /// or "Show me", back with hint 1; the second miss works this problem's
+  /// own steps, and the piece ends taught. Help never says the answer.
+  Future<({int ladder, bool taught, String coach, bool shown})> _helpAfterMiss(
+    Problem u,
+    ProblemModel d,
+    int v,
+    int ladder,
+    bool taught, {
+    bool small = false,
+    String done = 'Build it',
+  }) async {
+    // QST-18: a renaming slip steps back to its side lesson, right away
+    // when it is today's one new idea or a skill met before; then back to
+    // the same piece. Once a problem: it counts as the first help, so the
+    // next miss moves on, never the same lesson again
+    final slip = diagnose(u, v);
+    if (ui.spec.sideLessons &&
+        slip != null &&
+        renamingSlips.contains(slip.type) &&
+        !identical(_sideLessonOn, u)) {
+      final skill = slip.type == 'carry_dropped'
+          ? addRenaming
+          : takeAwayRenaming;
+      if (_mayStepBack(skill)) {
+        _sideLessonOn = u;
+        await _sideLesson(skill);
+        return (ladder: ladder + 1, taught: taught, coach: '', shown: false);
+      }
+      // a second new idea today: the side lesson first on the next day
+      _sideFirst[skill] = _ymd(_now());
+    }
+    final step = ladder + 1;
+    if (step == 1) {
+      // QST-15: the mistake's own question, when it is on the family's
+      // list; else the bars' plain one
+      final pick = await ui.ask(
+        slip?.help ?? (v < u.answer ? d.tooSmall : d.tooBig),
+        const [
+          HelperBtn('🔧 Fix it', BtnKind.yellow),
+          HelperBtn('✋ Show me', BtnKind.small),
+        ],
+      );
+      ui.hideHelper();
+      return pick == 1
+          ? (ladder: step, taught: taught, coach: d.hints.first, shown: true)
+          : (ladder: step, taught: taught, coach: '', shown: false);
+    }
+    // the second miss: the worked steps walk this problem's own numbers,
+    // and the child types each sum (doc 3; the last of the read-only
+    // steps is the answer sentence)
+    await ui.workSteps(
+      'Let’s work it out together.',
+      workedSteps(u, d.steps.last),
+      done,
+      small: small,
+      grade: u.band,
+    );
+    return (ladder: step, taught: true, coach: '', shown: false);
+  }
+
+  /// QST-18: skills this child has stepped back to (met), the day of
+  /// today's one new idea, and side lessons waiting for the next day.
+  final _metSkills = <String>{};
+  String? _newIdeaDay;
+  final _sideFirst = <String, String>{};
+
+  /// The problem a side lesson was given on (once a problem).
+  Problem? _sideLessonOn;
+
+  /// Whether a step back into [skill] may happen now: a skill met before
+  /// may; a new one only as the day's one new idea (journey J5).
+  bool _mayStepBack(String skill) {
+    if (_metSkills.contains(skill)) return true;
+    final today = _ymd(_now());
+    if (_newIdeaDay == today) return false;
+    _newIdeaDay = today;
+    _metSkills.add(skill);
+    return true;
+  }
+
+  /// A side lesson waiting from an earlier day, before the next piece.
+  Future<void> _sideLessonsDue() async {
+    final today = _ymd(_now());
+    for (final e in [..._sideFirst.entries]) {
+      if (e.value == today || !_mayStepBack(e.key)) continue;
+      _sideFirst.remove(e.key);
+      await _sideLesson(e.key);
+    }
+  }
+
+  /// The side lesson for [skill] (6.6.4) on the kit's tap and count
+  /// picture, with its own numbers: a step at a time, cards to answer. A
+  /// miss: "Look at the blocks again"; a second: the step's number is
+  /// shown and the lesson goes on.
+  /// For tests: run [skill]'s side lesson, and the one shown last.
+  @visibleForTesting
+  Future<void> sideLessonForTest(String skill) => _sideLesson(skill);
+  @visibleForTesting
+  SideLesson? lastSideLesson;
+  @visibleForTesting
+  bool mayStepBackForTest(String skill) => _mayStepBack(skill);
+
+  Future<void> _sideLesson(String skill) async {
+    final lesson = sideLessonFor(skill, _random);
+    lastSideLesson = lesson;
+    final picture = ValueNotifier(lesson.steps.first.picture);
+    _showCheck(
+      (_) => ValueListenableBuilder<CountPicture>(
+        valueListenable: picture,
+        builder: (_, p, _) => CountBoard(picture: p),
+      ),
+    );
+    try {
+      await ui.ask('${lesson.title}. Let’s look at it with blocks.', const [
+        HelperBtn('OK', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      for (final step in lesson.steps) {
+        picture.value = step.picture;
+        int? last;
+        for (var misses = 0; ;) {
+          final t = await ui.askTiles(
+            step.prompt,
+            const [],
+            sideCards(step.answer, _random),
+            last: last,
+          );
+          ui.closePanel();
+          if (t == step.answer) break;
+          last = t;
+          misses++;
+          if (misses >= 2) {
+            await ui.ask(
+              'It’s ${step.answer}. ${step.picture.described}.',
+              const [HelperBtn('Next', BtnKind.yellow)],
+            );
+            ui.hideHelper();
+            break;
+          }
+          await ui.ask('Look at the blocks again.', const [
+            HelperBtn('🔧 Fix it', BtnKind.yellow),
+          ]);
+          ui.hideHelper();
+        }
+      }
+      await ui.ask('Now back to your build!', const [
+        HelperBtn('OK', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+    } finally {
+      ui
+        ..closePanel()
+        ..siteCheckOn = false
+        ..change();
+      await wait(300);
+      ui
+        ..siteCheck = null
+        ..change();
+      picture.dispose();
+    }
+  }
+
+  /// QST-28: one practice action on [u]'s finished model, in bands C–D
+  /// once its kind is secure, taking turns: "Which question fits this
+  /// bar?" and "True or false?". A wrong tap gets the reflection question,
+  /// never the answer. Practice: nothing is built, earned or counted.
+  /// Whether one ran.
+  /// QST-28: the comparison families met so far (for "What changed?",
+  /// which waits until both forms are met).
+  final _metCompare = <String>{};
+
+  /// "What changed?" (6.8.1): after a comparison, its pair with one word
+  /// changed and the same numbers. First a prediction tap (practice: no
+  /// credit), then the pair is solved as usual (it counts).
+  Future<bool> _whatChanged(Problem u) async {
+    if (!ui.spec.newActions ||
+        !(u.band == 'C' || u.band == 'D') ||
+        !_metCompare.containsAll(const ['CMm', 'CMl'])) {
+      return false;
+    }
+    final e = whatChangedOf(u);
+    if (e == null) return false;
+    final d = modelFor(e);
+    final known = e.parts.first.label;
+    await ui.ask('What changed? One word is different.', const [
+      HelperBtn('OK', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    final t = await ui.decide(
+      '${e.text} Is the “?” bar longer or shorter than ${_theOf(known)}?',
+      const ['Longer', 'Shorter'],
+    );
+    final right = (t == 0) == (e.family == 'CMm');
+    final line = right
+        ? 'Yes! That one word changes the bar.'
+        : 'Read the words again. Which word changed?';
+    ui
+      ..coachSay(line)
+      ..clearControls()
+      ..say(line);
+    await wait(2000);
+    ui.closePanel();
+    _metCompare.add(e.family);
+    await _solveExtra(e, d);
+    return true;
+  }
+
+  /// For tests: "What changed?" after [u], with both forms met.
+  @visibleForTesting
+  Future<bool> whatChangedForTest(Problem u) {
+    _metCompare.addAll(const ['CMm', 'CMl']);
+    return _whatChanged(u);
+  }
+
+  static String _theOf(String s) =>
+      RegExp(r'^(all|both|the) ').hasMatch(s) ? s : 'the $s';
+
+  Future<bool> _practice(Problem u, ProblemModel d) async {
+    if (!ui.spec.newActions ||
+        !(u.band == 'C' || u.band == 'D') ||
+        !skills.secure(u.def)) {
+      return false;
+    }
+    _practiceTurn++;
+    if (_practiceTurn.isOdd) {
+      final qs = whichQuestion(u, d, _random);
+      if (qs == null) return false;
+      final t = await ui.choose('Which question fits this bar?', [
+        for (final q in qs) q.text,
+      ]);
+      final line = qs[t].fits
+          ? 'Yes! That is the question the bar answers.'
+          : 'Look at the bar with the “?”. Which thing is it?';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
+      await wait(2000);
+      ui.closePanel();
+      return true;
+    }
+    final tf = trueOrFalse(u, d, _random);
+    if (tf == null) return false;
+    final t = await ui.decide(tf.sentence, const ['True', 'False']);
+    final saidTrue = t == 0;
+    if (saidTrue == tf.isTrue) {
+      if (!tf.isTrue) {
+        final p = await ui.choose('Which part isn’t that size?', tf.parts);
+        final line = tf.parts[p] == tf.wrongPart
+            ? 'Yes! That part isn’t that size.'
+            : 'Look at the bars again. Which one is the sentence about?';
+        ui
+          ..coachSay(line)
+          ..clearControls()
+          ..say(line);
+      } else {
+        const line = 'Yes! It is true.';
+        ui
+          ..coachSay(line)
+          ..clearControls()
+          ..say(line);
+      }
+    } else {
+      const line = 'Look at the bars again. Is that what they show?';
+      ui
+        ..coachSay(line)
+        ..clearControls()
+        ..say(line);
+    }
+    await wait(2000);
+    ui.closePanel();
+    return true;
+  }
+
+  int _practiceTurn = 0;
+
+  /// Point 14: after a right answer, "Therefore, the wall is 45 blocks
+  /// tall." shown and said, with no tap; the build goes on by itself.
+  // ponytail: a fixed wait, not the end of the spoken line (doc 9's
+  // 1,400–5,000 ms rule); wait on the voice once it reports the end.
+  Future<void> _therefore((String, String) frame, int answer) async {
+    final line = thereforeLine(frame, answer);
+    await ui.ask(line);
+    ui.say(line);
+    await wait(2200);
+    if (ui.helper?.text == line) ui.hideHelper();
+  }
+
+  /// A problem served beside the build (a twin, a "What changed?" pair):
+  /// solved as usual, with the reflection question after a miss, three
+  /// tries; it counts as a problem like any other.
+  Future<void> _solveExtra(Problem e, ProblemModel d) async {
+    final log = session.start(e);
+    int? last;
+    for (var tries = 0; ; tries++) {
+      final v = await _solve(e, model: d, start: last, gap: last != null);
+      if (session.attempt(log, v) || tries >= 2) break;
+      ui.closePanel();
+      await ui.ask(v < e.answer ? d.tooSmall : d.tooBig, const [
+        HelperBtn('🔧 Fix it', BtnKind.yellow),
+      ]);
+      ui.hideHelper();
+      last = v;
+    }
+    session.finishPiece(log, false);
+    _learned(e, log);
     ui.closePanel();
   }
 
@@ -1977,7 +2485,7 @@ class TownFlow {
     final shown = start != null && gap ? start : null;
     ui.plate = model == null
         ? HousePlate(e, shown)
-        : ModelPlate(model.plate(shown), e.unit);
+        : ModelPlate(model.plate(shown), e.unit, band: e.band);
     ui.plateOn = true;
     ui.setStrip(
       e.text,
@@ -1995,13 +2503,31 @@ class TownFlow {
     void pick(int v) {
       if (done.isCompleted) return;
       ui.hush();
+      if (isNearMiss(v, e.answer)) {
+        // the digits swapped: not a math mistake, so the question stays
+        // and nothing hears of it (D-2026-12-24-06)
+        ui
+          ..coachSay(nearMissLine)
+          ..say(nearMissLine);
+        return;
+      }
       done.complete(v);
     }
 
-    final values = model != null
-        ? model.choices(start)
-        : houseChoices(e, start);
-    ui.ctrls = tiles
+    final own = model != null ? model.choices(start) : houseChoices(e, start);
+    final spec = ui.spec.answerCards;
+    final values = spec
+        ? mistakeCards(
+                e.answer,
+                model?.mistakes ?? houseMistakes(e),
+                e.band,
+                _random,
+              ) ??
+              own
+        : own;
+    // every grade types its numbers (D-2026-12-24-06); QST-11's answer
+    // cards for bands A–B wait behind their switch, which stays off
+    ui.ctrls = tiles && spec
         ? TileCtrls(values, start, e.unit, (v) {
             // a card of the question before, still fading out: not ours
             if (done.isCompleted) return;
@@ -2015,11 +2541,21 @@ class TownFlow {
             (v) => ui.setFrame(frame, v),
             onHelp,
             go: go,
+            maxDigits: spec ? padDigitsFor(_biggestAnswer(e)) : 5,
+            keyHeight: spec ? padKeyMin : null,
           );
     ui
       ..panelOn = true
       ..change();
     return done.future;
+  }
+
+  /// The biggest answer [e]'s piece can have in its band (QST-11's pad).
+  int _biggestAnswer(Problem e) {
+    final sets = e.def.band(e.band).sets;
+    return sets.isEmpty
+        ? e.answer
+        : sets.map((s) => answerFor(e.family, s)).reduce(math.max);
   }
 
   Future<({bool taught, int rung, bool clean})> _solveHousePiece(
@@ -2037,7 +2573,7 @@ class TownFlow {
     var gapLine = '';
     final gapLines = [
       'Look at the bars. The ${e.parts[0].label} and the ${e.parts[1].label} are stacked up. Does your ${e.wholeLabel} bar reach the top?',
-      'The ${e.wholeLabel} is the ${e.parts[0].label} and the ${e.parts[1].label} together. Which is taller?',
+      'The ${e.wholeLabel} is the ${e.parts[0].label} and the ${e.parts[1].label} together. ${e.counts ? 'Which has more?' : 'Which is taller?'}',
     ];
     String coach() => misses > 0
         ? gapLine
@@ -2096,11 +2632,9 @@ class TownFlow {
       if (right) {
         session.finishPiece(r, false);
         _learned(e, r);
-        await ui.ask(
-          misses > 0
-              ? 'You spotted it and fixed it! The ${e.wholeLabel} is $i ${e.unit}.'
-              : 'The ${e.wholeLabel} is $i ${e.unit}. It fits!',
-        );
+        await _g(_therefore(houseFrame(e), i));
+        // "Therefore…" has just said the answer: the cheer is only a cheer
+        await ui.ask(misses > 0 ? 'You spotted it and fixed it!' : 'It fits!');
         await wait(1400);
         ui
           ..hideHelper()
@@ -2115,14 +2649,24 @@ class TownFlow {
           ..setPlate(HousePlate(e, null))
           ..showBond(parts, null, 'fill');
         layoutSite();
+        void fill() => ui
+          ..setPlate(HousePlate(e, e.answer))
+          ..showBond(parts, e.answer, 'done');
+        final f = houseFrame(e);
         await _g(
-          ui.teachSteps('Let’s do it together.', steps, 'Build it', (t) {
-            if (t == steps.length - 1) {
-              ui
-                ..setPlate(HousePlate(e, e.answer))
-                ..showBond(parts, e.answer, 'done');
-            }
-          }, small: site.screen.height < 700),
+          ui.spec.helpOrder
+              // the design docs' steps: the child types each sum
+              ? ui.workSteps(
+                  'Let’s do it together.',
+                  workedSteps(e, '${f.$1} ${e.answer} ${f.$2}'),
+                  'Build it',
+                  small: site.screen.height < 700,
+                  grade: e.band,
+                  onLast: fill,
+                )
+              : ui.teachSteps('Let’s do it together.', steps, 'Build it', (t) {
+                  if (t == steps.length - 1) fill();
+                }, small: site.screen.height < 700),
         );
         ui
           ..closePanel()
@@ -2135,8 +2679,11 @@ class TownFlow {
       }
       final short = i < e.answer;
       final lines = [
-        'Hmm, the ${e.wholeLabel} is $i ${e.unit} now. Should it be taller or shorter?',
-        'Do the ${e.parts[0].label} and the ${e.parts[1].label} make a ${e.wholeLabel} that tall? Look at the bars.',
+        // doc 3's first-miss words; for blocks "more or fewer", "that many"
+        e.counts
+            ? 'Hmm, that makes ${withCommas(i)} ${e.unit}. Should it be more or fewer?'
+            : 'Hmm, the ${e.wholeLabel} is $i ${e.unit} now. Should it be taller or shorter?',
+        'Do the ${e.parts[0].label} and the ${e.parts[1].label} make ${e.counts ? 'that many' : 'a ${e.wholeLabel} that tall'}? Look at the bars.',
       ];
       final line = lines[_nudge++ % lines.length];
       site.markGap(key, short);
@@ -2241,7 +2788,7 @@ class TownFlow {
     await ui.ask(line, const [HelperBtn('Let’s fill it!', BtnKind.yellow)]);
     ui.hideHelper();
     final answers = <({bool right, int ms})>[];
-    final qs = lastRound = basketRound(band, _random);
+    final qs = lastRound = basketRound(band, _random, upToTen: skills.upToTen);
     final filled = Completer<void>();
     ui.openSheet(
       (_) => JobRoundSheet(
@@ -2400,10 +2947,6 @@ class TownFlow {
         await _festival();
         _busy = false;
       }
-      if (morningJobs && !_briefed && _jobsDone.isEmpty) {
-        _briefed = true;
-        unawaited(_only(() => jobs(morning: true)));
-      }
       while (!_disposed && (_played < dayLength || _busy)) {
         if (_restDue) {
           await _rest();
@@ -2454,6 +2997,7 @@ class TownFlow {
     await ui.closeSheet();
     _night = true;
     _deed('night');
+    _trickyOn = null; // goodnight takes the "Tricky one" bubble (doc 6)
     save();
     ui
       ..goodnight = true
@@ -2773,7 +3317,7 @@ class TownFlow {
         questions: 1,
         pays: false,
       );
-      final qs = lastRound = jobRound(job, band, _random);
+      final qs = lastRound = _roundFor(job);
       final done = Completer<JobRoundResult>();
       ui.openSheet(
         (_) => JobRoundSheet(
@@ -2942,6 +3486,7 @@ class TownFlow {
       ui.hideHelper();
       await after();
       town.fogVisible = true;
+      _offerTricky(e);
       await _openLands();
     } else {
       final line =
@@ -3065,31 +3610,58 @@ class TownFlow {
     }
 
     _restage = restage;
+    // no miss in any piece, from the first (doc 3: the "Tricky one")
+    var clean = !picking && t.stage == 0;
+    _cleanBuild = false;
     var rungs = 0;
+    var practised = false; // QST-28: once a build
     var firstCheck = !session.checks.any((k) => k.id.startsWith(n.id));
     _armLeave();
     ui.onBack = () => _takeBreak(n.name);
     try {
       for (var r = picking ? 0 : t.stage; r < c; r++) {
-        final check = picking ? null : content.checkBefore(defs[r].id, band);
+        final check = picking || !ui.spec.siteChecks
+            ? null
+            : content.checkBefore(defs[r].id, band);
         if (check != null && !session.checks.any((k) => k.id == check.id)) {
           ui.stepCheck(n.name, r, c);
           session.checks.add(await _g(_siteCheck(check, firstCheck)));
           firstCheck = false;
         }
+        if (ui.spec.sideLessons) await _g(_sideLessonsDue());
         final at = skills.next(defs[r]);
         final u = makeProblem(
           defs[r],
           at.band,
           gentle: at.gentle,
+          // QST-27: the numbers always change
+          avoid: ui.spec.variety ? _lastSlots[defs[r].id] : null,
           rnd: _random,
         );
+        _lastSlots[u.def.id] = u.slots;
+        lastServed = u;
+        // QST-22: a story that breaks the wording rules is reported as an
+        // app error (a piece's numbers all share its one story, so other
+        // numbers wouldn't help; the content test stops such a bank
+        // shipping). The child's build goes on.
+        if (ui.spec.bankChecks && !servable(u.text, u.band)) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: StateError(
+                'town story ${u.def.id}/${u.band} does not pass the bank checks '
+                '(${content.bankVersion})',
+              ),
+              library: 'town',
+            ),
+          );
+        }
         final d = modelFor(u);
         ui.step(title, r, c);
         final log = session.start(u);
         int? last;
         var coach = '';
         var misses = 0;
+        var ladder = 0;
         var taught = false;
         for (;;) {
           final v = await _g(
@@ -3104,10 +3676,32 @@ class TownFlow {
           );
           if (session.attempt(log, v)) break;
           misses++;
+          clean = false;
           final o = v < u.answer ? 'short' : 'long';
           final off = _art(l, defs[r].id, o);
           if (!picking && game.sprites.has(off)) await _setArt(t, off);
           ui.closePanel();
+          if (ui.spec.helpOrder) {
+            // QST-16: the help the mistake sets, in 6.6.2's order
+            final h = await _g(
+              _helpAfterMiss(
+                u,
+                d,
+                v,
+                ladder,
+                taught,
+                small: p < 700,
+                done: picking ? 'Pick them' : 'Build it',
+              ),
+            );
+            ladder = h.ladder;
+            taught = h.taught;
+            coach = h.coach;
+            if (h.shown) log.hintsAsked++;
+            last = v;
+            if (taught) break;
+            continue;
+          }
           if (misses >= 2) {
             await _g(
               ui.teachSteps(
@@ -3137,9 +3731,19 @@ class TownFlow {
           }
           last = v;
         }
-        ui.setPlate(ModelPlate(d.plate(u.answer), u.unit));
+        ui.setPlate(ModelPlate(d.plate(u.answer), u.unit, band: u.band));
         session.finishPiece(log, taught);
         _learned(u, log);
+        // worked steps already end on the answer sentence
+        if (!taught) await _g(_therefore(d.frame, u.answer));
+        // QST-28: practice on the finished model, after the credit is
+        // kept (it changes none)
+        if (u.family == 'CMm' || u.family == 'CMl') {
+          _metCompare.add(u.family);
+        }
+        if (!taught && misses == 0 && !practised) {
+          practised = await _g(_whatChanged(u)) || await _g(_practice(u, d));
+        }
         if (!picking) {
           final stageArt = _art(l, defs[r].id);
           await _setArt(
@@ -3248,6 +3852,7 @@ class TownFlow {
       ..onBack = null
       ..hideChrome();
     t.done = true;
+    _cleanBuild = clean;
     // a patch is planted as it is finished: its beds take the place of
     // the finished picture, and start to grow
     if (content.cropOf(n.id) != null) {

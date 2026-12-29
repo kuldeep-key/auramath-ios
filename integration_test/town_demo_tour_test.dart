@@ -13,7 +13,7 @@ import 'package:integration_test/integration_test.dart';
 const _api = 'http://localhost:8080';
 
 /// A look at the town's new demo features on a real simulator, for a
-/// person to watch: Home, today's jobs and a job round, the pins, Goals
+/// person to watch: Home, today's job bubbles and a job round, Goals
 /// and the mayor card, drawing a road, and making a build bigger. Each
 /// step prints `SHOT <n> <name>` and holds still, so a watcher can take
 /// the simulator's picture. Starts from a phone already set up with a
@@ -67,7 +67,11 @@ void main() {
     }
 
     Future<void> tapKey(String k) async {
-      await tester.tap(find.byKey(ValueKey(k)).hitTestable().last);
+      // a card or key below the fold (after a hint) is scrolled to first
+      final f = find.byKey(ValueKey(k));
+      await tester.ensureVisible(f.last);
+      await hold(300);
+      await tester.tap(f.hitTestable().last);
       await hold(900);
     }
 
@@ -167,6 +171,17 @@ void main() {
     expect(find.byType(TownScreen), findsOneWidget);
     final screen = tester.state<TownScreenState>(find.byType(TownScreen));
     final flow = screen.flow!;
+
+    /// Taps the bubble over job [id] on the map (doc 6: no list).
+    Future<bool> tapPin(String id) async {
+      final town = flow.town;
+      final pin = town.jobPins.where((p) => p.id == id).firstOrNull;
+      if (!town.jobPinsVisible || pin == null) return false;
+      await tester.tapAt(town.toScreen(pin.at + const Offset(0, -24)));
+      await hold(1200);
+      return true;
+    }
+
     final ui = screen.ui;
     final town = flow.town;
     flow.startDayAfresh();
@@ -179,6 +194,19 @@ void main() {
       final round = flow.lastRound ?? const [];
       final now = round.where((x) => x.text == text).firstOrNull;
       if (now == null) return false;
+      // with the question spec's cards (job_pictures): tap a card, no pad
+      final choices = now.choices;
+      if (choices != null) {
+        final wrong = choices.where((c) => !now.isRight(c)).firstOrNull;
+        if (missFirst && wrong != null) {
+          await tapKey('job-card-$wrong');
+          await hold(800);
+          await shot('a miss on a card: the hint');
+        }
+        await tapKey('job-card-${now.answer}');
+        await hold(1800);
+        return true;
+      }
       if (missFirst) {
         for (final d in '${now.answer + 1}'.split('')) {
           await tapKey('job-key-$d');
@@ -205,6 +233,11 @@ void main() {
         final home = flow.state.built.contains('B01');
         if (home && ui.tabBar && h == null && !ui.sheetOpen && !ui.panelOn) {
           return;
+        }
+        // the mayor's look, a page over the town: the one picked
+        if (await tapText('This is me!')) {
+          await hold(1200);
+          continue;
         }
         if (ui.sheetOpen) {
           if (await answerRound()) continue;
@@ -257,8 +290,6 @@ void main() {
             onTap();
           case TwoCtrls(:final labels, :final onPick):
             onPick(labels.length - 1);
-          case WhyCtrls(:final onPick):
-            onPick(null);
           default:
             // the mayor's plot waits for a tap ("The mayor needs a house!")
             if (!home && h == null) {
@@ -273,15 +304,13 @@ void main() {
     await drive();
     await shot('town');
 
-    // today's jobs
-    await tapKey('town-jobs');
+    // today's jobs, as bubbles on the map
     await shot('todays jobs');
     final todo = flow.jobsToday.where(
       (j) => !flow.jobsDone.contains(j.id) && !j.build,
     );
-    if (todo.isNotEmpty) {
+    if (todo.isNotEmpty && await tapPin(todo.first.id)) {
       final job = todo.first;
-      await tapText(job.title);
       await shot('job round: ${job.title}');
       for (var q = 0; q < job.questions; q++) {
         await answerRound(missFirst: q == 0);
@@ -290,8 +319,6 @@ void main() {
       await tapText('Tick it off ✓');
       await hold(2500);
       await shot('coins and confetti');
-    } else {
-      await tapText('Back to town');
     }
 
     // the pins over the jobs still to do
@@ -368,6 +395,29 @@ void main() {
       await hold(3000);
       await shot('it got bigger');
       await tapText('Hooray!');
+    }
+
+    // a later day (the town's day 6): the jobs that open later. With the
+    // question spec's flags on they come with pictures and cards, and the
+    // puzzle job is on the list.
+    final today = DateTime.now();
+    flow.visits.insertAll(0, [
+      for (var d = 5; d >= 1; d--)
+        DateTime(today.year, today.month, today.day - d),
+    ]);
+    for (final id in ['bakery', 'market', 'puzzle']) {
+      final job = flow.jobsToday.where((j) => j.id == id).firstOrNull;
+      if (job == null || flow.jobsDone.contains(id)) continue;
+      await shot('day 6 jobs');
+      // past the first 4, a job's bubble waits for one to be done
+      if (!await tapPin(id)) continue;
+      for (var q = 0; q < (flow.lastRound?.length ?? job.questions); q++) {
+        await shot('$id question ${q + 1}');
+        if (!await answerRound(missFirst: q == 0)) break;
+      }
+      await shot('$id done');
+      await tapText('Tick it off ✓');
+      await hold(2500);
     }
     await shot('end');
     // ignore: avoid_print

@@ -1054,7 +1054,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guAddChildYearUnknown =>
-      'Type K for kindergarten, or a grade from 1 to 5.';
+      'Type Kindergarten, or a grade from 1st to 5th.';
 
   @override
   String get guAddChildAgree => 'Continue';
@@ -2188,6 +2188,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupUsePasscode => 'Use a passcode';
+
+  @override
+  String get setupFaceIdConfirm =>
+      'Is the face saved in this phone\'s Face ID yours, not your child\'s?';
+
+  @override
+  String get setupFaceIdYes => 'Yes, it\'s mine';
+
+  @override
+  String get setupFaceIdNo => 'No, use a passcode';
 
   @override
   String get setupFaceIdFailed =>

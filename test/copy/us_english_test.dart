@@ -52,6 +52,16 @@ Iterable<(String, String)> _values() sync* {
     }
   }
 
+  // the town's content data: every string value (sprites.json is art)
+  for (final name in ['content', 'harvest', 'sitechecks']) {
+    final data = jsonDecode(
+      File('assets/town/data/$name.json').readAsStringSync(),
+    );
+    for (final s in _strings(data)) {
+      yield ('town/data/$name.json', s);
+    }
+  }
+
   // string literals in Dart code, outside comments, the generated
   // localizations and the banned-phrase list (which must name them)
   final literal = RegExp(
@@ -160,6 +170,11 @@ void main() {
       'Keep pace with the NSW syllabus',
       'Have another go',
       'the gum tree',
+      'Neighbour towns',
+      'a grey tile',
+      'Type K for kindergarten',
+      'Grade 2',
+      'Put a full stop at the end.',
     ]) {
       expect(_hits(bad), isNotEmpty, reason: bad);
     }
@@ -168,6 +183,9 @@ void main() {
       'What grade is Mia in?',
       'Stored on Google Cloud',
       'centimeters',
+      'Neighbor towns',
+      'Kindergarten',
+      '2nd grade',
       'australia-southeast1'.replaceAll('australia', 'us'),
     ]) {
       expect(_hits(ok), isEmpty, reason: ok);

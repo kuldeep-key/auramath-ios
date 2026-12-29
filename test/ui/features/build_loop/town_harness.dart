@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/l10n/app_localizations.dart';
 import 'package:auramath/ui/core/parts/speak_button.dart';
+import 'package:auramath/ui/features/build_loop/data/town_spec.dart';
 import 'package:auramath/ui/features/build_loop/flow/town_flow.dart';
 import 'package:auramath/ui/features/build_loop/game/town_game.dart';
 import 'package:auramath/ui/features/build_loop/ui/town_screen.dart';
@@ -42,12 +43,13 @@ class TownHarness {
     bool isHome = false,
     TownHelps? helps,
     void Function(String)? said,
-    Future<int?> Function()? childAge,
+    Future<({int? age, String? year})> Function()? childGrade,
     bool restHalfway = false,
     bool buyLand = false,
     bool firstDay = false,
     Future<void> Function()? onPickLook,
     double textScale = 1,
+    TownSpec spec = const TownSpec(),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -73,8 +75,8 @@ class TownHarness {
               key: _boundary,
               child: TownScreen(
                 key: _screen = GlobalKey<TownScreenState>(),
-                band: childAge == null ? band : null,
-                childAge: childAge,
+                band: childGrade == null || spec.trickyOne ? band : null,
+                childGrade: childGrade,
                 helpsFor: helps == null ? null : () async => helps,
                 startInTown: startInTown,
                 dayLength: dayLength,
@@ -89,6 +91,7 @@ class TownHarness {
                 onHome: onHome ?? () {},
                 isHome: isHome,
                 onPickLook: onPickLook,
+                spec: spec,
               ),
             ),
           ),
@@ -119,10 +122,26 @@ class TownHarness {
     );
   }
 
+  /// Taps the bubble over job [id] on the map, as a child's finger
+  /// would (doc 6: today's jobs are bubbles, with no list).
+  Future<void> tapPin(String id) async {
+    final town = game.town;
+    expect(town.jobPinsVisible, isTrue, reason: 'bubbles for "$id"');
+    final pin = town.jobPins.firstWhere((p) => p.id == id);
+    flow.tapMap(town.toScreen(pin.at + const Offset(0, -24)));
+    await settle(500, 3);
+  }
+
   Future<void> tap(String text, {bool exact = false}) async {
     final f = exact ? find.text(text) : find.textContaining(text);
     expect(f, findsWidgets, reason: 'looking for "$text"');
-    await tester.tap(f.last, warnIfMissed: false);
+    // what is on screen: the number pad's Build stays in the sheet
+    // that has slid away below
+    final hit = f.hitTestable();
+    await tester.tap(
+      (hit.evaluate().isEmpty ? f : hit).last,
+      warnIfMissed: false,
+    );
     await settle();
   }
 
@@ -146,11 +165,42 @@ class TownHarness {
     await settle(500, 3);
   }
 
-  Future<void> tile(int v) async {
-    final f = find.byKey(ValueKey('tile-$v'));
-    expect(f, findsOneWidget, reason: 'the answer card $v');
-    await tester.tap(f);
+  /// Gives [v] as the answer: on the number pad (every grade types its
+  /// numbers), or, where choice tiles show (a site check, the answer cards
+  /// behind their switch), on its tile.
+  Future<void> answer(int v) async {
+    final tile = find.byKey(ValueKey('tile-$v'));
+    if (tile.evaluate().isNotEmpty) {
+      await tester.tap(tile);
+      await settle(500, 6);
+      return;
+    }
+    await type(v);
+    final go = find.byKey(const ValueKey('pad-go'));
+    expect(go, findsOneWidget, reason: 'the pad for $v');
+    await tester.ensureVisible(go);
+    await tester.pump();
+    await tester.tap(go);
     await settle(500, 6);
+  }
+
+  /// Types [v] on the open number pad, after rubbing out what is there.
+  Future<void> type(int v) async {
+    final rub = find.byKey(const ValueKey('pad-rub'));
+    expect(rub, findsOneWidget, reason: 'the number pad');
+    // on the smallest phones the sheet scrolls to its last row
+    await tester.ensureVisible(rub);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(rub);
+    }
+    for (final d in '$v'.split('')) {
+      final key = find.byKey(ValueKey('pad-$d'));
+      await tester.ensureVisible(key);
+      await tester.pump();
+      await tester.tap(key);
+      await tester.pump();
+    }
   }
 
   /// Taps the mayor's plot on the map.

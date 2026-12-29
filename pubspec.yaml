@@ -59,6 +59,7 @@ flutter:
     - assets/town/clay/
     - assets/town/cat/
     - assets/town/props/
+    - assets/town/bramble/
 
   fonts:
     - family: Nunito

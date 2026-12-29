@@ -91,6 +91,15 @@ void main() {
     await h.tap('Let’s fill it!');
     await h.settle(500, 3);
     expect(find.byKey(const ValueKey('job-back')), findsNothing);
+    // the basket's pad: a rub-out key, and Done takes the answer
+    expect(find.byKey(const ValueKey('job-key-⌫')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('job-check')),
+        matching: find.text('Done'),
+      ),
+      findsOneWidget,
+    );
     final qs = h.flow.lastRound!;
     for (var i = 0; i < 3; i++) {
       // two wrong, slowly: not guessing

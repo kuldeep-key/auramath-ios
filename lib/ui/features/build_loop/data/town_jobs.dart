@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-// Today's jobs from the chief of staff (the v5 demo's day plan). Jobs
+import 'job_vis.dart';
+
+// Today's jobs (the v5 demo's day plan), as bubbles on the map. Jobs
 // open by the town's day: day 1 has two, and the list grows. A job round
 // is three questions for the child's band (A..D, the demo's grades 1..4).
 // Every answer is a whole number, so the round uses the number pad.
@@ -113,16 +115,6 @@ const townJobs = <TownJob>[
   ),
 ];
 
-/// Who moves in tomorrow (the list's footer), by today's town day.
-const _arrivals = {
-  1: 'Nana Rosa',
-  2: 'Maria',
-  3: 'Officer Raymond',
-  4: 'Chef Kyle',
-};
-
-String? arrivesTomorrow(int day) => _arrivals[day];
-
 /// The jobs open on town day [day].
 List<TownJob> jobsForDay(int day) => [
   for (final j in townJobs)
@@ -137,7 +129,36 @@ class JobQuestion {
     required this.hint,
     required this.steps,
     required this.pic,
+    this.vis,
+    this.choices,
+    this.fmt,
+    this.labels,
+    this.alsoRight = const [],
+    this.unchained,
   });
+
+  /// QST-29: this question is chained to the one before (it uses that
+  /// answer); served only when that one was right first try without help,
+  /// else this unchained one is served instead.
+  final JobQuestion? unchained;
+
+  /// Another card that is right too ("Two can be right!").
+  final List<int> alsoRight;
+
+  bool isRight(int v) => v == answer || alsoRight.contains(v);
+
+  /// QST-31: the drawn picture (behind `job_pictures`), else [pic].
+  final JobVis? vis;
+
+  /// QST-31: answer cards in the demo's order (behind `job_pictures`),
+  /// else the number pad.
+  final List<int>? choices;
+
+  /// The demo's item format (F1–F17, BM, X1, X2, Q4, Q10).
+  final String? fmt;
+
+  /// How a card reads when it isn't the bare number (e.g. 3 → "3rd").
+  final String Function(int)? labels;
 
   final String text;
   final int answer;
@@ -168,6 +189,10 @@ List<JobQuestion> jobRound(TownJob job, String band, math.Random r) {
 }
 
 int _in(math.Random r, int lo, int hi) => lo + r.nextInt(hi - lo + 1);
+
+/// What a job measures a length in, by grade (D-2026-12-24-07): 1st grade
+/// counts blocks, never metres; no grade uses centimetres.
+String lengthUnit(int grade) => grade == 1 ? 'blocks' : 'm';
 
 String _row(String e, int n) => n <= 10 ? List.filled(n, e).join() : e;
 
@@ -213,32 +238,6 @@ JobQuestion _takeAway(String text, int a, int b, String e) {
     pic: '${_row(e, a)} − ${_row(e, b)}',
   );
 }
-
-JobQuestion _times(String text, int groups, int each, String e) => JobQuestion(
-  text: text,
-  answer: groups * each,
-  hint: 'Count in ${each}s, once for each group.',
-  steps: [
-    for (var i = 1; i <= groups; i++)
-      if (i == groups)
-        '$groups groups of $each make ${groups * each}.'
-      else
-        '${each * i}…',
-  ],
-  pic: List.filled(groups, _row(e, each)).join('  '),
-);
-
-JobQuestion _share(String text, int total, int boxes, String e) => JobQuestion(
-  text: text,
-  answer: total ~/ boxes,
-  hint: 'Share them out one at a time, the same in each.',
-  steps: [
-    'There are $total to share into $boxes.',
-    '$boxes groups of ${total ~/ boxes} make $total.',
-    'So ${total ~/ boxes} go in each.',
-  ],
-  pic: '${_row(e, total)} → ${List.filled(boxes, '📦').join()}',
-);
 
 JobQuestion _next(List<int> seq, int step, String what) {
   final shown = seq.take(seq.length - 1).join(', ');
@@ -302,16 +301,24 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
           '🥐',
         );
       }
-      final t = _in(r, 3, 6), n = _in(r, 4, 9);
-      return i == 2
-          ? _share(
-              '${t * n} buns go into $t boxes, the same in each. '
-                  'How many in each box?',
-              t * n,
-              t,
-              '🥐',
-            )
-          : _times('$t trays. $n buns on each. How many buns?', t, n, '🥐');
+      // no × or ÷ at any grade (D-2026-12-24-09)
+      if (i == 2) {
+        final a = _in(r, 2400, 6800), b = _in(r, 1150, a - 400);
+        return _takeAway(
+          'The bakery had $a buns. $b were sold. How many are left?',
+          a,
+          b,
+          '🥐',
+        );
+      }
+      final a = _in(r, 1240, 4880), b = _in(r, 1150, 3870);
+      return _add(
+        'On Monday the bakery sold $a buns. On Tuesday, $b. '
+            'How many on both days?',
+        a,
+        b,
+        '🥐',
+      );
     case 'market':
       if (g == 1) {
         final a = _in(r, 6, 10), b = _in(r, 1, a - 2);
@@ -344,12 +351,12 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
           pic: '🍊 $n',
         );
       }
-      final k = _in(r, 3, 6), m = _in(r, 3, 8);
-      return _share(
-        '${k * m} eggs go into $k baskets, the same in each. '
-            'How many in each basket?',
-        k * m,
-        k,
+      // no ÷ (D-2026-12-24-09)
+      final a = _in(r, 2400, 6800), b = _in(r, 1150, a - 400);
+      return _takeAway(
+        'Maria has $a eggs. She sells $b. How many are left?',
+        a,
+        b,
         '🥚',
       );
     case 'station':
@@ -374,19 +381,22 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
       if (g == 3) {
         final a = _in(r, 2, 6) * 100, b = _in(r, 1, 3) * 100;
         return _add(
-          'The train went $a meters, then $b meters more. How far is that?',
+          'The train went $a ${lengthUnit(g)}, then $b ${lengthUnit(g)} more. '
+              'How far is that?',
           a,
           b,
           '🚂',
           hint: 'Count in hundreds.',
         );
       }
-      final c = _in(r, 3, 6), s = _in(r, 4, 9);
-      return _times(
-        'The train has $c cars. Each has $s seats. How many seats?',
+      // no × (D-2026-12-24-09)
+      final c = _in(r, 1240, 4880), s = _in(r, 1150, 3870);
+      return _add(
+        '$c people got on the train on Monday, and $s on Tuesday. '
+            'How many people in all?',
         c,
         s,
-        '💺',
+        '🧑',
       );
     case 'post':
     case 'lane':
@@ -408,33 +418,20 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
     case 'bigger':
     case 'clear':
       // two steps, a little tricky (the demo's fence and tree problems)
-      if (g == 4) {
-        final rows = _in(r, 3, 5), each = _in(r, 4, 8), more = _in(r, 2, 9);
-        final total = rows * each + more;
-        return JobQuestion(
-          text:
-              'Benny plants $rows rows of $each trees, then $more more. '
-              'How many trees?',
-          answer: total,
-          hint: 'First the rows, then the extra trees.',
-          steps: [
-            '$rows rows of $each make ${rows * each}.',
-            '${rows * each} and $more more make $total.',
-          ],
-          pic:
-              '${List.filled(rows, _row('🌳', each)).join('  ')} + ${_row('🌳', more)}',
-        );
-      }
       final scale = switch (g) {
         1 => 1,
         2 => 5,
-        _ => 50,
+        3 => 50,
+        // 4th grade: the same two steps, no rows times trees
+        // (D-2026-12-24-09)
+        _ => 500,
       };
+      final u = lengthUnit(g);
       final a = _in(r, 1, 3) * scale, b = _in(r, 1, 3) * scale;
       final total = a + b + _in(r, 1, 4) * scale;
       return JobQuestion(
         text:
-            'Sam’s fence will be $total meters long. He built $a meters '
+            'Sam’s fence will be $total $u long. He built $a $u '
             'on Monday and $b on Tuesday. How much is still to go?',
         answer: total - a - b,
         hint: 'First, how much is built? Then how much is left?',
@@ -475,15 +472,20 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
 /// The welcome basket (the v5 demo's placement): three questions with
 /// pictures (objects, ten frames, crates of 100) a step either side of
 /// the child's band. Every answer goes into the basket; none is put right.
-List<JobQuestion> basketRound(String band, math.Random r) {
+/// [upToTen] (Kindergarten, point 17): three counts, none above 10.
+List<JobQuestion> basketRound(
+  String band,
+  math.Random r, {
+  bool upToTen = false,
+}) {
   final g = switch (band) {
     'A' => 1,
     'B' => 2,
     'C' => 3,
     _ => 4,
   };
-  JobQuestion count() {
-    final n = _in(r, 4, 9);
+  JobQuestion count([int? at]) {
+    final n = at ?? _in(r, 4, 9);
     return JobQuestion(
       text: 'How many apples for the basket?',
       answer: n,
@@ -537,6 +539,11 @@ List<JobQuestion> basketRound(String band, math.Random r) {
     );
   }
 
+  if (upToTen) {
+    return [
+      for (final n in ([4, 5, 6, 7, 8, 9]..shuffle(r)).take(3)) count(n),
+    ];
+  }
   return switch (g) {
     1 => [count(), frame(), tens()],
     2 => [frame(), tens(), crates()],

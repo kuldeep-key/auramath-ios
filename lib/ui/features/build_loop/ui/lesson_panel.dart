@@ -9,6 +9,9 @@ import '../../../../data/services/voice.dart' show Reading;
 import '../../../core/parts/speak_button.dart' show ReadAloud;
 import '../data/town_content.dart';
 import '../flow/town_ui.dart';
+import '../data/spoken_math.dart';
+import 'block_overlay.dart';
+import 'count_board.dart';
 import 'site_check.dart' show DashedBorder;
 import 'town_kit.dart';
 
@@ -141,7 +144,13 @@ Widget _barLabel(String s, {double size = 17}) => FittedBox(
   ),
 );
 
-Widget _qm({double top = 0}) => Transform.translate(
+Widget _qm({double top = 0}) => Semantics(
+  label: SpokenWords.unknown,
+  excludeSemantics: true,
+  child: _qmMark(top: top),
+);
+
+Widget _qmMark({double top = 0}) => Transform.translate(
   offset: Offset(0, top),
   child: Container(
     width: 30,
@@ -220,9 +229,25 @@ class BarPlate extends StatelessWidget {
     required this.view,
     required this.compact,
     this.patterns = false,
+    this.blockBars = false,
   });
   final PlateView view;
   final bool compact;
+
+  /// QST-09: known bars drawn as blocks in bands A–B.
+  final bool blockBars;
+
+  String? get _band => switch (view) {
+    HousePlate(:final problem) => problem.band,
+    ModelPlate(:final band) => band,
+  };
+
+  /// The blocks over a known bar of [value], in bands A–B with the flag.
+  CustomPainter? _blocks(int value) {
+    final b = _band;
+    if (!blockBars || b == null || !blockBand(b)) return null;
+    return BlockOverlay(value, seams: b == 'A');
+  }
 
   /// Stripes on the first bar and dots on the second, as well as colours.
   final bool patterns;
@@ -314,6 +339,7 @@ class BarPlate extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Text(
           sentence,
+          semanticsLabel: spokenMath(sentence, _band ?? 'B'),
           maxLines: 1,
           style: Tk.text(19, weight: FontWeight.w900, height: 1.3),
         ),
@@ -375,7 +401,13 @@ class BarPlate extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: CustomPaint(
               painter: _over(identical(p, n) ? 'a' : 'b'),
-              child: Center(child: fits(h) ? _barLabel('${p.value} $a') : null),
+              // the blocks under the label, not across it
+              child: CustomPaint(
+                painter: _blocks(p.value),
+                child: Center(
+                  child: fits(h) ? _barLabel('${p.value} $a') : null,
+                ),
+              ),
             ),
           ),
           if (!fits(h))
@@ -393,16 +425,9 @@ class BarPlate extends StatelessWidget {
     final e = v.value;
     Widget whole;
     if (e == null) {
-      whole = SizedBox(
-        width: 46,
-        height: 124,
-        child: DashedBorder(
-          color: Fv.line,
-          radius: 10,
-          openTop: true,
-          child: Align(alignment: Alignment.topCenter, child: _qm(top: -14)),
-        ),
-      );
+      // the unknown has no length and no outline until it is answered
+      // (D-2026-12-24-07): its size would give the answer away
+      whole = SizedBox(width: 46, height: 32, child: Center(child: _qm()));
     } else {
       final h = math.min(_barH, e * o);
       final lo = math.min(h, i * o), hi = math.max(h, i * o);
@@ -421,8 +446,10 @@ class BarPlate extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: _gloss,
               ),
-              alignment: Alignment.center,
-              child: fits(h) ? _barLabel('$e $a') : null,
+              child: CustomPaint(
+                painter: _blocks(e),
+                child: Center(child: fits(h) ? _barLabel('$e $a') : null),
+              ),
             ),
             if (e != i)
               Positioned(
@@ -493,35 +520,39 @@ class BarPlate extends StatelessWidget {
 
   (Widget, List<PlateKey>, String, bool) _model(ModelPlate v) {
     final p = v.plate;
-    final o = (_barH * 0.8) / p.max;
+    // scaled to the known bars only: the unknown's size is the answer
+    final top = p.cols
+        .map((c) => c.where((s) => !s.open).fold(0, (n, s) => n + s.v))
+        .reduce(math.max);
+    final o = (_barH * 0.8) / math.max(1, top);
     Widget seg(Seg e) {
+      // the unknown has no length and no outline until it is answered
+      // (D-2026-12-24-07): only its "?"
+      if (e.open) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SizedBox(width: 40, height: 32, child: Center(child: _qm())),
+        );
+      }
       final h = math.max(14.0, e.v * o);
-      final dashed = e.open
-          ? Fv.line
-          : e.cls == 'd dgap'
-          ? const Color(0xFF9B7FE0)
-          : null;
-      final label = e.open
-          ? null
-          : e.blank
+      final dashed = e.cls == 'd dgap' ? const Color(0xFF9B7FE0) : null;
+      final label = e.blank
           ? ''
           : e.label ?? (h >= 26 ? '${e.v} ${v.unit}' : '');
       Widget box = ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: e.cls == 'b same' && !e.open && !patterns
+        child: e.cls == 'b same' && !patterns
             ? const CustomPaint(painter: _Stripes(), child: SizedBox.expand())
             : ColoredBox(
-                color: e.open
-                    ? const Color(0x99FFFAF0)
-                    : switch (e.cls) {
-                        'a' => _barA,
-                        'b' || 'b same' => _barB,
-                        'w' => _barW,
-                        'd' => _barD,
-                        _ => const Color(0x66C9B2F2),
-                      },
+                color: switch (e.cls) {
+                  'a' => _barA,
+                  'b' || 'b same' => _barB,
+                  'w' => _barW,
+                  'd' => _barD,
+                  _ => const Color(0x66C9B2F2),
+                },
                 child: CustomPaint(
-                  painter: e.open ? null : _over(e.cls),
+                  painter: _over(e.cls),
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -539,10 +570,9 @@ class BarPlate extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Positioned.fill(child: box),
-              if (e.open)
-                _qm()
-              else if (label != null && label.isNotEmpty)
-                _barLabel(label),
+              if (_blocks(e.v) != null)
+                Positioned.fill(child: CustomPaint(painter: _blocks(e.v))),
+              if (label.isNotEmpty) _barLabel(label),
             ],
           ),
         ),
@@ -724,6 +754,15 @@ class LessonPanel extends StatefulWidget {
   const LessonPanel({super.key, required this.ui, required this.safeBottom});
   final TownUi ui;
   final double safeBottom;
+
+  /// The tallest the sheet grows with typed worked steps, on a screen
+  /// [height] high under a safe area of [top]: down to the top row and a
+  /// scene card of 120, or with [counting] the top row alone.
+  static double stepsSheet(
+    double height,
+    double top, {
+    bool counting = false,
+  }) => height - top - 72 - (counting ? 0 : 120);
 
   @override
   State<LessonPanel> createState() => _LessonPanelState();
@@ -1426,32 +1465,77 @@ class _Controls extends StatelessWidget {
       case StepCtrls():
         // the kit's worked steps: they appear one at a time, each under
         // the last; the one now on a butter mark, the ones before quiet
+        final count = c.count, slot = c.slot;
+        final lines = <Widget>[
+          for (var i = 0; i <= c.now && i < c.steps.length; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: EdgeInsets.only(bottom: small ? 2 : 4),
+              padding: small
+                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
+                  : const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: i == c.now ? Fv.butterSoft : null,
+                borderRadius: BorderRadius.circular(Fv.rKey),
+              ),
+              child: Text(
+                _nbsp(c.steps[i]),
+                style: (small ? Fv.questionSmall : Fv.question).copyWith(
+                  fontSize: small ? 16 : 18,
+                  color: i == c.now ? Fv.ink : Fv.ink2,
+                  height: small ? 1.22 : 1.3,
+                ),
+              ),
+            ),
+        ];
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i <= c.now && i < c.steps.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: EdgeInsets.only(bottom: small ? 2 : 4),
-                padding: small
-                    ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
-                    : const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: i == c.now ? Fv.butterSoft : null,
-                  borderRadius: BorderRadius.circular(Fv.rKey),
+            // tap and count: a tap anywhere on the card lights the next
+            // block, so the child never has to aim; the count is never
+            // printed, nor read by the screen reader
+            if (count != null) ...[
+              GestureDetector(
+                key: const ValueKey('count-card'),
+                behavior: HitTestBehavior.opaque,
+                onTap: c.onCount,
+                child: CountBoard(picture: count, label: 'Tap the green ones'),
+              ),
+              SizedBox(height: small ? 6 : 8),
+            ],
+            if (slot == null)
+              ...lines
+            else
+              // the list scrolls, the newest step showing, so the answer
+              // box and the whole pad stay on screen (kit 3.6)
+              ConstrainedBox(
+                // the sheet less its padding, the line, the box and the pad
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                    60,
+                    LessonPanel.stepsSheet(
+                          MediaQuery.sizeOf(context).height,
+                          MediaQuery.paddingOf(context).top,
+                        ) -
+                        (ui.biggerKeys ? 500 : 460),
+                  ),
                 ),
-                child: Text(
-                  _nbsp(c.steps[i]),
-                  style: (small ? Fv.questionSmall : Fv.question).copyWith(
-                    fontSize: small ? 16 : 18,
-                    color: i == c.now ? Fv.ink : Fv.ink2,
-                    height: small ? 1.22 : 1.3,
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: lines,
                   ),
                 ),
               ),
             SizedBox(height: small ? 6 : 8),
-            TownBtn(c.label, onTap: c.onNext, wide: true),
+            if (slot != null)
+              // a new box for each try, so a miss clears what was typed
+              _Slot(slot, ui.biggerKeys, key: ObjectKey(slot))
+            else
+              TownBtn(c.label, onTap: c.onNext, wide: true),
           ],
         );
       case TwoCtrls():
@@ -1460,100 +1544,55 @@ class _Controls extends StatelessWidget {
             for (var i = 0; i < c.labels.length; i++) ...[
               if (i > 0) const SizedBox(width: 10),
               Expanded(
-                child: TownBtn(
-                  c.labels[i],
+                // QST-32: a sum on a card is read in words
+                child: Semantics(
+                  label: spokenSymbols(c.labels[i], ui.band),
+                  button: true,
+                  excludeSemantics: true,
                   onTap: () => c.onPick(i),
-                  kind: BtnKind.white,
-                  tall: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: TownBtn(
+                    c.labels[i],
+                    onTap: () => c.onPick(i),
+                    kind: BtnKind.white,
+                    tall: true,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
                 ),
               ),
             ],
           ],
         );
-      case WhyCtrls():
-        Widget why(String key, Widget pic, String label) => Expanded(
-          child: TownBtn(
-            label,
-            onTap: () => c.onPick(key),
-            kind: BtnKind.white,
-            minHeight: 84,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(height: 28, child: Center(child: pic)),
-                const SizedBox(height: 4),
-                Text(label, style: Tk.text(17, height: 1.1)),
-              ],
-            ),
-          ),
-        );
-        Widget e(String s) => Text(s, style: const TextStyle(fontSize: 24));
+      case ListCtrls():
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                why('hopped', e('🐸'), 'Hopped on'),
-                const SizedBox(width: 10),
-                why(
-                  'bond',
-                  const CustomPaint(size: Size(28, 24), painter: _MiniBond()),
-                  'Used the bond',
+            for (var i = 0; i < c.labels.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              TownBtn(
+                c.labels[i],
+                onTap: () => c.onPick(i),
+                kind: BtnKind.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                why('knew', e('💡'), 'Just knew it'),
-                const SizedBox(width: 10),
-                why('counted', e('☝️'), 'Counted'),
-              ],
-            ),
-            _Quiet('Skip', () => c.onPick(null)),
+                child: Text(
+                  c.labels[i],
+                  textAlign: TextAlign.center,
+                  style: Tk.text(17, height: 1.2),
+                ),
+              ),
+            ],
           ],
         );
     }
   }
 }
 
-class _MiniBond extends CustomPainter {
-  const _MiniBond();
-  @override
-  void paint(Canvas c, Size size) {
-    final l = Paint()
-      ..color = const Color(0xFF2E4B45)
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-    c.drawLine(const Offset(14, 8), const Offset(8, 17), l);
-    c.drawLine(const Offset(14, 8), const Offset(20, 17), l);
-    c.drawCircle(
-      const Offset(14, 6),
-      5,
-      Paint()..color = const Color(0xFF7AD08A),
-    );
-    c.drawCircle(
-      const Offset(7, 18),
-      4.5,
-      Paint()..color = const Color(0xFFFFC531),
-    );
-    c.drawCircle(
-      const Offset(21, 18),
-      4.5,
-      Paint()..color = const Color(0xFF8FB7FF),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-/// Bands C–D type the answer: a number box, the unit, and Build.
+/// Every band types the answer: a number box, the unit, and Build.
 class _Slot extends StatefulWidget {
-  const _Slot(this.c, this.big);
+  const _Slot(this.c, this.big, {super.key});
   final SlotCtrls c;
   final bool big;
 
@@ -1564,9 +1603,10 @@ class _Slot extends StatefulWidget {
 class _SlotState extends State<_Slot> {
   late String _typed = widget.c.start == null ? '' : '${widget.c.start}';
 
-  /// Up to four digits: the kit's number pad never takes more.
+  /// Up to four digits (the kit's number pad never takes more), or as many
+  /// as the question's spec allows.
   void _key(String d) {
-    if (_typed.length >= 4) return;
+    if (_typed.length >= widget.c.maxDigits) return;
     if (_typed.isEmpty && d == '0') return;
     setState(() => _typed += d);
     widget.c.onType(int.parse(_typed));
@@ -1582,7 +1622,7 @@ class _SlotState extends State<_Slot> {
   Widget build(BuildContext context) {
     final has = _typed.isNotEmpty;
     final big = widget.big;
-    final keyH = big ? 56.0 : 46.0;
+    final keyH = widget.c.keyHeight ?? (big ? 56.0 : 46.0);
     Widget digit(String d) => Expanded(
       child: _PadKey(
         key: ValueKey('pad-$d'),
@@ -1603,95 +1643,103 @@ class _SlotState extends State<_Slot> {
         ],
       ),
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    // three keys and two 8 px gaps, each key at most 2 cm
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 3 * padKeyMaxWidth + 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // the kit's answer box: what is typed, big, with its unit
-            Expanded(
-              child: Semantics(
-                label: 'Your answer in ${widget.c.unit}',
-                value: _typed,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  height: big ? 72 : 64,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: Fv.creamHi,
-                    borderRadius: BorderRadius.circular(Fv.rControl),
-                    border: Border.all(
-                      color: has ? Fv.leaf : Fv.leafLip,
-                      width: 2.5,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        has ? _typed : '?',
-                        style: Fv.answer.copyWith(
-                          color: has ? Fv.ink : Fv.ink2,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+            Row(
+              children: [
+                // the kit's answer box: what is typed, big, with its unit
+                Expanded(
+                  child: Semantics(
+                    label: 'Your answer in ${widget.c.unit}',
+                    value: _typed,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      height: big ? 72 : 64,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: Fv.creamHi,
+                        borderRadius: BorderRadius.circular(Fv.rControl),
+                        border: Border.all(
+                          color: has ? Fv.leaf : Fv.leafLip,
+                          width: 2.5,
                         ),
                       ),
-                      if (has && widget.c.unit.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.c.unit,
-                          style: Fv.heading.copyWith(color: Fv.ink2),
-                        ),
-                      ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            has ? _typed : '?',
+                            style: Fv.answer.copyWith(
+                              color: has ? Fv.ink : Fv.ink2,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          if (has && widget.c.unit.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.c.unit,
+                              style: Fv.heading.copyWith(color: Fv.ink2),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TownBtn(
+                  widget.c.go,
+                  key: const ValueKey('pad-go'),
+                  minHeight: big ? 72 : 64,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  onTap: has ? () => widget.c.onBuild(int.parse(_typed)) : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            row([digit('1'), digit('2'), digit('3')]),
+            row([digit('4'), digit('5'), digit('6')]),
+            row([digit('7'), digit('8'), digit('9')]),
+            row([
+              Expanded(
+                child: _PadKey(
+                  onTap: widget.c.onHelp,
+                  label: 'Help me',
+                  height: keyH,
+                  fg: Fv.leafLip,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.back_hand_rounded, size: 20),
+                      const SizedBox(width: 6),
+                      Text('Help', style: Fv.label),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            TownBtn(
-              widget.c.go,
-              minHeight: big ? 72 : 64,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              onTap: has ? () => widget.c.onBuild(int.parse(_typed)) : null,
-            ),
+              // row() puts the 8 between keys (kit: 4 rows of 3, gaps 8)
+              digit('0'),
+              Expanded(
+                child: _PadKey(
+                  key: const ValueKey('pad-rub'),
+                  onTap: has ? _rub : null,
+                  label: 'Rub out',
+                  height: keyH,
+                  child: const Icon(Icons.backspace_rounded, size: 24),
+                ),
+              ),
+            ]),
           ],
         ),
-        const SizedBox(height: 4),
-        row([digit('1'), digit('2'), digit('3')]),
-        row([digit('4'), digit('5'), digit('6')]),
-        row([digit('7'), digit('8'), digit('9')]),
-        row([
-          Expanded(
-            child: _PadKey(
-              onTap: widget.c.onHelp,
-              label: 'Help me',
-              height: keyH,
-              fg: Fv.leafLip,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.back_hand_rounded, size: 20),
-                  const SizedBox(width: 6),
-                  Text('Help', style: Fv.label),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          digit('0'),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _PadKey(
-              key: const ValueKey('pad-rub'),
-              onTap: has ? _rub : null,
-              label: 'Rub out',
-              height: keyH,
-              child: const Icon(Icons.backspace_rounded, size: 24),
-            ),
-          ),
-        ]),
-      ],
+      ),
     );
   }
 }

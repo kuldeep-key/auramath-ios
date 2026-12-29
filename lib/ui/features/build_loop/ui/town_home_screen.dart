@@ -192,49 +192,57 @@ class _TownHomeScreenState extends State<TownHomeScreen>
             children: [
               Row(
                 children: [
-                  if (info?.town != null)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 220),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
-                        decoration: BoxDecoration(
-                          gradient: Fv.cardFace,
-                          borderRadius: BorderRadius.circular(999),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Fv.creamLipStrong,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: const BoxDecoration(
-                                color: Fv.pictureWell,
-                                shape: BoxShape.circle,
+                  // the mayor's chip takes what the Grown-ups key leaves,
+                  // up to 220, and its name ends in "…" (big text, long names)
+                  Expanded(
+                    child: info?.town == null
+                        ? const SizedBox.shrink()
+                        : Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 220),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                                decoration: BoxDecoration(
+                                  gradient: Fv.cardFace,
+                                  borderRadius: BorderRadius.circular(999),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Fv.creamLipStrong,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: const BoxDecoration(
+                                        color: Fv.pictureWell,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      alignment: Alignment.center,
+                                      clipBehavior: Clip.antiAlias,
+                                      child: _face(32),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        _mayor(info!),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Fv.label,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              alignment: Alignment.center,
-                              clipBehavior: Clip.antiAlias,
-                              child: _face(32),
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                _mayor(info!),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Fv.label,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  const Spacer(),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
                   _GrownUpsKey(hold: _hold),
                 ],
               ),

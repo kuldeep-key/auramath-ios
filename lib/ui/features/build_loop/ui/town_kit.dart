@@ -9,6 +9,36 @@ import '../flow/town_ui.dart';
 
 export '../../../core/theme/farm_valley.dart';
 
+/// A number key is never wider than 2 cm (Ashutosh, point 5): about 126
+/// logical px at 160 per inch. On a tablet the pad stops growing there.
+const padKeyMaxWidth = 126.0;
+
+/// Grandpa Bramble's face in a round well, from Apoorv's art pack (the
+/// bramble atlas: bramble-face, and bramble-sleepy at night). He is a bear,
+/// never a fox emoji (D-2026-12-24-18).
+class BrambleFace extends StatelessWidget {
+  const BrambleFace({super.key, this.size = 36, this.sleepy = false});
+  final double size;
+  final bool sleepy;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        color: Fv.pictureWell,
+        shape: BoxShape.circle,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/town/bramble/${sleepy ? 'sleepy' : 'face'}.png',
+        fit: BoxFit.cover,
+      ),
+    ),
+  );
+}
+
 // The town's own look: the farm valley UI kit (Figma, handoff document 8).
 // Clay-green main buttons with cream words, cream second buttons, butter
 // for a pick, every surface on a lip it sinks onto when pressed, Nunito
