@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:auramath/ui/features/build_loop/data/town_jobs.dart';
+import 'package:auramath/ui/features/build_loop/game/gfx.dart';
+import 'package:auramath/ui/features/build_loop/game/town_world.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,6 +84,30 @@ void main() {
       [for (final p in town.jobPins) p.id],
       ['home', 'bakery', 'market', 'station'],
     );
+    await h.close();
+  });
+
+  testWidgets('the bakery bubble sits over the head of the person who asks, '
+      'not beside them, and stays there as time passes', (tester) async {
+    final h = TownHarness(tester, 'jobs-over-person');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    // the town's day 2: the bakery is open
+    final today = DateTime.now();
+    h.flow.visits.insert(0, DateTime(today.year, today.month, today.day - 1));
+    await h.settle(500, 3);
+    await h.settle(1000, 6);
+    final town = h.game.town;
+    final pin = town.jobPins.firstWhere((p) => p.id == 'bakery');
+    final who = folk.firstWhere((f) => f.job == 'bakery');
+    expect(who.person, isTrue);
+    final now = who.at(10);
+    final feet = iso(now.wx, now.wy);
+    final head = town.sprites.bounds(who.art, feet, 0.5).topCenter;
+    expect((pin.at - head).distance, lessThan(4), reason: '${pin.at} $head');
+    // the tap the harness makes, over the bubble, still opens the job
+    await h.tapPin('bakery');
+    expect(h.flow.lastRound, isNotNull);
     await h.close();
   });
 
