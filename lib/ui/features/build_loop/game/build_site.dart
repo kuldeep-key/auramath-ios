@@ -50,6 +50,25 @@ class BuildSite {
     _ => truth.chimneyTop,
   };
 
+  /// Storeys per unit the child counts. A house in metres (walls up to 6)
+  /// is drawn as it is; one counted in blocks (D-2026-12-24-07: walls of 37
+  /// blocks) gets walls four storeys high and the rest in proportion, so it
+  /// stays house-sized. [built] and [truth] keep the child's own numbers.
+  double get _k => truth.walls > 6 ? 4 / truth.walls : 1;
+
+  /// [built] at the house's drawing scale.
+  HouseSpec get shown {
+    final k = _k, b = built;
+    if (k == 1) return b;
+    double? s(double? v) => v == null ? null : v * k;
+    return HouseSpec(
+      walls: s(b.walls),
+      roof: s(b.roof),
+      chimneyTop: s(b.chimneyTop),
+      done: b.done,
+    );
+  }
+
   void layout({double? cx, double? gy, double? top, double? half}) {
     this.cx = cx ?? this.cx;
     this.gy = gy ?? this.gy;
@@ -63,9 +82,9 @@ class BuildSite {
   }
 
   double get _fit {
-    final e = built;
+    final e = shown;
     final t =
-        ((e.walls ?? truth.walls) +
+        ((e.walls ?? truth.walls * _k) +
                 math.max(e.roof ?? 0, (e.chimneyTop ?? 0) + 0.4) +
                 1.2) *
             24 +
@@ -166,7 +185,7 @@ class BuildSite {
     canvas.save();
     canvas.translate(cx, gy);
     canvas.scale(e);
-    house.draw(canvas, Offset.zero, built, site: !done, done: done);
+    house.draw(canvas, Offset.zero, shown, site: !done, done: done);
     _renderGap(canvas);
     final p = _puff;
     if (p != null) {
@@ -189,9 +208,9 @@ class BuildSite {
 
   void _renderGap(Canvas canvas) {
     final n = gapKey;
-    final t = built;
+    final t = shown;
     if (n == null || t[n] == null) return;
-    final e = _truth(n);
+    final e = _truth(n) * _k;
     final r = n == 'walls' ? 0.0 : (t.walls ?? 0);
     final roof = t.roof ?? 0;
     final i =
