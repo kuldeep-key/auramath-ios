@@ -122,6 +122,16 @@ List<String> trickySteps(List<String> steps, int answer) => [
     s.replaceAll(RegExp('= $answer\\b'), '= ?'),
 ];
 
+/// The worked steps a job round shows after a second miss: never the
+/// answer (points 7 and 15). The last step, which says it, is left for the
+/// child to type; a one-step sum ends in "= ?" instead.
+List<String> shownSteps(List<String> steps, int answer) {
+  final s = trickySteps(steps, answer);
+  return s.isNotEmpty
+      ? s
+      : [steps.first.replaceAll(RegExp('= $answer\\b'), '= ?')];
+}
+
 /// How many answer cards a band shows (6.7.1): 3 in A, 4 in B.
 int cardCount(String band) => band == 'A' ? 3 : 4;
 

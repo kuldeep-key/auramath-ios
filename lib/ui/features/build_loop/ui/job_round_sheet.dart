@@ -69,14 +69,8 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
 
   JobQuestion get _q => _qs[_i];
 
-  /// The worked steps as shown: never the answer (points 7 and 15). The
-  /// last step, which says it, is left for the child to type.
-  List<String> get _shown {
-    final s = trickySteps(_q.steps, _q.answer);
-    return s.isNotEmpty
-        ? s
-        : [_q.steps.first.replaceAll(RegExp('= ${_q.answer}\\b'), '= ?')];
-  }
+  /// The worked steps as shown: never the answer (points 7 and 15).
+  List<String> get _shown => shownSteps(_q.steps, _q.answer);
 
   @override
   void initState() {

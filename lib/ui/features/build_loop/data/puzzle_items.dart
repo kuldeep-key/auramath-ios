@@ -146,7 +146,7 @@ JobQuestion _pairs(String band, math.Random r) {
     right: [pair(p1), pair(p2)],
     others: ['$wrong1 and ${n - wrong1 + step}'],
     hint: 'Add the two numbers. Do they make $n?',
-    why: '${pair(p1)} make $n, and so do ${pair(p2)}',
+    why: 'Add the two numbers on each card. Which pairs make $n?',
     r: r,
   );
 }
@@ -176,7 +176,9 @@ JobQuestion _story(String band, math.Random r) {
     right: [if (plus) join else part],
     others: [if (plus) part else join, off],
     hint: 'Does the story join, or take away? Which numbers does it use?',
-    why: plus ? '$join So $sum.' : '$part So $sum.',
+    why: plus
+        ? '$sum joins $b to $a. Which story joins?'
+        : '$sum takes $b away from $a. Which story takes away?',
     r: r,
   );
 }
@@ -199,7 +201,7 @@ JobQuestion _decoy(String band, math.Random r) {
     right: ['$a + $b = $c', '$d − $b = $c'],
     others: ['$d + $b = $c', '$c − $a = $d'],
     hint: 'Work out each side. Are they the same?',
-    why: '$a + $b = $c, and $d − $b = $c',
+    why: 'Work out the left side of each card. Does it make the right side?',
     r: r,
   );
 }
@@ -249,7 +251,11 @@ JobQuestion _missingDigit(String band, math.Random r) {
     text: 'Benny’s sum has a smudge. Which digit goes where the “?” is?',
     answer: digit,
     hint: 'Start with the ones. What do they add up to?',
-    steps: ['$a + $b = $sum, so the digit is $digit'],
+    steps: [
+      'Take the other number from the total: '
+          '${row == 'a' ? '$sum − $b' : '$sum − $a'} = ?. '
+          'The smudged digit is in that number.',
+    ],
     pic: '',
     vis: JobVis('column', {
       'a': a,
@@ -274,7 +280,7 @@ JobQuestion _twoWays(String band, math.Random r) {
     right: ['${t - 1} tens and ${o + 10} ones'],
     others: ['${t - 1} tens and $o ones', '$t tens and ${o + 10} ones'],
     hint: 'A ten can be swapped for 10 ones.',
-    why: '${t - 1} tens and ${o + 10} ones is $n too',
+    why: 'Swap one of the $t tens for 10 ones. How many tens and ones now?',
     r: r,
   );
 }
@@ -401,7 +407,7 @@ JobQuestion _hidden(String band, math.Random r) {
         'How many are under the rock?',
     answer: hidden,
     hint: 'Count on from $showing to $whole.',
-    steps: ['$showing and $hidden make $whole'],
+    steps: ['$showing + ? = $whole'],
     pic: '',
     vis: JobVis('hidden', {
       'emoji': '🐚',
