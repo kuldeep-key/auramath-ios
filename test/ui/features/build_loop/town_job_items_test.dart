@@ -47,11 +47,8 @@ void main() {
             }
             expect(_kinds, contains(q.vis!.k), reason: w);
             expect(q.fmt, isNotEmpty, reason: w);
+            // the steps never say the answer: town_steps_no_answer_test
             expect(q.steps, hasLength(1), reason: w);
-            final label = q.labels?.call(q.answer) ?? '${q.answer}';
-            if (RegExp(r'^\d+(st|nd|rd|th)?$').hasMatch(label)) {
-              expect(q.steps.single, contains(label), reason: w);
-            }
           }
         }
       }
@@ -98,6 +95,6 @@ void main() {
     expect(cakes.answer, (groups[0]! as int) + 2);
     final place = demoJobRound('queue', 'C', math.Random(3))!.first;
     expect(place.labels!(3), '3rd');
-    expect(place.steps.single, contains(place.labels!(place.answer)));
+    expect(place.steps.single, isNot(contains(place.labels!(place.answer))));
   });
 }

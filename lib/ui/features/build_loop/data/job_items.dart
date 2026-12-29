@@ -250,7 +250,7 @@ class _Gen {
           l(10 - n, 3),
           '${10 - n}',
           'Count the empty spots.',
-          '$n and ${10 - n} make 10',
+          '$n + ? = 10',
         ),
         _fixUp(i(5, 7)),
       ];
@@ -343,7 +343,7 @@ class _Gen {
           wo([lo, '$c tens $s ones', u, '${s + 1} tens $c ones']),
           lo,
           'Count the tens and the ones. A ten can be swapped for 10 ones.',
-          '$o = $lo = $u',
+          'Count the tens in $o, then the ones. Then swap one ten for 10 ones.',
           also: u,
         ),
       ];
@@ -412,7 +412,7 @@ class _Gen {
       l(t + 2, 3),
       '${t + 2}',
       'Say $t, then count on 2 more.',
-      '$t, ${t + 1}, ${t + 2}. So $t + 2 = ${t + 2}',
+      '$t, ${t + 1}, and one more. So $t + 2 = ${t + 2}',
     );
   }
 
@@ -442,7 +442,7 @@ class _Gen {
           l(n + 2, 3),
           '${n + 2}',
           'Find the ten. What is left over?',
-          '${n + 2} + 10 = ${10 + n + 2}',
+          '${10 + n + 2} − 10 = ${n + 2}',
         ),
         _Item(
           'F10',
@@ -505,7 +505,7 @@ class _Gen {
           l(ii - a, 4),
           '${ii - a}',
           '$ii is the whole. Count on from $a.',
-          '$ii = $a + ${ii - a}',
+          '$ii − $a = ${ii - a}',
         ),
       ];
     }
@@ -626,7 +626,7 @@ class _Gen {
           l(e + 2, 3),
           '${e + 2}',
           'Count on by one.',
-          '$e, ${e + 1}, ${e + 2}, ${e + 3}',
+          '$e, ${e + 1}, then ${e + 1} + 1 = ${e + 2}',
         ),
         _Item(
           'F12',
@@ -654,7 +654,7 @@ class _Gen {
           l(e + 4, 4, [e + 3, e + 5]),
           '${e + 4}',
           'Count on by 2s.',
-          '$e, ${e + 2}, ${e + 4}, ${e + 6}',
+          '$e, ${e + 2}, then ${e + 2} + 2 = ${e + 4}',
         ),
         _Item(
           'F12',
@@ -682,7 +682,7 @@ class _Gen {
           l(t + 15, 4, [t + 11, t + 20]),
           '${t + 15}',
           'Count on by 5s.',
-          '$t, ${t + 5}, ${t + 10}, ${t + 15}',
+          '$t, ${t + 5}, ${t + 10}, then ${t + 10} + 5 = ${t + 15}',
         ),
       ];
     }
@@ -701,7 +701,7 @@ class _Gen {
           l(e + 20, 4, [e + 11, e + 200]),
           '${e + 20}',
           'Only the tens digit changes.',
-          '$e, ${e + 10}, ${e + 20}, ${e + 30}',
+          '$e, ${e + 10}, then ${e + 10} + 10 = ${e + 20}',
         ),
         _Item(
           'F13',
@@ -714,7 +714,8 @@ class _Gen {
           n.map((x) => '$x').toList(),
           '${sorted[0]}',
           'Look at the hundreds first.',
-          sorted.join(' < '),
+          'The hundreds are ${n.map((x) => x ~/ 100).join(', ')}. '
+              'Which number has the fewest?',
         ),
         _Item(
           'F15',
@@ -726,7 +727,8 @@ class _Gen {
           l(t + 100, 4, [t + 190, t + 10]),
           '${t + 100}',
           'The hundreds go down by one.',
-          '${t + 400}, ${t + 300}, ${t + 200}, ${t + 100}',
+          '${t + 400}, ${t + 300}, ${t + 200}, then ${t + 200} − 100 = '
+              '${t + 100}',
         ),
       ];
     }
@@ -744,7 +746,7 @@ class _Gen {
         l(t + 50, 4, [t + 30, t + 52]),
         '${t + 50}',
         '25, 50, 75, 100… like quarters.',
-        '$t, ${t + 25}, ${t + 50}, ${t + 75}',
+        '$t, ${t + 25}, then ${t + 25} + 25 = ${t + 50}',
       ),
       _Item(
         'F12',
@@ -773,7 +775,9 @@ class _Gen {
         rr.map((x) => '$x').toList(),
         '${rr.reduce(math.max)}',
         'Look at the thousands first, then the hundreds.',
-        ([...rr]..sort((a, b) => b - a)).join(' > '),
+        'The thousands are ${rr.map((x) => x ~/ 1000).join(', ')}, the '
+            'hundreds ${rr.map((x) => x % 1000 ~/ 100).join(', ')}. '
+            'Which number has the most?',
       ),
     ];
   }
@@ -798,7 +802,8 @@ class _Gen {
       wo([a, o, s]),
       a,
       'Find the largest number first. Which is next?',
-      '$t is the largest, then $n, then $r2',
+      'Find the largest door number and put it first. Then the next one, '
+          'and the smallest last.',
     );
   }
 
@@ -843,7 +848,7 @@ class _Gen {
           ['3 and 7', '4 and 5', '2 and 6'],
           '3 and 7',
           'Add each pair. Which one makes 10?',
-          '3 + 7 = 10',
+          'Add each pair: 3 + 7, 4 + 5, 2 + 6. Which one makes 10?',
         ),
       ];
     }
@@ -893,7 +898,7 @@ class _Gen {
           ['${n + 4}', '${n - 3}', '${n + 10}'],
           '${n - 3}',
           'Which number comes before $n?',
-          '${n - 3} < $n',
+          'Fewer than $n comes before $n. Count back 3: $n − 3 = ${n - 3}',
         ),
       ];
     }
@@ -943,7 +948,7 @@ class _Gen {
           ['${e - 10}', '$mid', '${e + t + 10}'],
           '$mid',
           'Bigger than the first, smaller than the second.',
-          '$e < $mid < ${e + t}',
+          'Halfway from $e to ${e + t}: $e + ${mid - e} = $mid',
         ),
       ];
     }
@@ -1012,7 +1017,8 @@ class _Gen {
           wo(e),
           e[n],
           'Start at the front. Count 1st, 2nd, 3rd…',
-          [for (var k = 0; k <= n; k++) '${_ls(k + 1)} ${e[k]}'].join(', '),
+          '${[for (var k = 0; k < n; k++) '${_ls(k + 1)} ${e[k]}'].join(', ')}, '
+              'then who is ${_ls(n + 1)}?',
         ),
         _Item(
           'Q10',
@@ -1021,7 +1027,7 @@ class _Gen {
           wo([e[rr + 1], e[rr], e[rr + 2]]),
           e[rr + 1],
           'Find ${e[rr]} and ${e[rr + 2]}. Who stands in the middle?',
-          '${e[rr]}, ${e[rr + 1]}, ${e[rr + 2]}',
+          '${e[rr]}, ?, ${e[rr + 2]}',
         ),
         _Item(
           'Q4',
@@ -1035,8 +1041,8 @@ class _Gen {
           l(ii + a, 3),
           '${ii + a}',
           'Count on $a from $ii.',
-          '${[for (var k = 0; k < a; k++) ii + k + 1].join(', ')}. '
-              'So $a more than $ii is ${ii + a}',
+          '${[for (var k = 0; k < a - 1; k++) ii + k + 1].join(', ')}, and one '
+              'more. So $ii + $a = ${ii + a}',
         ),
       ];
     }
@@ -1060,7 +1066,7 @@ class _Gen {
           wo(back),
           e[6 - n],
           'The back is the end far from the cart. Count from there: 1st, 2nd…',
-          'From the back: ${e.reversed.take(n).join(', ')}',
+          'From the back: ${e.reversed.take(n - 1).join(', ')}, then who?',
         ),
         _Item(
           'Q10',
@@ -1070,7 +1076,7 @@ class _Gen {
           l(rr, 3, [rr + 1]),
           '$rr',
           'Count the people before ${e[rr]}.',
-          '${_ls(rr + 1)} means $rr in front',
+          '${_ls(rr + 1)} counts ${e[rr]} too: ${rr + 1} − 1 = $rr',
         ),
         _Item(
           'Q4',
@@ -1084,7 +1090,7 @@ class _Gen {
           l(ii + a, 4, [ii - a]),
           '${ii + a}',
           'Count on $a from $ii.',
-          '${ii + a} − $a = $ii',
+          '$ii + $a = ${ii + a}',
         ),
       ];
     }
@@ -1107,9 +1113,8 @@ class _Gen {
           [1, 2, 3, 4].map(_ls).toList(),
           _ls(place),
           'Cross out ${e[0]} first. Then swap the two.',
-          [
-            for (var k = 0; k < n.length; k++) '${_ls(k + 1)} ${n[k]}',
-          ].join(', '),
+          'Without ${e[0]}: ${e.sublist(1).join(', ')}. Swap ${e[2]} and '
+              '${e[3]}, then count from the front to $who.',
         ),
         _Item(
           'Q10',
@@ -1126,7 +1131,7 @@ class _Gen {
           _places(a - o + 1, [a - o, o]),
           _ls(a - o + 1),
           '${a - o} people are behind Tom. Count Tom too.',
-          '${a - o} + 1 = ${a - o + 1}, so ${_ls(a - o + 1)} from the back',
+          '${a - o} + 1 = ${a - o + 1}',
         ),
         _Item(
           'Q4',
@@ -1179,7 +1184,7 @@ class _Gen {
         _places(ii - a + 1, [ii - a, a]),
         _ls(ii - a + 1),
         '${a - 1} are behind Leo. How many are in front? Add 1 for Leo.',
-        '$ii − $a = ${ii - a} in front, so ${_ls(ii - a + 1)}',
+        '$ii − $a = ${ii - a} in front. Add 1 for Leo.',
       ),
       _Item(
         'Q4',
@@ -1213,7 +1218,12 @@ class _Gen {
     if (g == 4) return _fourthLand();
     if (g == 3) {
       final n = pk([600, 750, 900]);
-      final rr = i(15, 32) * 10, ii = i(12, 25) * 10;
+      final rr = i(15, 32) * 10;
+      // what is still to go never equals what went up, which the steps show
+      var ii = 0;
+      do {
+        ii = i(12, 25) * 10;
+      } while ((rr + ii) * 2 == n);
       // no × (D-2026-12-24-09): the trees are added, as the land asks at
       // 2nd grade (F16)
       final e = i(124, 468), t = i(117, 385);
@@ -1264,7 +1274,7 @@ class _Gen {
           'Add the ones first. Ten ones make a new ten.',
           '${e % 10} + ${t % 10} = ${e % 10 + t % 10}, write ${(e + t) % 10}, '
               'carry 1 ten. ${e ~/ 10} + ${t ~/ 10} + 1 = ${(e + t) ~/ 10}. '
-              'So ${e + t}',
+              'So $e + $t = ${e + t}',
         ),
         _Item(
           'F10',
@@ -1280,7 +1290,7 @@ class _Gen {
           l(n - rr, 4, [n + rr, n - rr + 10]),
           '${n - rr}',
           'Count on from $rr to $n.',
-          '$rr + ${n - rr} = $n',
+          '$n − $rr = ${n - rr}',
         ),
         _plank(2),
       ];
@@ -1308,8 +1318,8 @@ class _Gen {
         l(n - rr, 3),
         '${n - rr}',
         'Count back $rr from $n.',
-        '$n, ${[for (var k = 0; k < rr; k++) n - k - 1].join(', ')}. '
-            'So $n − $rr = ${n - rr}',
+        '$n, ${[for (var k = 0; k < rr - 1; k++) n - k - 1].join(', ')}, and '
+            'one more back. So $n − $rr = ${n - rr}',
       ),
       _plank(1),
     ];
@@ -1364,7 +1374,8 @@ class _Gen {
           l(e, 3),
           '$e',
           'Touch each plank and count.',
-          '$e planks',
+          'Count each plank once, from 1. The last number you say is how '
+              'long.',
         );
       }
       final e = wo([3, 4, 5, 6, 7, 8]).sublist(0, 3);
@@ -1382,7 +1393,7 @@ class _Gen {
         t.map((x) => '$x tower').toList(),
         '$n tower',
         'They all start on the same line. Which goes up highest?',
-        'The $n tower has $tall blocks, the most',
+        'Count the blocks of every tower. Which has the most?',
       );
     }
     _Item rope(int lo, int hi, int n1, int n2, String unit) {
