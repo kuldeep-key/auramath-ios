@@ -41,6 +41,12 @@ void main() {
     await h.settle(200, 2);
     expect(h.game.town.roads, {t});
     expect(find.text('Nice road! Draw more, or tap Done.'), findsOneWidget);
+    // two fingers still zoom the map while drawing (doc 1: "Zoom works at
+    // all times except during a build or under a full-screen sheet")
+    expect(h.game.town.zoomable, isTrue);
+    final before = h.game.town.scale;
+    h.game.town.panUpdate(Offset.zero, 0.8, const Offset(196, 400));
+    expect(h.game.town.scale, lessThan(before));
     await h.tap('Undo');
     expect(h.game.town.roads, isEmpty);
 

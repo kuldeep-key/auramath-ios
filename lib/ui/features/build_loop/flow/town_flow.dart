@@ -771,7 +771,12 @@ class TownFlow {
         ..zoomOutDim = !r.zoomOut
         ..change();
     }
-    town.zoomable = zoom;
+    // two fingers zoom the map at all times except during a build or under
+    // a full-screen sheet (doc 1, Apoorv 21 Dec: "It should always work"):
+    // so while placing, drawing a road, or with Bramble's card up too. The
+    // keys follow [zoom], as the bars and cards sit where they would go
+    town.zoomable =
+        onTown && !ui.building && !ui.grown && !ui.sheetOpen && !ui.goodnight;
     // (a grown-up looking in sees the crops as they were left)
     town.cropsGrow = _started && !_night && !visiting;
     // a look at the date now and then (not every frame)
