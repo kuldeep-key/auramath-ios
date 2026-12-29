@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:auramath/data/repositories/town_repository.dart';
 import 'package:auramath/data/services/api_client.dart';
@@ -139,6 +140,35 @@ void main() {
     final patch = town.placed.firstWhere((p) => p.id == 'B03');
     expect(star.at, town.over(patch));
     expect(find.textContaining('Want a tricky one?'), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('a child at their own grade (the app always serves the grade '
+      'band): the star shows, and the question is a harder one of the '
+      'same band, never above the grade', (tester) async {
+    final h = TownHarness(tester, 'tricky-at-grade');
+    await h.open(
+      startInTown: true,
+      band: 'C',
+      childGrade: () async => (age: 8, year: 'year_3'),
+      spec: const TownSpec(trickyOne: true),
+    );
+    await h.settle(500, 3);
+    await build(h, 'Farm', 'Vegetable patch');
+    expect(pins(h).first, 'tricky');
+    await tapStar(h);
+    await h.tap('Yes, tricky!', exact: true);
+    await h.settle(600, 6);
+    final u = h.flow.lastServed!;
+    final def = h.flow.content.piecesOf('B03').last;
+    expect(u.def.id, def.id);
+    expect(u.band, 'C');
+    // from the half of the band's sets with the bigger numbers
+    final r = def.band('C');
+    int size(Map<String, int> s) =>
+        [...s.values, answerFor(r.family ?? def.family, s)].reduce(math.max);
+    final sizes = r.sets.map(size).toList()..sort();
+    expect(size(u.slots), greaterThanOrEqualTo(sizes[sizes.length ~/ 2]));
     await h.close();
   });
 
@@ -338,11 +368,16 @@ void main() {
     });
   });
 
-  test('one band up, never past D or above the school grade', () {
+  test('point 9: below the grade one band up; at it, the same band '
+      '(harder) from 2nd grade up, Kindergarten and 5th grade included; '
+      'never above the grade', () {
     expect(trickyBand('A', 'B'), 'B');
-    expect(trickyBand('B', 'B'), isNull);
     expect(trickyBand('B', 'D'), 'C');
-    expect(trickyBand('D', 'D'), isNull);
+    expect(trickyBand('B', 'B'), 'B');
+    expect(trickyBand('C', 'C'), 'C');
+    expect(trickyBand('D', 'D'), 'D'); // 4th and 5th grade
+    expect(trickyBand('A', 'A', kindergarten: true), 'A');
+    expect(trickyBand('A', 'A'), isNull); // 1st grade at their grade
   });
 
   test('the missed steps leave out the answer', () {

@@ -52,9 +52,7 @@ class BandDef {
       family = j['family'] as String?,
       unit =
           j['unit'] as String? ??
-          RegExp(
-            r'\} (cm|m)\b',
-          ).firstMatch(j['template'] as String)?.group(1),
+          RegExp(r'\} (cm|m)\b').firstMatch(j['template'] as String)?.group(1),
       counts = j['counts'] == true;
 
   final String template;
@@ -624,7 +622,8 @@ bool _sameSlots(Map<String, int> a, Map<String, int> b) =>
 /// Picks a number set for [def] in [band] (the demo's `da`): never one
 /// whose answer equals a given number (the child could copy it); the
 /// first-play set on a first play; otherwise at random, [gentle] among
-/// the half with the smaller numbers.
+/// the half with the smaller numbers, [harder] among the half with the
+/// bigger ones.
 Problem makeProblem(
   PieceDef def,
   String band, {
@@ -632,6 +631,7 @@ Problem makeProblem(
   Map<String, int>? prefer,
   Map<String, int>? avoid,
   bool gentle = false,
+  bool harder = false,
   math.Random? rnd,
 }) {
   final r = def.band(band);
@@ -654,13 +654,12 @@ Problem makeProblem(
   } else if (firstPlay && ok(r.firstPlay)) {
     slots = r.firstPlay;
   } else {
-    if (gentle && pool.length > 1) {
+    if ((gentle || harder) && pool.length > 1) {
       int size(Map<String, int> t) =>
           [...t.values, answerFor(family, t)].reduce(math.max);
-      pool = (pool..sort((a, b) => size(a).compareTo(size(b)))).sublist(
-        0,
-        (pool.length / 2).ceil(),
-      );
+      final half = (pool.length / 2).ceil();
+      pool.sort((a, b) => size(a).compareTo(size(b)));
+      pool = gentle ? pool.sublist(0, half) : pool.sublist(pool.length - half);
     }
     slots = pool.isEmpty ? r.firstPlay : pool[random.nextInt(pool.length)];
   }

@@ -98,17 +98,20 @@ class TownSpec {
   final bool siteChecks;
 
   /// Design docs 3, 4, 6 and 9: after a building with no miss, a "Tricky
-  /// one" bubble waits over it: one harder question, a band up, if the
+  /// one" bubble waits over it: one harder question (point 9), if the
   /// child wants it (Proposed in the docs; r53 asks at once).
   final bool trickyOne;
 }
 
-/// The "Tricky one" (doc 3): one band up from [playing], or null when
-/// that is past D or above the school [grade].
-String? trickyBand(String playing, String grade) {
-  final up = bandOrder.indexOf(playing) + 1;
-  if (up <= 0 || up >= bandOrder.length) return null;
-  return up > bandOrder.indexOf(grade) ? null : bandOrder[up];
+/// The "Tricky one"'s band (point 9, D-2026-12-24-10): below the school
+/// [grade], one band up from [playing]; at it, the grade's own band (the
+/// caller serves a harder question there), from 2nd grade up, with
+/// [kindergarten] (its next grade up is band A) and 5th grade (band D);
+/// null for 1st grade at its grade. Never above the grade.
+String? trickyBand(String playing, String grade, {bool kindergarten = false}) {
+  final p = bandOrder.indexOf(playing);
+  if (p < bandOrder.indexOf(grade)) return bandOrder[p + 1];
+  return grade == bandOrder.first && !kindergarten ? null : grade;
 }
 
 /// The worked steps after a missed "Tricky one" (doc 3): the answer is

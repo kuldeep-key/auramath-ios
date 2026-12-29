@@ -1748,11 +1748,14 @@ class TownFlow {
       ? null
       : town.placed.where((p) => p.id == _trickyOn && p.done).firstOrNull;
 
-  /// The band the "Tricky one" on [e] asks from, or null when there is
-  /// none: one up from the band its last piece plays at, never above the
-  /// school grade.
-  String? _trickyBandFor(Placed e) =>
-      trickyBand(skills.next(content.piecesOf(e.id).last).band, grade ?? band);
+  /// The "Tricky one" on [e], or null when there is none (point 9): its
+  /// last piece one band up, or a harder question of it in the band it
+  /// plays at (the grade's); never above the school grade.
+  ({String band, bool harder})? _trickyFor(Placed e) {
+    final playing = skills.next(content.piecesOf(e.id).last).band;
+    final b = trickyBand(playing, grade ?? band, kindergarten: kindergarten);
+    return b == null ? null : (band: b, harder: b == playing);
+  }
 
   /// After [e] is finished (not an upgrade, not a crop picked): with no
   /// miss in it, fewer than 3 today and a band to go up to, the bubble
@@ -1761,7 +1764,7 @@ class TownFlow {
     if (!ui.spec.trickyOne ||
         !_cleanBuild ||
         _trickyOffers >= trickyADay ||
-        _trickyBandFor(e) == null) {
+        _trickyFor(e) == null) {
       return;
     }
     _trickyOn = e.id;
@@ -1789,9 +1792,12 @@ class TownFlow {
     // (if the band moved up since the bubble showed, the grade is the
     // limit)
     final def = content.piecesOf(e.id).last;
+    final t = _trickyFor(e);
     final u = makeProblem(
       def,
-      _trickyBandFor(e) ?? grade ?? band,
+      t?.band ?? grade ?? band,
+      harder: t?.harder ?? true,
+      avoid: _lastSlots[def.id],
       rnd: _random,
     );
     final d = modelFor(u);
@@ -2168,17 +2174,20 @@ class TownFlow {
   }) async {
     // QST-18: a renaming slip steps back to its side lesson, right away
     // when it is today's one new idea or a skill met before; then back to
-    // the same piece
+    // the same piece. Once a problem: it counts as the first help, so the
+    // next miss moves on, never the same lesson again
     final slip = diagnose(u, v);
     if (ui.spec.sideLessons &&
         slip != null &&
-        renamingSlips.contains(slip.type)) {
+        renamingSlips.contains(slip.type) &&
+        !identical(_sideLessonOn, u)) {
       final skill = slip.type == 'carry_dropped'
           ? addRenaming
           : takeAwayRenaming;
       if (_mayStepBack(skill)) {
+        _sideLessonOn = u;
         await _sideLesson(skill);
-        return (ladder: ladder, taught: taught, coach: '', shown: false);
+        return (ladder: ladder + 1, taught: taught, coach: '', shown: false);
       }
       // a second new idea today: the side lesson first on the next day
       _sideFirst[skill] = _ymd(_now());
@@ -2217,6 +2226,9 @@ class TownFlow {
   final _metSkills = <String>{};
   String? _newIdeaDay;
   final _sideFirst = <String, String>{};
+
+  /// The problem a side lesson was given on (once a problem).
+  Problem? _sideLessonOn;
 
   /// Whether a step back into [skill] may happen now: a skill met before
   /// may; a new one only as the day's one new idea (journey J5).

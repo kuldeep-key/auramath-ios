@@ -109,6 +109,57 @@ void main() {
     await h.close();
   });
 
+  testWidgets('the same renaming slip twice on one problem: the side lesson '
+      'once, then the worked steps', (tester) async {
+    final h = TownHarness(tester, 'side-twice');
+    await h.open(
+      startInTown: true,
+      band: 'C',
+      spec: const TownSpec(helpOrder: true, sideLessons: true),
+    );
+    await h.settle(500, 3);
+    await h.tap('Build', exact: true);
+    await h.tap('Farm');
+    await h.tap('Vegetable patch');
+    await h.tap('Place it');
+    await h.settle();
+    await h.tap('Place here');
+    await h.tap('Let’s build');
+    await h.settle(700, 6);
+    Future<void> sideLesson() async {
+      await h.tap('OK');
+      for (final s in h.flow.lastSideLesson!.steps) {
+        await h.answer(s.answer);
+      }
+      await h.tap('OK');
+      await h.settle(400, 4);
+    }
+
+    final pieces = h.flow.content.piecesOf('B03');
+    int? slip;
+    for (var k = 0; k < pieces.length; k++) {
+      final u = h.flow.lastServed!;
+      slip = renamingSlipsFor(u)
+          .where((m) => renamingSlips.contains(diagnose(u, m.value)?.type))
+          .firstOrNull
+          ?.value;
+      if (slip != null) break;
+      await h.answer(u.answer);
+      await h.settle(700, 6);
+    }
+    expect(slip, isNotNull, reason: 'a piece with a renaming slip');
+    await h.answer(slip!);
+    expect(find.textContaining('with renaming'), findsWidgets);
+    final first = h.flow.lastSideLesson;
+    await sideLesson();
+    // the same slip again: the help moves on, not the same lesson again
+    await h.answer(slip);
+    expect(find.textContaining('Let’s work it out together.'), findsWidgets);
+    expect(find.textContaining('with renaming'), findsNothing);
+    expect(h.flow.lastSideLesson, same(first));
+    await h.close();
+  });
+
   testWidgets('one new idea a day: a second new skill waits', (tester) async {
     final h = TownHarness(tester, 'idea');
     await h.open(startInTown: true, spec: const TownSpec(sideLessons: true));
