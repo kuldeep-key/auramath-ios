@@ -218,9 +218,21 @@ class TownUi extends ChangeNotifier {
     // QST-32: symbols said as words, never by their names
     final sp = speaker;
     if (sp == null) return;
-    _saidAt = DateTime.now();
+    final now = DateTime.now();
+    // a card's own line, read as it opened (ask): not said a second time
+    if (!asked &&
+        text == _cardLine &&
+        _cardAt != null &&
+        now.difference(_cardAt!).inMilliseconds < 1500) {
+      return;
+    }
+    _saidAt = now;
     sp(spokenSymbols(text, band));
   }
+
+  /// The line of the card [ask] opened last, and when.
+  String? _cardLine;
+  DateTime? _cardAt;
 
   void hush() => silencer?.call();
 
@@ -279,6 +291,20 @@ class TownUi extends ChangeNotifier {
   /// Shows the fox saying [text]; with [buttons], completes with the index
   /// tapped (the demo's `V`). With none, completes at once.
   Future<int> ask(String text, [List<HelperBtn> buttons = const []]) {
+    // Bramble's card reads itself (Hard and Julia, 30 Dec: a card after a
+    // wrong answer stayed silent until the speaker was tapped), unless a
+    // line was said for it just now
+    final said = _saidAt;
+    final now = DateTime.now();
+    _cardLine = null;
+    if (said == null || now.difference(said).inMilliseconds > 400) {
+      say(text);
+      // only a line the card did read is held back from a second say
+      if (_saidAt != said) {
+        _cardLine = text;
+        _cardAt = now;
+      }
+    }
     final done = Completer<int>();
     helper = HelperState(text, buttons, (i) {
       // a card answered stops its line (Hard, 30 Dec)

@@ -436,7 +436,8 @@ JobQuestion? _one(String id, String band, math.Random r, int i) {
       return JobQuestion(
         text:
             'Sam’s fence will be $total $u long. He built $a $u '
-            'on Monday and $b on Tuesday. How much is still to go?',
+            'on Monday and $b on Tuesday. How many more '
+            '${u == 'm' ? 'meters' : u} does he need?',
         answer: total - a - b,
         hint: 'First, how much is built? Then how much is left?',
         steps: [

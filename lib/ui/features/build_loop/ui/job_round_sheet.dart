@@ -69,7 +69,10 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
   _Phase _phase = _Phase.ask;
   final _clock = Stopwatch()..start();
 
+  // Julia, 30 Dec: a bright "Yippee!" or "Let's go!" before the next one
   static const _cheers = [
+    'Yippee! You got it!',
+    'Let’s go! That’s it!',
     'Yay! You got it!',
     'Woo-hoo! That’s it!',
     'Yes! That’s right!',
@@ -117,8 +120,26 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       widget.say(_line!);
       return;
     }
+    // Help asked again after its hint: the worked steps, the child types
+    // the answer at the end (Julia, 30 Dec: show how, don't add words)
+    if (_helps++ > 0 && _shown.isNotEmpty) {
+      _walkSteps();
+      return;
+    }
     setState(() => _line = 'Let’s look together. ${_q.hint} Take your time.');
     widget.say(_line!);
+  }
+
+  int _helps = 0;
+
+  void _walkSteps() {
+    setState(() {
+      _typed = '';
+      _phase = _Phase.steps;
+      _step = 0;
+      _line = 'Let’s work it out together.';
+    });
+    widget.say('Let’s work it out together. ${_shown.first}');
   }
 
   Future<void> _check() async {
@@ -144,15 +165,15 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
     if (_q.isRight(v)) {
       AuraSound.right();
       AuraHaptics.snap();
-      final line = _misses == 0
-          ? _cheers[(_i + _clean) % _cheers.length]
-          : _walked
+      final line = _walked
           ? 'That’s it! We worked it out together.'
+          : _misses == 0
+          ? _cheers[(_i + _clean) % _cheers.length]
           : 'You fixed it yourself!';
-      if (_misses == 0) {
-        _clean++;
-      } else if (_walked) {
+      if (_walked) {
         _together++;
+      } else if (_misses == 0) {
+        _clean++;
       } else {
         _fixed++;
       }
@@ -182,13 +203,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       widget.say(_q.hint);
       return;
     }
-    setState(() {
-      _typed = '';
-      _phase = _Phase.steps;
-      _step = 0;
-      _line = 'Let’s work it out together.';
-    });
-    widget.say('Let’s work it out together. ${_shown.first}');
+    _walkSteps();
   }
 
   void _nextStep() {
@@ -231,6 +246,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       final u = _qs[_i].unchained;
       if (!clean && u != null) _qs[_i] = u;
       _helped = false;
+      _helps = 0;
       _walked = false;
       _misses = 0;
       _typed = '';

@@ -18,7 +18,7 @@ class SpokenWords {
 final _blank = RegExp(r'_{2,}|□');
 
 /// [sentence] (e.g. "45 − 18 = ?", "7 + ___ = 10") as it is said for a
-/// child in [band]: "45 minus 18 equals what?", "7 plus what number
+/// child in [band]: "What is 45 minus 18?", "7 plus what number
 /// equals 10?". Two blanks in a bond ("___ + ___ = 10") are Julia's
 /// "Which two numbers make 10?". Numbers stay as numbers for the voice to
 /// read; any other text is left as it is.
@@ -33,6 +33,10 @@ String spokenMath(String sentence, String band) {
   final take = band == 'A' || band == 'B'
       ? SpokenWords.takeAway
       : SpokenWords.minus;
+  // the answer asked for at the end is a question: "What is 7 plus 2?",
+  // never "7 plus 2 equals what?" (Julia, 30 Dec)
+  final ask = _askAtEnd.firstMatch(s);
+  if (ask != null) return 'What is ${_words(ask[1]!, take)}?';
   var asked = false;
   final out = <String>[];
   for (final t in s.split(RegExp(r'\s+'))) {
@@ -56,6 +60,23 @@ String spokenMath(String sentence, String band) {
   return asked ? '$said?' : said;
 }
 
+/// A sum that asks for its answer at the end: "7 + 2 = ?", "9 − 4 = ___".
+final _askAtEnd = RegExp(
+  r'^(\d[\d,]*(?:\s+[+−-]\s+\d[\d,]*)+)\s*=\s*(?:\?|_{2,}|□)$',
+);
+
+/// "7 + 2" in words for a sum: "7 plus 2".
+String _words(String sum, String take) => sum
+    .split(RegExp(r'\s+'))
+    .map(
+      (t) => switch (t) {
+        '+' => SpokenWords.plus,
+        '−' || '-' => take,
+        _ => t,
+      },
+    )
+    .join(' ');
+
 /// The symbols in any line the voice reads (a worked step, a coach line)
 /// said in words for [band], the rest left as it is: "3 + 1 = 4. The wall
 /// is 4 m." is "3 plus 1 equals 4. The wall is 4 m.".
@@ -64,6 +85,14 @@ String spokenSymbols(String text, String band) {
       ? SpokenWords.takeAway
       : SpokenWords.minus;
   return text
+      // a sum asking for its answer: "What is 9 take away 4?" (Julia)
+      .replaceAllMapped(
+        RegExp(
+          r'(?<=\s|^)(\d[\d,]*(?:\s+[+−]\s+\d[\d,]*)+)\s+=\s+(?:\?|_{2,}|□)'
+          r'(?=\s|$|[.,!?])\??',
+        ),
+        (m) => 'What is ${_words(m[1]!, take)}?',
+      )
       .replaceAllMapped(
         RegExp(r'(?<=\s|^)(\+|−|=|_{2,}|□)(?=\s|$|[.,!?])'),
         (m) => switch (m[1]) {

@@ -249,7 +249,7 @@ class _Gen {
           }),
           l(e + t, 3),
           '${e + t}',
-          'Start at ${math.max(e, t)}. Count on ${math.min(e, t)}.',
+          _onHint(math.max(e, t), math.min(e, t)),
           '$e + $t = ${e + t}',
         ),
         _Item(
@@ -441,7 +441,7 @@ class _Gen {
           }),
           l(e - t, 3),
           '${e - t}',
-          'Count back $t from $e.',
+          _backHint(e, t),
           '$e − $t = ${e - t}',
         ),
         _Item(
@@ -501,7 +501,7 @@ class _Gen {
           }),
           l(n - rr, 4, [n + rr]),
           '${n - rr}',
-          'Count on from $rr to $n.',
+          _upHint(rr, n),
           '$n − $rr = ${n - rr}',
         ),
         _Item(
@@ -513,7 +513,7 @@ class _Gen {
           }),
           l(ii - a, 4),
           '${ii - a}',
-          '$ii is the whole. Count on from $a.',
+          '$ii is the whole. ${_upHint(a, ii)}',
           '$ii − $a = ${ii - a}',
         ),
       ];
@@ -565,7 +565,7 @@ class _Gen {
           }),
           l(a - ii, 4, [a + ii]),
           '${a - ii}',
-          'Count on from $ii to $a.',
+          _upHint(ii, a),
           '$a − $ii = ${a - ii}',
         ),
       ];
@@ -1050,7 +1050,7 @@ class _Gen {
           }),
           l(ii + a, 3),
           '${ii + a}',
-          'Count on $a from $ii.',
+          _onHint(ii, a),
           '${[for (var k = 0; k < a - 1; k++) ii + k + 1].join(', ')}, and one '
               'more. So $ii + $a = ${ii + a}',
         ),
@@ -1099,7 +1099,7 @@ class _Gen {
           }),
           l(ii + a, 4, [ii - a]),
           '${ii + a}',
-          'Count on $a from $ii.',
+          _onHint(ii, a),
           '$ii + $a = ${ii + a}',
         ),
       ];
@@ -1249,8 +1249,10 @@ class _Gen {
         ),
         _Item(
           'BM',
+          // Julia, 30 Dec: "How many more … do we need?", never "How much
+          // is still to go?"
           'The new field needs $n m of fence. Sam puts up $rr m, then $ii m. '
-              'How much is still to go?',
+              'How many more meters do we need?',
           JobVis('bars', {
             'rows': [
               {'label': 'first', 'value': rr},
@@ -1299,7 +1301,7 @@ class _Gen {
           }),
           l(n - rr, 4, [n + rr, n - rr + 10]),
           '${n - rr}',
-          'Count on from $rr to $n.',
+          _upHint(rr, n),
           '$n − $rr = ${n - rr}',
         ),
         _plank(2),
@@ -1327,7 +1329,7 @@ class _Gen {
         }),
         l(n - rr, 3),
         '${n - rr}',
-        'Count back $rr from $n.',
+        _backHint(n, rr),
         '$n, ${[for (var k = 0; k < rr - 1; k++) n - k - 1].join(', ')}, and '
             'one more back. So $n − $rr = ${n - rr}',
       ),
@@ -1345,7 +1347,7 @@ class _Gen {
       _Item(
         'BM',
         'The new field needs $n m of fence. Sam puts up $e m, then $t m. How '
-            'much is still to go?',
+            'many more meters do we need?',
         JobVis('bars', {
           'rows': [
             {'label': 'first', 'value': e},
@@ -1434,3 +1436,22 @@ class _Gen {
         : rope(2100, 8900, 650, 1900, lengthUnit(g));
   }
 }
+
+// Julia, 30 Dec: counting on or back one at a time is for small numbers.
+// Past them the hint splits into tens and ones, the way she teaches it
+// (39 − 19, 42 + 29).
+
+/// Add [n] to [from].
+String _onHint(int from, int n) => n <= 5 || from + n <= 20
+    ? 'Start at $from. Count on $n.'
+    : 'Add the tens of $n to $from first, then the ones.';
+
+/// Take [n] from [from].
+String _backHint(int from, int n) => n <= 5 && from <= 20
+    ? 'Count back $n from $from.'
+    : 'Take away the tens first, then the ones.';
+
+/// How far from [lo] up to [hi].
+String _upHint(int lo, int hi) => hi - lo <= 10 && hi <= 20
+    ? 'Count on from $lo to $hi.'
+    : 'Count on in tens from $lo, then in ones, to $hi.';

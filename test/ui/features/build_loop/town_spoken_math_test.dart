@@ -21,15 +21,16 @@ void main() {
 
     test('one blank is "what number"', () {
       expect(spokenMath('7 + ___ = 10', 'B'), '7 plus what number equals 10?');
-      expect(spokenMath('3 + 1 = □', 'D'), '3 plus 1 equals what number?');
+      expect(spokenMath('3 + 1 = □', 'D'), 'What is 3 plus 1?');
     });
 
     test('two blanks in a bond: "Which two numbers make ten?"', () {
       expect(spokenMath('___ + ___ = 10', 'A'), 'Which two numbers make 10?');
     });
 
-    test('? at the end is "what"', () {
-      expect(spokenMath('45 − 18 = ?', 'C'), '45 minus 18 equals what?');
+    test('the answer asked at the end is "What is …?" (Julia, 30 Dec)', () {
+      expect(spokenMath('45 − 18 = ?', 'C'), 'What is 45 minus 18?');
+      expect(spokenMath('7 + 2 = ?', 'A'), 'What is 7 plus 2?');
     });
 
     test('never a symbol\'s name', () {
@@ -60,10 +61,7 @@ void main() {
       spokenSymbols('Start at 9. Count back 4.', 'C'),
       'Start at 9. Count back 4.',
     );
-    expect(
-      spokenSymbols('9 − 4 = ___', 'A'),
-      '9 take away 4 equals what number',
-    );
+    expect(spokenSymbols('9 − 4 = ___', 'A'), 'What is 9 take away 4?');
   });
 
   testWidgets('the screen reader reads the plate\'s sum and the unknown in '
@@ -80,10 +78,7 @@ void main() {
       ),
     );
     final a = e.parts[0].value, b = e.parts[1].value;
-    expect(
-      find.bySemanticsLabel('$a plus $b equals what number?'),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('What is $a plus $b?'), findsOneWidget);
     expect(find.bySemanticsLabel('the unknown'), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('___')), findsNothing);
     handle.dispose();

@@ -3856,8 +3856,14 @@ class TownFlow {
         void help() {
           if (d.hints.isEmpty) return;
           log.hintsAsked++;
+          // every hint given and Help asked again: the answer, so the child
+          // can type it and go on (Julia, 30 Dec: "give them the solution")
+          final out = helpRung >= d.hints.length - 1 && d.steps.isNotEmpty;
           helpRung = math.min(d.hints.length - 1, helpRung + 1);
-          final line = d.hints[helpRung];
+          final line = out
+              ? 'Here is how: ${d.steps.last} Type ${u.answer}.'
+              : d.hints[helpRung];
+          if (out) taught = true;
           ui
             ..coachSay(line)
             ..say(line, asked: true);
