@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 
+import 'to_the_case.dart';
+
 /// The whole online-first path on a real build, against a dev backend:
 /// a grown-up sets up on a fresh phone with an emailed link, hands the
 /// phone to the child, and the child's lesson reaches the server.
@@ -97,6 +99,7 @@ void main() {
 
     // the child's phone now: Keep going opens a lesson the server made
     await tap(find.text('Keep going'));
+    await toTheCase(tester);
     await tap(find.text("Got it, let's draw"));
     await see(find.text('Drag a bar up here.'));
     await tap(find.byKey(const Key('slotA')));

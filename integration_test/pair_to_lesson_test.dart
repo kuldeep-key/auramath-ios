@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 
+import 'to_the_case.dart';
+
 /// A child's own phone, end to end against a dev backend: the grown-up's
 /// side (family, consent, child, a pairing code) is made over HTTP; the
 /// phone pairs with the code, and its lesson reaches the server.
@@ -92,6 +94,7 @@ void main() {
     await tap(find.text("Let's go"));
 
     await tap(find.text('Keep going'));
+    await toTheCase(tester);
     await tap(find.text("Got it, let's draw"));
     await see(find.text('Drag a bar up here.'));
     await tap(find.byKey(const Key('slotA')));
