@@ -316,7 +316,7 @@ class TownDaysSheet extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Each day you visit, a lantern lights up. Light $total and the town has a lantern festival, with 20 seeds for you!',
+          'Each day you visit, a lantern lights up. Light $total and the town has a lantern festival!',
           style: Tk.text(
             16,
             weight: FontWeight.w700,

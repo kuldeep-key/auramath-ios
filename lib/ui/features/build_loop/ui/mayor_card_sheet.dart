@@ -13,7 +13,14 @@ import 'town_kit.dart';
 // earned looks like a loss.
 
 /// A deed the child does in town: each moves the level ring on.
-typedef Deed = ({String id, String icon, String label, String line});
+/// [did] finishes "Because you …" on the morning a new level shows.
+typedef Deed = ({
+  String id,
+  String icon,
+  String label,
+  String line,
+  String did,
+});
 
 const levelDeeds = <Deed>[
   (
@@ -21,36 +28,42 @@ const levelDeeds = <Deed>[
     icon: '🏠',
     label: 'Your house',
     line: 'Build the mayor’s house in {town}.',
+    did: 'built your house',
   ),
   (
     id: 'post',
     icon: '📮',
     label: 'Helping Ollie',
     line: 'Ollie needs help sorting the post.',
+    did: 'helped Ollie with the post',
   ),
   (
     id: 'garden',
     icon: '🌷',
     label: 'Maria’s garden',
     line: 'Maria would love a garden to grow in.',
+    did: 'made Maria’s garden',
   ),
   (
     id: 'home',
     icon: '🏡',
     label: 'A family home',
     line: 'A new family needs a home in {town}.',
+    did: 'built a home for a new family',
   ),
   (
     id: 'land',
     icon: '🧭',
     label: 'New land',
     line: 'There is more land to explore past the hills.',
+    did: 'explored new land',
   ),
   (
     id: 'night',
     icon: '🌙',
     label: 'Saying goodnight',
     line: 'Say goodnight to {town} at the end of your day.',
+    did: 'said goodnight to {town}',
   ),
 ];
 
@@ -316,7 +329,12 @@ class MayorCardSheet extends StatelessWidget {
     this.voiceOn,
     this.onVoice,
     this.nextTrophy,
+    this.coins,
   });
+
+  /// The child's coins, shown as a number under the name (D-2026-12-24-11);
+  /// null leaves them out.
+  final int? coins;
 
   /// What finds the next trophy, in words (null: all won).
   final String? nextTrophy;
@@ -399,6 +417,23 @@ class MayorCardSheet extends StatelessWidget {
                       color: Tk.muted,
                     ),
                   ),
+                  if (coins case final c?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        key: const ValueKey('mayor-coins'),
+                        padding: const EdgeInsets.fromLTRB(6, 3, 10, 3),
+                        decoration: BoxDecoration(
+                          color: Fv.butterSoft,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: Fv.butterLip, width: 1.5),
+                        ),
+                        child: Text(
+                          '🪙 $c ${c == 1 ? 'coin' : 'coins'}',
+                          style: Fv.small.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

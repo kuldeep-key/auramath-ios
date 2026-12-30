@@ -842,6 +842,8 @@ class TownFlow {
     _day = _ymd(_now());
     _clock.start();
     _recordVisit();
+    // a new town starts at Level 1, so its first new level has a morning
+    if (_levelSeen == null && !state.built.contains('B01')) _seeLevel(1);
     if (state.built.contains('B01') || (j == null && startInTown)) {
       _houseDrawn = true;
       final spec = _doneHouse;
@@ -1095,6 +1097,53 @@ class TownFlow {
     return math.min(4, days.length);
   }
 
+  /// The level the child was last shown, kept with the deeds as
+  /// "seen-L{n}" (the server's town has no field for it); null for a town
+  /// from before this.
+  int? get _levelSeen {
+    for (final d in deeds) {
+      if (d.startsWith('seen-L')) return int.tryParse(d.substring(6));
+    }
+    return null;
+  }
+
+  void _seeLevel(int n) {
+    deeds
+      ..removeWhere((d) => d.startsWith('seen-L'))
+      ..add('seen-L$n');
+  }
+
+  /// The morning a new level shows (J6 §6.4): "Level N! Good morning,
+  /// [title]!" with one true "because you…" line, read aloud, with a
+  /// cheer that ends by itself. Once for each level; a town from before
+  /// this starts from where it is, with no card.
+  @visibleForTesting
+  Future<void> runLevelMorning() => _levelMorning();
+
+  Future<void> _levelMorning() async {
+    final level = mayorLevel(roadDeeds);
+    final seen = _levelSeen;
+    if (seen != null && level <= seen) return;
+    _seeLevel(level);
+    save();
+    if (seen == null) return;
+    final done = [
+      for (final d in levelDeeds)
+        if (roadDeeds.contains(d.id)) d.did.replaceAll('{town}', townName),
+    ];
+    final why = done.skip(math.max(0, done.length - 2)).join(' and ');
+    final line =
+        'Level $level! Good morning, ${mayorTitle(roadDeeds)}! '
+        'Because you $why.';
+    _cheer();
+    ui
+      ..confetti += 1
+      ..change();
+    ui.say(line);
+    await ui.ask(line, const [HelperBtn('Hooray!', BtnKind.yellow)]);
+    ui.hideHelper();
+  }
+
   /// Four lanterns lit this week: a lantern festival, once a week (a
   /// cheer, no coins). Behind the lanterns switch, off until redesigned.
   @visibleForTesting
@@ -1131,6 +1180,7 @@ class TownFlow {
           plants: plants,
           trophies: trophies,
           nextTrophy: nextTrophy,
+          coins: ui.seeds,
           stickers: ui.spec.scrapbook ? stickers : null,
           lanterns: ui.spec.lanterns ? lanterns : null,
           face: mayorFace,
@@ -1219,7 +1269,15 @@ class TownFlow {
       return;
     }
     session.seeds -= landPrice;
-    ui.seeds = session.seeds;
+    // the number counts down to what is left, never jumps
+    final from = ui.seeds;
+    unawaited(
+      game.tweens.run(700, (t) {
+        ui
+          ..seeds = (from - (from - session.seeds) * t).round()
+          ..change();
+      }),
+    );
     state.explored.add(land);
     _jobsDone.add('land');
     _deed('land');
@@ -1484,8 +1542,8 @@ class TownFlow {
   void tapCoins() {
     if (_busy || ui.building || _foxAsking) return;
     _tell(
-      'These are your coins! You earn them with every build and game. '
-      'Save them for new things in your town.',
+      'These are your coins! You earn them when you finish a build or a '
+      'job. Save them to buy new land.',
     );
   }
 
@@ -2962,6 +3020,7 @@ class TownFlow {
       _signsTalk = true;
       if (!visiting) {
         _busy = true;
+        if (arriving) await _levelMorning();
         await _festival();
         _busy = false;
       }

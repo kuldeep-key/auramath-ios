@@ -71,19 +71,27 @@ class TownHud extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // the coins as a picture, never a number (BLD-10, BAN-07);
-              // a tap says what they are for
+              // the coins, as a number (D-2026-12-24-11: shown as a number,
+              // earned for finishing, only spent); a tap says what they are
+              // for
               Pressable(
                 onTap: onCoins,
                 travel: 2,
-                semanticLabel: 'Coins',
+                semanticLabel:
+                    '${ui.seeds} ${ui.seeds == 1 ? 'coin' : 'coins'}',
                 builder: (context, down) => _Plate(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const _Picture('🪙'),
                       const SizedBox(width: 8),
-                      Text('Coins', style: Fv.label),
+                      Text(
+                        '${ui.seeds}',
+                        key: const ValueKey('town-coins'),
+                        style: Fv.label.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1055,7 +1063,7 @@ class FinishedBanner extends StatelessWidget {
   );
 }
 
-/// "+10 🌱": lifts a little, then flies up to the seed counter.
+/// "+10 coins": lifts a little, then flies up to the coin counter.
 class SeedFloat extends StatelessWidget {
   const SeedFloat({super.key, required this.seeds, required this.size});
   final int seeds;
@@ -1087,7 +1095,7 @@ class SeedFloat extends StatelessWidget {
         ],
       );
     },
-    // the kit's reward tile: a picture and words, never a number (BLD-10)
+    // the kit's reward tile: the coin and how many (D-2026-12-24-11)
     child: Container(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
       decoration: BoxDecoration(
@@ -1098,9 +1106,9 @@ class SeedFloat extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const _Picture('🌱', size: 36),
+          const _Picture('🪙', size: 36),
           const SizedBox(height: 4),
-          Text('New seeds!', style: Fv.label),
+          Text('+$seeds ${seeds == 1 ? 'coin' : 'coins'}', style: Fv.label),
         ],
       ),
     ),

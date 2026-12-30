@@ -142,7 +142,8 @@ void main() {
     await h.open();
     await h.settle(500, 4);
     expect(find.text('Hello!'), findsOneWidget);
-    await h.tap('Coins', exact: true);
+    await tester.tap(find.byKey(const ValueKey('town-coins')));
+    await h.settle();
     expect(find.textContaining('These are your coins!'), findsNothing);
     await h.flow.tapSignOf('R1').timeout(const Duration(seconds: 1));
     await h.settle(200, 2);

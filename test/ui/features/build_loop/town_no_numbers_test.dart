@@ -4,8 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'town_harness.dart';
 
 /// What a child sees in the town never counts, ranks or locks (V52-11,
-/// STK-02, BLD-10, BAN-05, BAN-07): no day count, no board of other towns,
-/// no seed number, no padlock.
+/// STK-02, BAN-05, BAN-07): no day count, no board of other towns, no
+/// padlock. The one number is the coins (D-2026-12-24-11).
+
+/// Text with a digit in it, other than the coins on the top bar.
+final _digits = find.byWidgetPredicate(
+  (w) =>
+      w is Text &&
+      w.key != const ValueKey('town-coins') &&
+      RegExp(r'\d').hasMatch(w.data ?? ''),
+);
 void main() {
   testWidgets('the town shows no counts, boards, numbers or padlocks', (
     tester,
@@ -16,9 +24,9 @@ void main() {
     expect(find.text('Town days'), findsNothing);
     expect(find.text('Neighbors'), findsNothing);
     expect(find.byIcon(Icons.lock_rounded), findsNothing);
-    // the coins plate is a picture and a word
-    expect(find.text('Coins'), findsWidgets);
-    expect(find.text('${h.flow.session.seeds}'), findsNothing);
+    // the coins plate is the coin and how many (D-2026-12-24-11)
+    final coins = tester.widget<Text>(find.byKey(const ValueKey('town-coins')));
+    expect(coins.data, '${h.flow.session.seeds}');
     expect(h.game.town.tagCounts, isFalse);
 
     // a build's page says what it gives, not how much
@@ -41,7 +49,7 @@ void main() {
     expect(find.text('Give every new family a home'), findsOneWidget);
     expect(find.text('Make friends with everyone in town'), findsOneWidget);
     expect(find.textContaining('Explore '), findsOneWidget);
-    expect(find.textContaining(RegExp(r'\d')), findsNothing);
+    expect(_digits, findsNothing);
     await h.tap('Back to my town');
     expect(find.text('My goals'), findsNothing);
     await h.close();
@@ -51,7 +59,8 @@ void main() {
     final h = TownHarness(tester, 'coins');
     await h.open(startInTown: true);
     await h.settle(500, 3);
-    await h.tap('Coins', exact: true);
+    await tester.tap(find.byKey(const ValueKey('town-coins')));
+    await h.settle();
     expect(find.textContaining('These are your coins!'), findsOneWidget);
     // a card with no buttons goes by itself; it never stays for ever
     await h.settle(500, 16);
@@ -63,7 +72,8 @@ void main() {
     final h = TownHarness(tester, 'coins-close');
     await h.open(startInTown: true);
     await h.settle(500, 3);
-    await h.tap('Coins', exact: true);
+    await tester.tap(find.byKey(const ValueKey('town-coins')));
+    await h.settle();
     expect(h.flow.ui.helper, isNotNull);
     await tester.tap(find.byKey(const ValueKey('helper-close')));
     await h.settle(300, 2);

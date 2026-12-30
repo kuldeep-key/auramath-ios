@@ -56,7 +56,9 @@ void main() {
     // the next trophy is one empty place and one line, never a count
     expect(find.byKey(const ValueKey('trophy-next')), findsOneWidget);
     expect(find.text('Next: finish 3 buildings'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'\d+ of \d+|coins')), findsNothing);
+    expect(find.textContaining(RegExp(r'\d+ of \d+')), findsNothing);
+    // the coins, as a number, under the name
+    expect(find.byKey(const ValueKey('mayor-coins')), findsOneWidget);
     await h.shot('card');
     await h.close();
   });
@@ -134,6 +136,50 @@ void main() {
     expect(find.text('My Scrapbook'), findsNothing);
     expect(find.text('This week’s lanterns'), findsNothing);
     await h.tap('Back to my town');
+    await h.close();
+  });
+
+  testWidgets('a new level has its morning: "Level N! Good morning", one '
+      'true "because you…" line, and only once', (tester) async {
+    final h = TownHarness(tester, 'level-morning');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    // a new town starts at Level 1 (the house is built when it opens)
+    h.flow.deeds
+      ..removeWhere((d) => d.startsWith('seen-L'))
+      ..add('seen-L1');
+    h.flow.deeds.addAll({'house', 'post', 'garden'});
+    unawaited(h.flow.runLevelMorning());
+    await h.settle(600, 4);
+    expect(
+      find.textContaining(
+        'Level 2! Good morning, Busy mayor! Because you helped Ollie with '
+        'the post and made Maria’s garden.',
+      ),
+      findsOneWidget,
+    );
+    await h.tap('Hooray!');
+    expect(h.flow.snapshot()['deeds'], contains('seen-L2'));
+    // the same level again: no card
+    unawaited(h.flow.runLevelMorning());
+    await h.settle(300, 2);
+    expect(h.flow.ui.helper, isNull);
+    await h.close();
+  });
+
+  testWidgets('a town from before this starts where it is, with no card', (
+    tester,
+  ) async {
+    final h = TownHarness(tester, 'level-morning-old');
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    h.flow.deeds
+      ..removeWhere((d) => d.startsWith('seen-L'))
+      ..addAll({'house', 'post', 'garden', 'home'});
+    unawaited(h.flow.runLevelMorning());
+    await h.settle(300, 2);
+    expect(find.textContaining('Good morning'), findsNothing);
+    expect(h.flow.snapshot()['deeds'], contains('seen-L3'));
     await h.close();
   });
 }
