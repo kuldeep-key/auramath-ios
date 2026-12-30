@@ -1000,7 +1000,6 @@ class TownFlow {
     ui.openSheet(
       (_) => GoalsSheet(
         goals: list,
-        deeds: roadDeeds,
         onCard: () {
           if (!done.isCompleted) done.complete(true);
         },
@@ -1055,6 +1054,23 @@ class TownFlow {
       (icon: '🏆', name: 'Tricky Champ'),
   ];
 
+  /// What finds the next trophy, in words, in the trophies' order
+  /// (null: all won). Never a count of what is left.
+  String? get nextTrophy {
+    final won = {for (final t in trophies) t.name};
+    if (!won.contains('First Brick')) return 'build the mayor’s house';
+    if (!won.contains('Busy Builder')) return 'finish 3 buildings';
+    if (!won.contains('Land Explorer')) return 'explore new land';
+    if (!won.contains('Tricky Champ')) {
+      return ui.spec.trickyOne
+          ? 'get a Tricky one right'
+          : buyLand
+          ? 'buy new land'
+          : null;
+    }
+    return null;
+  }
+
   /// The Scrapbook's stickers: a townsperson helped, once each.
   List<({String pic, String who})> get stickers {
     final seen = <String>{};
@@ -1079,8 +1095,8 @@ class TownFlow {
     return math.min(4, days.length);
   }
 
-  /// Four lanterns lit this week: a lantern festival, once a week, and 20
-  /// coins (the demo's).
+  /// Four lanterns lit this week: a lantern festival, once a week (a
+  /// cheer, no coins). Behind the lanterns switch, off until redesigned.
   @visibleForTesting
   Future<void> runFestival() => _festival();
 
@@ -1091,7 +1107,7 @@ class TownFlow {
     deeds
       ..removeWhere((d) => d.startsWith('fest-'))
       ..add(week);
-    session.seeds += 20;
+    // no coins: coins are never given for days played (D-2026-12-24-11)
     _cheer();
     ui
       ..confetti += 1
@@ -1100,7 +1116,6 @@ class TownFlow {
     final line =
         'All four lanterns are lit! It’s a lantern festival in $townName!';
     ui.say(line);
-    await _countSeeds(20);
     await ui.ask(line, const [HelperBtn('Hooray!', BtnKind.yellow)]);
     ui.hideHelper();
   }
@@ -1115,6 +1130,7 @@ class TownFlow {
           deeds: roadDeeds,
           plants: plants,
           trophies: trophies,
+          nextTrophy: nextTrophy,
           stickers: ui.spec.scrapbook ? stickers : null,
           lanterns: ui.spec.lanterns ? lanterns : null,
           face: mayorFace,
@@ -1140,7 +1156,9 @@ class TownFlow {
       ),
       tall: true,
     );
-    ui.say('${mayorTitle(roadDeeds)}, Mayor of $townName.');
+    ui.say(
+      'Level ${mayorLevel(roadDeeds)}. ${mayorTitle(roadDeeds)}, Mayor of $townName.',
+    );
     final another = await done.future;
     await ui.closeSheet();
     if (another) await pickLook?.call();

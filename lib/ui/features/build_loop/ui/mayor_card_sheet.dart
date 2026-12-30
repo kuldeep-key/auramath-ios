@@ -1,34 +1,84 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../flow/town_ui.dart' show BtnKind;
 import 'town_kit.dart';
 
-// The mayor card and the Level road (the v5 demo's goals screen), with
-// the child-safety rules over the demo: no level number, no "n of m
-// stones", no ranking, and nothing not yet earned looks like a loss.
+// The mayor card (the farm valley kit's "Mayor card" page): the level
+// ring around the mayor's face, the "Level N" pill, what comes next on
+// blue paper, the Learning Garden and the trophy shelf. Decided 24 Dec
+// (D-2026-12-24-11): the level ring follows the design. Still kept: no
+// ranking, no days counted, no coins left to earn, and nothing not yet
+// earned looks like a loss.
 
-/// A deed on the Level road: each lights a stone.
-typedef Deed = ({String id, String icon, String label});
+/// A deed the child does in town: each moves the level ring on.
+typedef Deed = ({String id, String icon, String label, String line});
 
-const levelRoad = <Deed>[
-  (id: 'house', icon: '🏠', label: 'Your house'),
-  (id: 'post', icon: '📮', label: 'Helping Ollie'),
-  (id: 'garden', icon: '🌷', label: 'Maria’s garden'),
-  (id: 'home', icon: '🏡', label: 'A family home'),
-  (id: 'land', icon: '🧭', label: 'New land'),
-  (id: 'night', icon: '🌙', label: 'Saying goodnight'),
+const levelDeeds = <Deed>[
+  (
+    id: 'house',
+    icon: '🏠',
+    label: 'Your house',
+    line: 'Build the mayor’s house in {town}.',
+  ),
+  (
+    id: 'post',
+    icon: '📮',
+    label: 'Helping Ollie',
+    line: 'Ollie needs help sorting the post.',
+  ),
+  (
+    id: 'garden',
+    icon: '🌷',
+    label: 'Maria’s garden',
+    line: 'Maria would love a garden to grow in.',
+  ),
+  (
+    id: 'home',
+    icon: '🏡',
+    label: 'A family home',
+    line: 'A new family needs a home in {town}.',
+  ),
+  (
+    id: 'land',
+    icon: '🧭',
+    label: 'New land',
+    line: 'There is more land to explore past the hills.',
+  ),
+  (
+    id: 'night',
+    icon: '🌙',
+    label: 'Saying goodnight',
+    line: 'Say goodnight to {town} at the end of your day.',
+  ),
 ];
 
-/// The mayor's title, from the deeds done: words, never a number.
-String mayorTitle(Set<String> deeds) {
-  final n = levelRoad.where((d) => deeds.contains(d.id)).length;
-  return n < 2
-      ? 'New mayor'
-      : n < 4
-      ? 'Busy mayor'
-      : n < 6
-      ? 'Builder mayor'
-      : 'Valley mayor';
+/// The mayor's titles, one for each level (Level N is the title's place
+/// in this list, J6 §6.4): words for what the mayor does, never ability.
+const mayorTitles = [
+  'New mayor',
+  'Busy mayor',
+  'Builder mayor',
+  'Valley mayor',
+];
+
+/// Deeds done, of the six.
+int _done(Set<String> deeds) =>
+    levelDeeds.where((d) => deeds.contains(d.id)).length;
+
+/// The mayor's level, 1 to 4: two deeds to each level, and the last
+/// level once all six are done. Only ever rises: deeds are kept for good.
+int mayorLevel(Set<String> deeds) => math.min(4, 1 + _done(deeds) ~/ 2);
+
+/// The mayor's title, from the deeds done.
+String mayorTitle(Set<String> deeds) => mayorTitles[mayorLevel(deeds) - 1];
+
+/// How full the level ring is, 0 to 1: the way through this level to the
+/// next, and full at the last level.
+double ringFill(Set<String> deeds) {
+  if (mayorLevel(deeds) == mayorTitles.length) return 1;
+  return (_done(deeds) % 2) / 2;
 }
 
 /// A plant in the Learning Garden, one for each kind of question.
@@ -37,50 +87,214 @@ typedef Plant = ({String kind, String stage});
 /// A trophy, earned.
 typedef Trophy = ({String icon, String name});
 
-/// The road: a stone for each deed, lit when done. An unlit stone is a
-/// soft dashed ring, not a grey "missing" one.
-class LevelRoad extends StatelessWidget {
-  const LevelRoad({super.key, required this.deeds});
-  final Set<String> deeds;
+/// The level ring (kit "Level ring, mayor card"): the mayor's face in a
+/// brown ring that fills with butter. 120 wide with a face of 96 and a
+/// line of 10, or 104, 84 and 8 on a small phone. The "Level N" pill sits
+/// on the ring's lower edge. The fill grows smoothly when it changes.
+class LevelRing extends StatelessWidget {
+  const LevelRing({
+    super.key,
+    required this.fill,
+    required this.level,
+    this.face,
+    this.small = false,
+  });
+
+  final double fill;
+  final int level;
+  final Widget Function(double size)? face;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = small ? 104.0 : 120.0;
+    final inner = small ? 84.0 : 96.0;
+    final line = small ? 8.0 : 10.0;
+    return Semantics(
+      label: 'Level $level',
+      child: ExcludeSemantics(
+        child: SizedBox(
+          key: const ValueKey('mayor-face'),
+          width: size,
+          height: size + 14,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.topCenter,
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: fill.clamp(0, 1)),
+                duration: const Duration(milliseconds: 600),
+                curve: Curves.easeOutCubic,
+                builder: (_, f, child) => CustomPaint(
+                  key: const ValueKey('level-ring'),
+                  painter: _RingPainter(f, line),
+                  child: child,
+                ),
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Center(
+                    child: ClipOval(
+                      child: Container(
+                        width: inner,
+                        height: inner,
+                        color: Fv.pictureWell,
+                        alignment: Alignment.center,
+                        child: FittedBox(
+                          child:
+                              face?.call(inner * 0.8) ??
+                              const Text('🙂', style: TextStyle(fontSize: 40)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // the pill, centred on the ring's lower edge
+              Positioned(
+                top: size - 14,
+                child: Container(
+                  key: const ValueKey('level-badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Fv.leaf,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: Fv.creamHi, width: 2),
+                  ),
+                  child: Text(
+                    'Level $level',
+                    style: Fv.small.copyWith(
+                      color: Fv.creamHi,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.fill, this.line);
+  final double fill;
+  final double line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(
+      line / 2,
+      line / 2,
+      size.width - line,
+      size.height - line,
+    );
+    canvas.drawOval(r, Paint()..color = Fv.creamHi);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = line
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(r, 0, math.pi * 2, false, stroke..color = Fv.ink3);
+    if (fill >= 0.999) {
+      canvas.drawArc(r, 0, math.pi * 2, false, stroke..color = Fv.butter);
+    } else if (fill > 0) {
+      canvas.drawArc(
+        r,
+        -math.pi / 2,
+        math.pi * 2 * fill,
+        false,
+        stroke..color = Fv.butter,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.fill != fill || old.line != line;
+}
+
+/// The trophy shelf (kit "Trophy shelf"): won trophies in order, then one
+/// empty place on a wooden board, and one line under it saying what
+/// finds the next. All won: no empty place and no line.
+class TrophyShelf extends StatelessWidget {
+  const TrophyShelf({super.key, required this.trophies, this.next});
+  final List<Trophy> trophies;
+
+  /// What finds the next trophy, in words (null: all won).
+  final String? next;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label:
-        'My Level road. ${[for (final d in levelRoad)
-          if (deeds.contains(d.id)) d.label].join(', ')}',
+    label: [
+      if (trophies.isEmpty) 'No trophies yet',
+      for (final t in trophies) t.name,
+      if (next case final n?) 'Next: $n',
+    ].join('. '),
     child: ExcludeSemantics(
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (i, d) in levelRoad.indexed) ...[
-            if (i > 0)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  height: 4,
-                  color: deeds.contains(d.id) ? Fv.butter : Fv.creamEdge,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              for (final t in trophies)
+                Container(
+                  key: ValueKey('trophy-${t.name}'),
+                  width: 64,
+                  height: 80,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Fv.pictureWell,
+                    borderRadius: BorderRadius.circular(Fv.rKey),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(t.icon, style: const TextStyle(fontSize: 30)),
+                      FittedBox(
+                        child: Text(
+                          t.name,
+                          style: Tk.text(11, weight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            AnimatedContainer(
-              key: ValueKey('stone-${d.id}'),
-              duration: const Duration(milliseconds: 300),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: deeds.contains(d.id) ? Fv.butter : Fv.creamHi,
-                border: Border.all(
-                  color: deeds.contains(d.id) ? Fv.butterLip : Fv.creamEdge,
-                  width: 2.5,
+              if (next != null)
+                Container(
+                  key: const ValueKey('trophy-next'),
+                  width: 44,
+                  height: 44,
+                  margin: const EdgeInsets.only(bottom: 4),
+                  decoration: BoxDecoration(
+                    color: Fv.shade,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Fv.line, width: 2.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text('?', style: Fv.heading.copyWith(color: Fv.ink3)),
                 ),
-              ),
-              alignment: Alignment.center,
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 300),
-                opacity: deeds.contains(d.id) ? 1 : 0.35,
-                child: Text(d.icon, style: const TextStyle(fontSize: 20)),
-              ),
+            ],
+          ),
+          Container(
+            height: 8,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: BoxDecoration(
+              gradient: Fv.woodFace,
+              borderRadius: BorderRadius.circular(4),
             ),
-          ],
+          ),
+          if (next case final n?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Next: $n', style: Fv.small),
+            ),
         ],
       ),
     ),
@@ -101,7 +315,11 @@ class MayorCardSheet extends StatelessWidget {
     this.onPickLook,
     this.voiceOn,
     this.onVoice,
+    this.nextTrophy,
   });
+
+  /// What finds the next trophy, in words (null: all won).
+  final String? nextTrophy;
 
   /// The mayor's own look, drawn at a size (null: a plain face).
   final Widget Function(double size)? face;
@@ -140,9 +358,9 @@ class MayorCardSheet extends StatelessWidget {
     _ => 'a sprout',
   };
 
-  /// The first deed on the road not yet done (null: all done).
+  /// The first deed not yet done (null: all done).
   Deed? get _next => [
-    for (final d in levelRoad)
+    for (final d in levelDeeds)
       if (!deeds.contains(d.id)) d,
   ].firstOrNull;
 
@@ -156,93 +374,90 @@ class MayorCardSheet extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          // the mayor's look in a butter ring (the kit's mayor card; the
-          // ring is whole, never a progress arc)
-          Container(
-            key: const ValueKey('mayor-face'),
-            width: 84,
-            height: 84,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Fv.creamHi,
-              border: Border.all(color: Fv.butter, width: 4),
+      LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            // the mayor's look in the level ring (kit "Level ring, mayor
+            // card"; the small one on a small phone)
+            LevelRing(
+              fill: ringFill(deeds),
+              level: mayorLevel(deeds),
+              face: face,
+              small: box.maxWidth < 360,
             ),
-            child: ClipOval(
-              child: ColoredBox(
-                color: Fv.pictureWell,
-                child: Center(
-                  child: FittedBox(
-                    child:
-                        face?.call(72) ??
-                        const Text('🙂', style: TextStyle(fontSize: 40)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(mayorTitle(deeds), style: Fv.title),
+                  Text(
+                    'Mayor of $town',
+                    style: Tk.text(
+                      16,
+                      weight: FontWeight.w700,
+                      color: Tk.muted,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(mayorTitle(deeds), style: Fv.title),
-                Text(
-                  'Mayor of $town',
-                  style: Tk.text(16, weight: FontWeight.w700, color: Tk.muted),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
       if (_next case final next?) ...[
         const SizedBox(height: 14),
-        // what comes next on the road (the kit's "At Level 2 you get"
-        // card, in words: no level number)
-        Container(
-          key: const ValueKey('road-next'),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: Fv.cardFace,
-            borderRadius: BorderRadius.circular(Fv.rKey),
-            boxShadow: const [
-              BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 3)),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: Fv.markSecond,
-                  borderRadius: BorderRadius.circular(Fv.rKey),
-                ),
-                alignment: Alignment.center,
-                child: Text(next.icon, style: const TextStyle(fontSize: 28)),
+        // what comes next (kit "Next unlock": a picture on blue paper, the
+        // name and one line; never how many coins are left)
+        Semantics(
+          container: true,
+          label: 'Next: ${next.label}. ${next.line.replaceAll('{town}', town)}',
+          child: ExcludeSemantics(
+            child: Container(
+              key: const ValueKey('road-next'),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: Fv.cardFace,
+                borderRadius: BorderRadius.circular(Fv.rControl),
+                boxShadow: const [
+                  BoxShadow(color: Fv.creamLipStrong, offset: Offset(0, 3)),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Next on your road',
-                      style: Fv.small.copyWith(color: Fv.leaf),
+              child: Row(
+                children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: Fv.markSecond,
+                      borderRadius: BorderRadius.circular(Fv.rKey),
                     ),
-                    Text(next.label, style: Fv.heading),
-                  ],
-                ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      next.icon,
+                      style: const TextStyle(fontSize: 38),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(next.label, style: Fv.heading),
+                        const SizedBox(height: 2),
+                        Text(
+                          next.line.replaceAll('{town}', town),
+                          style: Fv.small.copyWith(color: Fv.ink2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ],
-      _section('My Level road'),
-      LevelRoad(deeds: deeds),
       _section('My Learning Garden'),
       if (plants.isEmpty)
         Text(
@@ -345,26 +560,7 @@ class MayorCardSheet extends StatelessWidget {
           ),
       ],
       _section('My trophies'),
-      if (trophies.isEmpty)
-        Text(
-          'Trophies are waiting to be found!',
-          style: Tk.text(15, weight: FontWeight.w700, color: Tk.muted),
-        )
-      else
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final t in trophies)
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(t.icon, style: const TextStyle(fontSize: 32)),
-                  Text(t.name, style: Tk.text(13, weight: FontWeight.w800)),
-                ],
-              ),
-          ],
-        ),
+      TrophyShelf(trophies: trophies, next: nextTrophy),
       const SizedBox(height: 16),
       if (onPickLook case final pick?) ...[
         TownBtn(

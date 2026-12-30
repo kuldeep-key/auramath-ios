@@ -7,18 +7,35 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'town_harness.dart';
 
-/// The Level road and the mayor card (the demo's goals), with no level
-/// number, no "n of m", no ranking, and nothing shown as lost.
+/// The mayor card: the level ring and "Level N" (D-2026-12-24-11, the
+/// design), with no "n of m", no ranking, and nothing shown as lost.
 void main() {
   test('the title is in words and grows with the deeds', () {
     expect(mayorTitle({}), 'New mayor');
     expect(mayorTitle({'house', 'post'}), 'Busy mayor');
     expect(mayorTitle({'house', 'post', 'garden', 'home'}), 'Builder mayor');
-    expect(mayorTitle({for (final d in levelRoad) d.id}), 'Valley mayor');
+    expect(mayorTitle({for (final d in levelDeeds) d.id}), 'Valley mayor');
   });
 
-  testWidgets('goals show the road; the card has the title, the garden and '
-      'only the trophies earned', (tester) async {
+  test('Level N is the title\'s place; the ring fills on the way to the '
+      'next and is full at the last', () {
+    expect(mayorLevel({}), 1);
+    expect(ringFill({}), 0);
+    expect(mayorLevel({'house'}), 1);
+    expect(ringFill({'house'}), 0.5);
+    expect(mayorLevel({'house', 'post'}), 2);
+    expect(ringFill({'house', 'post'}), 0);
+    expect(mayorLevel({'house', 'post', 'garden'}), 2);
+    expect(ringFill({'house', 'post', 'garden'}), 0.5);
+    final all = {for (final d in levelDeeds) d.id};
+    expect(mayorLevel(all), 4);
+    expect(ringFill(all), 1);
+    // deeds that are not on the ring (jobs, festivals) move nothing
+    expect(mayorLevel({'job-post', 'tricky', 'fest-2026-12-21'}), 1);
+  });
+
+  testWidgets('goals are words only; the card has the ring, the level, the '
+      'garden and only the trophies earned', (tester) async {
     final h = TownHarness(tester, 'mayor-card');
     await h.open(startInTown: true);
     await h.settle(500, 3);
@@ -26,16 +43,20 @@ void main() {
     h.flow.deeds.addAll({'house', 'post'});
     await h.tap('Goals', exact: true);
     await h.settle(500, 3);
-    expect(find.byKey(const ValueKey('stone-house')), findsOneWidget);
-    expect(find.byKey(const ValueKey('stone-night')), findsOneWidget);
-    await h.shot('goals-road');
+    expect(find.byKey(const ValueKey('level-ring')), findsNothing);
+    await h.shot('goals');
     await tester.tap(find.byKey(const ValueKey('goals-card')));
     await h.settle(600, 4);
     expect(find.text('Busy mayor'), findsOneWidget);
     expect(find.text('My Learning Garden'), findsOneWidget);
+    expect(find.byKey(const ValueKey('level-ring')), findsOneWidget);
+    expect(find.text('Level 2'), findsOneWidget);
     expect(find.text('First Brick'), findsOneWidget);
     expect(find.text('Land Explorer'), findsNothing);
-    expect(find.textContaining(RegExp(r'Level \d|\d+ of \d+')), findsNothing);
+    // the next trophy is one empty place and one line, never a count
+    expect(find.byKey(const ValueKey('trophy-next')), findsOneWidget);
+    expect(find.text('Next: finish 3 buildings'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+ of \d+|coins')), findsNothing);
     await h.shot('card');
     await h.close();
   });
@@ -68,11 +89,12 @@ void main() {
     await h.settle(600, 4);
     expect(find.textContaining('lantern festival'), findsOneWidget);
     await h.tap('Hooray!');
-    expect(h.flow.session.seeds, before + 20);
+    // a cheer, never coins for days played (D-2026-12-24-11)
+    expect(h.flow.session.seeds, before);
     // once a week
     unawaited(h.flow.runFestival());
     await h.settle(300, 2);
-    expect(h.flow.session.seeds, before + 20);
+    expect(h.flow.session.seeds, before);
 
     h.flow.deeds.addAll({'job-post', 'job-lane'});
     expect([for (final s in h.flow.stickers) s.who], ['Ollie']);

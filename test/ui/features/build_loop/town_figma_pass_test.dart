@@ -8,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../helpers/shots.dart';
 
 // The farm valley kit's look picker and mayor card (Figma "mayor-picker"
-// and "mayor-card, first build"), within the safety rules: no level
-// number, no "n of m", no progress ring.
+// and "mayor-card, first build"), with the kit's level ring and "Level N"
+// (D-2026-12-24-11), and still no "n of m".
 
 const _colours = [
   Color(0xFFF4C7A1),
@@ -168,23 +168,30 @@ void main() {
   });
 
   group('the mayor card', () {
-    testWidgets('says what comes next on the road, in words', (tester) async {
+    testWidgets('the ring, the level and what comes next, in words', (
+      tester,
+    ) async {
       _phone(tester);
       await tester.pumpWidget(shotApp(_card()));
       await tester.pumpAndSettle();
-      expect(find.text('Next on your road'), findsOneWidget);
       expect(find.text('Maria’s garden'), findsOneWidget);
+      expect(
+        find.text('Maria would love a garden to grow in.'),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('mayor-face')), findsOneWidget);
-      expect(find.textContaining('Level 2'), findsNothing);
+      expect(find.text('Level 2'), findsOneWidget);
+      expect(find.text('Busy mayor'), findsOneWidget);
     });
 
     testWidgets('no next card once the road is done', (tester) async {
       _phone(tester);
       await tester.pumpWidget(
-        shotApp(_card(deeds: {for (final d in levelRoad) d.id})),
+        shotApp(_card(deeds: {for (final d in levelDeeds) d.id})),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('road-next')), findsNothing);
+      expect(find.text('Level 4'), findsOneWidget);
     });
 
     testWidgets('Pick another look and the voice switch', (tester) async {
