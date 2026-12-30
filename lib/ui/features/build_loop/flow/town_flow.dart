@@ -194,6 +194,9 @@ class TownFlow {
   /// Today's rest has been taken (or is being taken).
   bool _rested = false;
 
+  /// When today's rest began; null with no rest taken.
+  DateTime? _restedAt;
+
   /// The deeds on the Level road, for good (house, post, garden, home,
   /// land, night).
   final deeds = <String>{};
@@ -372,6 +375,7 @@ class TownFlow {
         'playedMs': math.min(_played.inMilliseconds, 86400000),
         'night': _night,
         if (_rested) 'rested': true,
+        if (_restedAt case final t?) 'restedAt': t.millisecondsSinceEpoch,
         if (_jobsDone.isNotEmpty) 'jobs': _jobsDone.toList(),
         'built': _builtIds,
         if (_trickyOffers > 0) 'tricky': _trickyOffers,
@@ -542,6 +546,9 @@ class TownFlow {
       _playedBefore = at<num>(day['playedMs'])?.toInt() ?? 0;
       _night = day['night'] == true;
       _rested = day['rested'] == true;
+      if (at<num>(day['restedAt']) case final ms?) {
+        _restedAt = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+      }
       _jobsDone.addAll((at<List>(day['jobs']) ?? const []).whereType());
       _builtIds.addAll((at<List>(day['built']) ?? const []).whereType());
       _trickyOffers = (at<num>(day['tricky'])?.toInt() ?? 0).clamp(0, 3);
@@ -601,7 +608,13 @@ class TownFlow {
     } else if (town.hitsPlot(p)) {
       final f = _onPlotTap;
       _onPlotTap = null;
-      f?.call();
+      if (f != null) {
+        f();
+      } else if (state.built.contains('B01') && !visiting) {
+        // the mayor's house tells about itself, as every other build does
+        // (Hard, 30 Dec: a tap on it did nothing)
+        _only(_mayorHouseCard);
+      }
     } else {
       final r = town.badgeAt(p);
       if (r != null) _tapSign(r);
@@ -1467,6 +1480,19 @@ class TownFlow {
   // ── making a build bigger (the demo's ⬆ Make it bigger) ──
 
   /// A finished build's card: its size, About, and Make it bigger.
+  /// A tap on the mayor's house: what it is, and About.
+  Future<void> _mayorHouseCard() async {
+    final t = content.item('B01');
+    const line = 'Your house, Mayor! This is where you look after the town.';
+    ui.say(line);
+    final a = await ui.ask(line, const [
+      HelperBtn('About', BtnKind.white),
+      HelperBtn('OK', BtnKind.yellow),
+    ]);
+    ui.hideHelper();
+    if (a == 0) await _learn(t);
+  }
+
   Future<void> _buildCard(Placed e, CatalogItem t) async {
     final name = t.name.toLowerCase();
     if (e.size >= 3) {
@@ -2576,6 +2602,10 @@ class TownFlow {
     VoidCallback? onHelp,
     String go = 'Build',
   }) {
+    // each question asks the server's voice again: one slow line must not
+    // leave the rest of the town silent (Hard, 30 Dec: a child heard
+    // nothing with read aloud on)
+    ui.waker?.call();
     final done = Completer<int>();
     final shown = start != null && gap ? start : null;
     ui.plate = model == null
@@ -3021,6 +3051,22 @@ class TownFlow {
       return;
     }
     if (_played < dayLength) {
+      final restLeft = _restedAt == null
+          ? Duration.zero
+          : restFor - _now().difference(_restedAt!);
+      if (arriving && _rested && restHalfway && restLeft > Duration.zero) {
+        // the rest isn't over: the town sleeps on (Hard, 30 Dec: going
+        // Home and back in skipped it)
+        ui
+          ..resting = true
+          ..goodnight = true
+          ..change();
+        ui.say(
+          'Rest time, Mayor! Come back a little later to finish your day '
+          'in $townName.',
+        );
+        return;
+      }
       if (arriving && _rested && restHalfway) {
         // back from today's rest (the demo's RST-03)
         await ui.ask(
@@ -3070,12 +3116,16 @@ class TownFlow {
           (e.region == 'any' || state.explored.contains(e.region)),
       orElse: () => content.catalog[1],
     );
+    // what's next, by name: its reason alone ("So everyone can cross the
+    // river.") read as if it were done already (Hard, 30 Dec)
+    final tomorrow =
+        'Tomorrow, how about the ${next.name.toLowerCase()}? ${next.why}';
     final done = Completer<void>();
     ui.openSheet(
       (_) => SunsetSheet(
         town: townName,
         built: [for (final id in _builtIds) _buildLabel(id)],
-        tomorrow: next.why,
+        tomorrow: tomorrow,
         onGoodnight: () => done.complete(),
       ),
     );
@@ -3084,7 +3134,7 @@ class TownFlow {
         'Today in $townName.',
         for (final l in SunsetSheet.linesFor(townName, [
           for (final id in _builtIds) _buildLabel(id),
-        ], next.why))
+        ], tomorrow))
           l.line,
         'Time to rest, Mayor. See you tomorrow!',
       ].join(' '),
@@ -3125,6 +3175,7 @@ class TownFlow {
     );
     ui.hideHelper();
     _rested = true;
+    _restedAt = _now();
     _clock.stop();
     save();
     ui
@@ -3216,11 +3267,13 @@ class TownFlow {
         const [
           HelperBtn('Later', BtnKind.white),
           HelperBtn('Let’s build', BtnKind.yellow),
+          HelperBtn('✋ Move it', BtnKind.small),
         ],
       );
       ui.hideHelper();
       stop();
       if (a == 1) await _buildPlaced(r);
+      if (a == 2) await _moveSite(r, n);
       return;
     }
   }
@@ -3282,12 +3335,33 @@ class TownFlow {
       const [
         HelperBtn('Later', BtnKind.white),
         HelperBtn('Let’s build', BtnKind.yellow),
+        HelperBtn('✋ Move it', BtnKind.small),
       ],
     );
     ui.hideHelper();
     stop();
     if (r == 1) await _buildPlaced(e);
+    if (r == 2) await _moveSite(e, t);
   });
+
+  /// A build not finished yet can go somewhere else (Hard, 30 Dec: a
+  /// bridge put down in the wrong place stayed there): the child places
+  /// it again, and keeps what is built of it.
+  Future<void> _moveSite(Placed e, CatalogItem t) async {
+    final from = town.placedBounds(e).center;
+    town.placed.remove(e);
+    final to = await _place(t, from, false);
+    if (to == null) {
+      town.placed.add(e);
+      return;
+    }
+    town.addPlaced(e.id, e.art, to.i, to.j, e.w, e.h)
+      ..sprite = e.sprite
+      ..pieces = e.pieces
+      ..stage = e.stage;
+    AuraSound.snap();
+    save();
+  }
 
   // placing: the ghost follows the finger, tile by tile
   ({int di, int dj})? _grab;
@@ -3776,6 +3850,19 @@ class TownFlow {
         var misses = 0;
         var ladder = 0;
         var taught = false;
+        // Help on the keys: the model's hints, one more at each tap (Hard,
+        // 30 Dec: it was grey on every piece's question)
+        var helpRung = -1;
+        void help() {
+          if (d.hints.isEmpty) return;
+          log.hintsAsked++;
+          helpRung = math.min(d.hints.length - 1, helpRung + 1);
+          final line = d.hints[helpRung];
+          ui
+            ..coachSay(line)
+            ..say(line, asked: true);
+        }
+
         for (;;) {
           final v = await _g(
             _solve(
@@ -3785,6 +3872,7 @@ class TownFlow {
               coach: coach,
               gap: last != null,
               go: picking ? 'Pick' : 'Build',
+              onHelp: help,
             ),
           );
           if (session.attempt(log, v)) break;

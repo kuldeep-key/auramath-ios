@@ -186,7 +186,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey('job-card-${q.answer}')));
       await h.settle(600, 4);
     }
-    expect(find.text('Thank you, Mayor!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('job-thanks')), findsOneWidget);
     await h.close();
   });
 

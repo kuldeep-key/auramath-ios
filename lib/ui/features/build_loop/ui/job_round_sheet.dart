@@ -43,6 +43,25 @@ class JobRoundSheet extends StatefulWidget {
 enum _Phase { ask, steps, right, end }
 
 class _JobRoundSheetState extends State<JobRoundSheet> {
+  /// The thanks change from one job to the next (Hard, 30 Dec: the same
+  /// card every time felt flat); the first is always "Thank you, Mayor!".
+  static int _thanksTurn = 0;
+  late final int _thanks = _thanksTurn++ % _thankTitles.length;
+  static const _thankTitles = [
+    'Thank you, Mayor!',
+    'Hooray, Mayor!',
+    'You did it, Mayor!',
+    'Brilliant work, Mayor!',
+  ];
+  static const _thankLines = [
+    'is over the moon!',
+    'is so happy!',
+    'can’t stop smiling!',
+    'says you’re a star!',
+  ];
+  String get _thankTitle => _thankTitles[_thanks];
+  String _thankLine(String who) => '$who ${_thankLines[_thanks]}';
+
   int _i = 0, _misses = 0, _step = 0;
   int _clean = 0, _fixed = 0, _together = 0;
   String _typed = '';
@@ -201,7 +220,7 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
       widget.say(
         widget.basket
             ? 'Your basket is full! Thank you, Mayor!'
-            : 'Thank you, Mayor! ${widget.job.who} is over the moon! '
+            : '$_thankTitle ${_thankLine(widget.job.who)} '
                   '${_endLine()}',
       );
       return;
@@ -380,13 +399,14 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Thank you, Mayor!',
+            _thankTitle,
+            key: const ValueKey('job-thanks'),
             textAlign: TextAlign.center,
             style: Fv.title,
           ),
           const SizedBox(height: 4),
           Text(
-            '${job.who} is over the moon!',
+            _thankLine(job.who),
             textAlign: TextAlign.center,
             style: Fv.speech,
           ),
@@ -564,26 +584,23 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
           ),
         ] else ...[
           if (q.choices == null)
-            Container(
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Fv.creamHi,
-                borderRadius: BorderRadius.circular(Fv.rControl),
-                border: Border.all(
-                  color: _phase == _Phase.right && !widget.basket
-                      ? Fv.leaf
-                      : Fv.creamLipStrong,
-                  width: 2.5,
+            // Check sits beside the answer, as Build does on the build's
+            // keys: always in sight, never below the fold on a short phone
+            // (Hard, 30 Dec: it was cut off under the keys)
+            Row(
+              children: [
+                Expanded(child: _answerBox()),
+                const SizedBox(width: 8),
+                TownBtn(
+                  // the basket's pad says Done (doc 6, "Welcome basket")
+                  widget.basket ? 'Done' : '✓ Check',
+                  key: const ValueKey('job-check'),
+                  minHeight: 64,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  kind: _typed.isEmpty ? BtnKind.grey : BtnKind.yellow,
+                  onTap: _typed.isEmpty || _phase != _Phase.ask ? null : _check,
                 ),
-              ),
-              child: Text(
-                _typed.isEmpty ? '?' : _typed,
-                key: const ValueKey('job-typed'),
-                style: Fv.answer.copyWith(
-                  color: _typed.isEmpty ? Fv.line : Fv.ink,
-                ),
-              ),
+              ],
             ),
           const SizedBox(height: 8),
           if (q.choices case final cards?) ...[
@@ -597,22 +614,32 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
               kind: BtnKind.white,
               onTap: _phase == _Phase.ask ? _help : null,
             ),
-          ] else ...[
+          ] else
             _pad(),
-            const SizedBox(height: 6),
-            TownBtn(
-              // the basket's pad says Done (doc 6, "Welcome basket")
-              widget.basket ? 'Done' : '✓ Check',
-              key: const ValueKey('job-check'),
-              wide: true,
-              kind: _typed.isEmpty ? BtnKind.grey : BtnKind.yellow,
-              onTap: _typed.isEmpty || _phase != _Phase.ask ? null : _check,
-            ),
-          ],
         ],
       ],
     );
   }
+
+  Widget _answerBox() => Container(
+    height: 64,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: Fv.creamHi,
+      borderRadius: BorderRadius.circular(Fv.rControl),
+      border: Border.all(
+        color: _phase == _Phase.right && !widget.basket
+            ? Fv.leaf
+            : Fv.creamLipStrong,
+        width: 2.5,
+      ),
+    ),
+    child: Text(
+      _typed.isEmpty ? '?' : _typed,
+      key: const ValueKey('job-typed'),
+      style: Fv.answer.copyWith(color: _typed.isEmpty ? Fv.line : Fv.ink),
+    ),
+  );
 
   Widget _cards(List<int> cards, JobQuestion q) {
     String label(int v) => q.labels?.call(v) ?? '$v';

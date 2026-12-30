@@ -20,7 +20,9 @@ import 'tweens.dart';
 /// The mayor's plot (the demo's `I`), in tiles.
 const mayorPlot = (i: 11, j: 9);
 
-const _plots = [mayorPlot, (i: 7, j: 4), (i: 14, j: 13)];
+// the third plot sits back from the water: at (14, 13) its front
+// corner ran into the river (Hard, 30 Dec)
+const _plots = [mayorPlot, (i: 7, j: 4), (i: 14, j: 10)];
 
 const double _homeZoom = 1.12;
 const double minZoom = 0.6;
@@ -594,8 +596,25 @@ class TownWorld {
     for (final b in _badges) {
       b.open = lands.contains(b.region.land);
       if (!animate) b.opened = b.open ? 1 : 0;
+      // an open land is the town's to build on: its trees go, and its
+      // ground takes buildings (Hard, 30 Dec: the Riverbank opened, but
+      // nothing could stand there)
+      if (b.open) clearWild(landTiles(b.region), fade: animate);
     }
   }
+
+  /// The ground an open land gives the town round its sign: on the island,
+  /// off the water and the sand, and never on the sign itself.
+  static List<(int, int)> landTiles(Region r) => [
+    for (var a = r.ai - 4; a <= r.ai + 4; a++)
+      for (var b = r.aj - 4; b <= r.aj + 4; b++)
+        if (_onIsland(a, b) &&
+            !_isBeach(a, b) &&
+            !_isRiver(a, b) &&
+            !_isLake(a, b) &&
+            !((r.ai - a).abs() <= 1 && (r.aj - b).abs() <= 1))
+          (a, b),
+  ];
 
   /// The top of the helper card on screen, so signs fade under it.
   double? helperTop;
@@ -1088,7 +1107,28 @@ class TownWorld {
     return best;
   }
 
+  bool _showsReady(Placed p) =>
+      p.visible && p.ready && p.pick == 0 && p.beds >= 1;
+
+  /// Where a crop's "Ready!" sign hangs, in the world.
+  Offset _readyAt(Placed p) =>
+      iso(p.i * 4 + p.w * 2.0, p.j * 4 + p.h * 2.0) +
+      Offset(0, -(p.w + p.h) * 8.0 - 10);
+
   Placed? placedAt(Offset screenPoint) {
+    // A "Ready!" sign keeps its size as the town zooms out, so it can
+    // stand off its crop: a tap on it is a tap on the crop (Hard, 30 Dec)
+    final w = toWorld(screenPoint);
+    for (final p in placed) {
+      if (!_showsReady(p)) continue;
+      final over = _readyAt(p);
+      final sign = Rect.fromCenter(
+        center: over + const Offset(0, -20),
+        width: 96,
+        height: 44,
+      );
+      if (_labelRect(sign, over).contains(w)) return p;
+    }
     final t = tileAt(screenPoint);
     for (final e in placed) {
       if (t.i >= e.i - 1 &&
@@ -1553,10 +1593,8 @@ class TownWorld {
             over,
             () => _renderTag(canvas, over, p.stage, p.pieces),
           );
-        } else if (p.visible && p.ready && p.pick == 0 && p.beds >= 1) {
-          final over =
-              iso(p.i * 4 + p.w * 2.0, p.j * 4 + p.h * 2.0) +
-              Offset(0, -(p.w + p.h) * 8.0 - 10);
+        } else if (_showsReady(p)) {
+          final over = _readyAt(p);
           _atLabelSize(canvas, over, () => _renderReady(canvas, over));
         }
       }

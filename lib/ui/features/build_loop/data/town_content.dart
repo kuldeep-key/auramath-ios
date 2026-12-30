@@ -1139,6 +1139,10 @@ ProblemModel modelFor(Problem e) {
 /// "Therefore, the wall is 45 blocks tall."
 /// The cheers a right answer gets before its "Therefore…" line, in turn
 /// (Julia's feedback, 29 Dec: "Yippee" or "Let's go").
+/// How long the town's rest lasts before the day can go on (Hard, 30
+/// Dec: going Home and straight back in skipped it).
+const restFor = Duration(minutes: 30);
+
 const rightCheers = ['Yippee!', 'You got it!', 'Let’s go!', 'Yes!'];
 
 String thereforeLine((String, String) frame, int answer) =>

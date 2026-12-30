@@ -189,6 +189,9 @@ class TownUi extends ChangeNotifier {
   void Function(String text)? speaker;
   VoidCallback? silencer;
 
+  /// Wakes a voice that rested after a slow line (see [ReadAloud.wake]).
+  VoidCallback? waker;
+
   /// Whether a line is playing now (the app's voice); null with none.
   ValueListenable<bool>? speaking;
   DateTime? _saidAt;

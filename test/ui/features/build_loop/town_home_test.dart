@@ -28,8 +28,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: TownHomeScreen(
-          info: () async =>
-              (nickname: 'Sam', town: null, night: false, rested: false),
+          info: () async => (
+            nickname: 'Sam',
+            town: null,
+            night: false,
+            rested: false,
+            resting: false,
+          ),
           onGo: () => went++,
           onGrownUps: () {},
         ),
@@ -52,6 +57,7 @@ void main() {
       town: 'Honey Vale',
       night: false,
       rested: false,
+      resting: false,
     ));
     expect(find.text('Honey Vale missed you, Mayor Sam!'), findsOneWidget);
     expect(find.text('Mayor Sam'), findsOneWidget);
@@ -64,6 +70,7 @@ void main() {
       town: 'Honey Vale',
       night: true,
       rested: false,
+      resting: false,
     ));
     expect(find.text('Goodnight, Mayor! See you tomorrow.'), findsOneWidget);
     expect(find.textContaining('Fly down'), findsNothing);
@@ -83,8 +90,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: TownHomeScreen(
-          info: () async =>
-              (nickname: null, town: 'Honey Vale', night: false, rested: false),
+          info: () async => (
+            nickname: null,
+            town: 'Honey Vale',
+            night: false,
+            rested: false,
+            resting: false,
+          ),
           onGo: () {},
           onGrownUps: () => grown++,
         ),
@@ -148,6 +160,7 @@ void main() {
               town: 'Sunny Meadow',
               night: false,
               rested: false,
+              resting: false,
             ),
             onGo: () {},
             onGrownUps: () {},

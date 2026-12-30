@@ -459,6 +459,7 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     ui
       ..speaker = voice?.say
       ..silencer = voice?.stop
+      ..waker = voice?.wake
       ..speaking = voice?.speaking;
     // the town fades in over the sky it waited on, never pops; the
     // phone's Back is the town's to answer

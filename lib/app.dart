@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'data/services/voice.dart' show TimedVoice;
+import 'data/services/voice.dart' show LessonVoice, TimedVoice;
 import 'deps.dart';
 import 'l10n/app_localizations.dart';
 import 'routing/paths.dart';
@@ -76,6 +76,10 @@ class _AuraAppState extends State<AuraApp> {
       // the speaker on every child screen (NFR-06)
       say: widget.deps.voice.say,
       stop: _stopVoice,
+      wake: switch (widget.deps.voice) {
+        final LessonVoice v => v.beginLesson,
+        _ => null,
+      },
       speaking: widget.deps.voice.speaking,
       reading: switch (widget.deps.voice) {
         final TimedVoice timed => timed.reading,

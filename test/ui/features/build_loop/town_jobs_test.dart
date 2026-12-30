@@ -138,7 +138,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('job-check')));
       await h.settle(600, 4);
     }
-    expect(find.text('Thank you, Mayor!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('job-thanks')), findsOneWidget);
     expect(find.text('You did them all on your own!'), findsOneWidget);
     await h.shot('end');
     await h.tap('Tick it off');

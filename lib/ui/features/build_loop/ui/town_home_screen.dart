@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/motion/farm_backdrop.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/parts/speak_button.dart' show ReadAloud;
+import '../data/town_content.dart' show restFor;
 import '../data/town_names.dart';
 import 'town_kit.dart';
 
@@ -21,6 +22,10 @@ typedef TownHomeInfo = ({
 
   /// Today's rest was taken, and the day is not over.
   bool rested,
+
+  /// The rest is still on: the town opens again at the end of it, not
+  /// straight away (Hard, 30 Dec: leaving and coming back skipped it).
+  bool resting,
 });
 
 /// Reads the town as this phone keeps it: its name, and how today went.
@@ -30,7 +35,13 @@ TownHomeInfo townHomeInfo(
   DateTime? now,
 }) {
   if (state == null || state['introSeen'] != true) {
-    return (nickname: nickname, town: null, night: false, rested: false);
+    return (
+      nickname: nickname,
+      town: null,
+      night: false,
+      rested: false,
+      resting: false,
+    );
   }
   final id = state['town'];
   final own = state['ownName'];
@@ -42,11 +53,17 @@ TownHomeInfo townHomeInfo(
   final today =
       '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
   final isToday = day is Map && day['date'] == today;
+  final rested = isToday && day['rested'] == true && day['night'] != true;
+  final at = isToday ? day['restedAt'] : null;
   return (
     nickname: nickname,
     town: name,
     night: isToday && day['night'] == true,
-    rested: isToday && day['rested'] == true && day['night'] != true,
+    rested: rested,
+    resting:
+        rested &&
+        at is num &&
+        t.difference(DateTime.fromMillisecondsSinceEpoch(at.toInt())) < restFor,
   );
 }
 
@@ -120,7 +137,13 @@ class _TownHomeScreenState extends State<TownHomeScreen>
     try {
       info = await widget.info();
     } on Object {
-      info = (nickname: null, town: null, night: false, rested: false);
+      info = (
+        nickname: null,
+        town: null,
+        night: false,
+        rested: false,
+        resting: false,
+      );
     }
     if (!mounted) return;
     setState(() => _info = info);
@@ -149,13 +172,14 @@ class _TownHomeScreenState extends State<TownHomeScreen>
   static String _line(TownHomeInfo i) {
     if (i.town == null) return 'A little town that grows when you do math.';
     if (i.night) return 'Goodnight, ${_mayor(i)}! See you tomorrow.';
+    if (i.resting) return '${i.town} is resting. Come back a little later!';
     if (i.rested) return 'The sun is still up in ${i.town}!';
     return '${i.town} missed you, ${_mayor(i)}!';
   }
 
   static String? _button(TownHomeInfo i) {
     if (i.town == null) return 'Let’s fly in';
-    if (i.night) return null;
+    if (i.night || i.resting) return null;
     if (i.rested) return 'Keep going';
     return 'Fly down to my town';
   }
@@ -413,7 +437,9 @@ class _GrownUpsKey extends StatelessWidget {
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: hold.value,
-                  child: const ColoredBox(color: Fv.butterSoft),
+                  // a strong fill, so the hold's progress shows (Hard, 30
+                  // Dec: the pale one was hard to see)
+                  child: const ColoredBox(color: Fv.butter),
                 ),
               ),
               child!,

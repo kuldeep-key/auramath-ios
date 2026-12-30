@@ -20,6 +20,7 @@ class ReadAloud extends InheritedWidget {
     this.speaking,
     this.reading,
     this.stop,
+    this.wake,
     required super.child,
   });
 
@@ -27,6 +28,11 @@ class ReadAloud extends InheritedWidget {
 
   /// Stops the line being read now (a card closed, the app left).
   final VoidCallback? stop;
+
+  /// Lets a voice that went quiet after a line the server didn't give in
+  /// time try again (a lesson does it as it begins; the town, at each
+  /// question).
+  final VoidCallback? wake;
   final ValueListenable<bool>? speaking;
 
   /// The line being read now and how long its clip runs, from a voice
@@ -41,6 +47,7 @@ class ReadAloud extends InheritedWidget {
   bool updateShouldNotify(ReadAloud old) =>
       old.say != say ||
       old.stop != stop ||
+      old.wake != wake ||
       old.speaking != speaking ||
       old.reading != reading;
 }
