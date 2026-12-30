@@ -335,9 +335,36 @@ void main() {
   });
 
   group('Grades 3 and 4: a place at a time', () {
-    test('a second number of 10 or less is one step', () {
-      expect(place(264, 8), ['Count on 8: 264 + 8 = ?']);
-      expect(place(264, 8, plus: false), ['Count back 8: 264 − 8 = ?']);
+    // Julia's feedback (29 Dec): no counting on or back with big numbers
+    test('a second number of 10 or less goes through the next ten', () {
+      expect(place(264, 8), [
+        'Make the next ten first. 264 + 6 = ?',
+        'Now add the rest. 270 + 2 = ?',
+      ]);
+      expect(place(264, 8, plus: false), [
+        'Go back to the ten first. 264 − 4 = ?',
+        'Now take away the rest. 260 − 4 = ?',
+      ]);
+      // no ten to pass: the ones in one step
+      expect(place(264, 5), ['Add the ones. 264 + 5 = ?']);
+      expect(place(264, 3, plus: false), ['Take away the ones. 264 − 3 = ?']);
+      expect(place(260, 4), ['Add the ones. 260 + 4 = ?']);
+      expect(place(1234, 10), ['Add one ten. 1,234 + 10 = ?']);
+      expect(place(1234, 10, plus: false), [
+        'Take away one ten. 1,234 − 10 = ?',
+      ]);
+      for (final s in [...place(2465, 9), ...place(2465, 9, plus: false)]) {
+        expect(s, isNot(contains('Count')));
+      }
+    });
+
+    test('the steps end on the answer', () {
+      for (final (a, b) in [(264, 8), (1999, 7), (2465, 9), (300, 6)]) {
+        for (final plus in [true, false]) {
+          final steps = placeSteps(Sum(a, b, plus: plus));
+          expect(steps.last.answer, plus ? a + b : a - b, reason: '$a $b');
+        }
+      }
     });
 
     test('thousands, hundreds, tens, ones; a place that is 0 is skipped', () {

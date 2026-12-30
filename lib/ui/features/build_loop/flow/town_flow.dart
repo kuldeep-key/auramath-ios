@@ -2512,13 +2512,24 @@ class TownFlow {
   }
 
   int _practiceTurn = 0;
+  int _cheerTurn = 0;
 
   /// Point 14: after a right answer, "Therefore, the wall is 45 blocks
   /// tall." shown and said, with no tap; the build goes on by itself.
   // ponytail: a fixed wait, not the end of the spoken line (doc 9's
   // 1,400–5,000 ms rule); wait on the voice once it reports the end.
-  Future<void> _therefore((String, String) frame, int answer) async {
-    final line = thereforeLine(frame, answer);
+  ///
+  /// With [cheer], a short cheer goes first (Julia's feedback, 29 Dec: a
+  /// right answer is cheered before the next question).
+  Future<void> _therefore(
+    (String, String) frame,
+    int answer, {
+    bool cheer = false,
+  }) async {
+    final line = cheer
+        ? '${rightCheers[_cheerTurn++ % rightCheers.length]} '
+              '${thereforeLine(frame, answer)}'
+        : thereforeLine(frame, answer);
     await ui.ask(line);
     ui.say(line);
     await wait(2200);
@@ -3812,7 +3823,7 @@ class TownFlow {
         session.finishPiece(log, taught);
         _learned(u, log);
         // worked steps already end on the answer sentence
-        if (!taught) await _g(_therefore(d.frame, u.answer));
+        if (!taught) await _g(_therefore(d.frame, u.answer, cheer: true));
         // QST-28: practice on the finished model, after the credit is
         // kept (it changes none)
         if (u.family == 'CMm' || u.family == 'CMl') {

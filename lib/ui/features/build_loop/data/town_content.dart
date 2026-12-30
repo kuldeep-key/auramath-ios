@@ -1137,6 +1137,10 @@ ProblemModel modelFor(Problem e) {
 /// Point 14 (Ashutosh, 24 Dec): after a right answer, the question's
 /// answer sentence (its [frame], doc 3) with "Therefore," in front:
 /// "Therefore, the wall is 45 blocks tall."
+/// The cheers a right answer gets before its "Therefore…" line, in turn
+/// (Julia's feedback, 29 Dec: "Yippee" or "Let's go").
+const rightCheers = ['Yippee!', 'You got it!', 'Let’s go!', 'Yes!'];
+
 String thereforeLine((String, String) frame, int answer) =>
     'Therefore, ${frame.$1[0].toLowerCase()}${frame.$1.substring(1)} '
     '${withCommas(answer)} ${frame.$2}';

@@ -348,24 +348,17 @@ List<WorkStep> smallSteps(Sum s, {bool gap = false, bool smaller = false}) {
   ];
 }
 
-/// Bands C–D (doc 3, "Splitting a sum in Grades 3 and 4"): one step for
-/// a second number of 10 or less; else a place at a time, thousands to
-/// ones, skipping a place that is 0, with "Start at …" first when taking
-/// away. The second number is the smaller one when adding.
+/// Bands C–D (doc 3, "Splitting a sum in Grades 3 and 4"): a second
+/// number of 10 or less goes through the next ten (Julia's feedback,
+/// 29 Dec: no counting on or back with big numbers); else a place at a
+/// time, thousands to ones, skipping a place that is 0, with "Start at …"
+/// first when taking away. The second number is the smaller one when
+/// adding.
 List<WorkStep> placeSteps(Sum s) {
   final x = s.plus && s.b > s.a ? s.b : s.a;
   final y = s.plus && s.b > s.a ? s.a : s.b;
   final op = s.plus ? '+' : '−';
-  if (y <= 10) {
-    final t = Sum(x, y, plus: s.plus);
-    return [
-      WorkStep(
-        '${s.plus ? 'Count on' : 'Count back'} $y: ${t.text}',
-        answer: t.value,
-        sum: t,
-      ),
-    ];
-  }
+  if (y <= 10) return _nearSteps(x, y, plus: s.plus);
   final out = <WorkStep>[if (!s.plus) WorkStep('Start at ${withCommas(x)}.')];
   var at = x;
   for (final place in [1000, 100, 10, 1]) {
@@ -384,6 +377,38 @@ List<WorkStep> placeSteps(Sum s) {
     at = t.value;
   }
   return out;
+}
+
+/// [x] ± a [y] of 10 or less, a ten at a time: one ten added or taken
+/// whole; else to the next ten first when [y] goes past it, then the
+/// rest; else the ones in one step.
+List<WorkStep> _nearSteps(int x, int y, {required bool plus}) {
+  WorkStep step(String lead, int a, int b) {
+    final t = Sum(a, b, plus: plus);
+    return WorkStep('$lead ${t.text}', answer: t.value, sum: t);
+  }
+
+  if (y == 10) {
+    return [step(plus ? 'Add one ten.' : 'Take away one ten.', x, 10)];
+  }
+  final xo = x % 10;
+  if (plus) {
+    final up = 10 - xo;
+    if (xo > 0 && up < y) {
+      return [
+        step('Make the next ten first.', x, up),
+        step('Now add the rest.', x + up, y - up),
+      ];
+    }
+    return [step('Add the ones.', x, y)];
+  }
+  if (xo > 0 && y > xo && x > 10) {
+    return [
+      step('Go back to the ten first.', x, xo),
+      step('Now take away the rest.', x - xo, y - xo),
+    ];
+  }
+  return [step('Take away the ones.', x, y)];
 }
 
 /// The words Bramble says with each tap while counting aloud (doc 9,
