@@ -19,10 +19,14 @@ class ReadAloud extends InheritedWidget {
     required this.say,
     this.speaking,
     this.reading,
+    this.stop,
     required super.child,
   });
 
   final void Function(String text) say;
+
+  /// Stops the line being read now (a card closed, the app left).
+  final VoidCallback? stop;
   final ValueListenable<bool>? speaking;
 
   /// The line being read now and how long its clip runs, from a voice
@@ -35,7 +39,10 @@ class ReadAloud extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ReadAloud old) =>
-      old.say != say || old.speaking != speaking || old.reading != reading;
+      old.say != say ||
+      old.stop != stop ||
+      old.speaking != speaking ||
+      old.reading != reading;
 }
 
 /// The prototype's `.speak` fill: a blue that lightens to the top.

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/town_repository.dart';
 import '../../../core/parts/speak_button.dart';
@@ -140,6 +141,37 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   Timer? _idleTimer;
   bool _idle = false;
 
+  /// The app went to the background; back again mid-build, the child is
+  /// asked to keep going or go home (Hard, 30 Dec).
+  bool _away = false;
+  bool _welcomeBack = false;
+
+  /// Back pressed on the town that is Home: leave the app, or stay.
+  bool _leaving = false;
+
+  /// The phone's Back (Hard, 30 Dec): a question answers it; in a build,
+  /// the build's own back; a town that isn't Home goes Home; the town
+  /// that is Home asks before the app closes. A sheet waits on its own
+  /// buttons.
+  void _back() {
+    if (_welcomeBack || _leaving) {
+      setState(() => _leaving = false);
+      return;
+    }
+    if (ui.sheetOpen) return;
+    if (ui.onBack case final back?) {
+      back();
+      return;
+    }
+    if (!widget.isHome) {
+      widget.onHome();
+      return;
+    }
+    setState(() => _leaving = true);
+  }
+
+  AppLifecycleState _life = AppLifecycleState.resumed;
+
   void _touched() {
     _idleTimer?.cancel();
     if (_idle) setState(() => _idle = false);
@@ -161,8 +193,12 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
       _idleTimer = Timer(_idleAfter, _idleCheck);
       return;
     }
+    // said once per wait, and only with the app in front (Hard, 30 Dec)
+    final first = !_idle;
     setState(() => _idle = true);
-    ui.say('Tap Build to keep going!');
+    if (first && _life == AppLifecycleState.resumed) {
+      ui.say('Tap Build to keep going!');
+    }
   }
 
   TownFlow? get flow => _flow;
@@ -224,8 +260,8 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
           ..biggerKeys = h.biggerKeys
           ..barPatterns = h.barPatterns;
       } on Object {
-        // not known just now: quiet until asked, as Settings starts
-        ui.readAloud = false;
+        // not known just now: Bramble reads aloud, as the town starts
+        ui.readAloud = true;
       }
     }
     var day = widget.dayLength;
@@ -241,36 +277,44 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     ui
       ..spec = widget.spec
       ..band = band;
-    final flow = TownFlow(
-      game: game,
-      ui: ui,
-      content: content,
-      band: band,
-      grade: grade,
-      kindergarten: kindergarten,
-      dayLength: day,
-      restHalfway: widget.restHalfway,
-      buyLand: widget.buyLand,
-      firstDay: widget.firstDay,
-      tryCheck: widget.tryCheck,
-      startInTown: widget.startInTown,
-      // the screen's latest callbacks, not the first build's: the router
-      // rebuilds the page, and a context kept from then is gone (going from
-      // it broke the app: "_dependents.isEmpty", 29 Dec)
-      onLeaveTown: () => widget.onHome(),
-      pickLook: widget.onPickLook == null ? null : () => widget.onPickLook!(),
-      mayorFace: widget.mayorFace,
-      townIsHome: widget.isHome,
-      saved: kept,
-      onSave: repo == null || visiting
-          ? null
-          : (s) => repo.save(widget.childId, s),
-      valley: repo == null || visiting
-          ? null
-          : () => repo.valley(widget.childId),
-      visiting: visiting,
-      now: widget.now,
-    );
+    final pad = MediaQuery.paddingOf(context);
+    final flow =
+        TownFlow(
+            game: game,
+            ui: ui,
+            content: content,
+            band: band,
+            grade: grade,
+            kindergarten: kindergarten,
+            dayLength: day,
+            restHalfway: widget.restHalfway,
+            buyLand: widget.buyLand,
+            firstDay: widget.firstDay,
+            tryCheck: widget.tryCheck,
+            startInTown: widget.startInTown,
+            // the screen's latest callbacks, not the first build's: the router
+            // rebuilds the page, and a context kept from then is gone (going from
+            // it broke the app: "_dependents.isEmpty", 29 Dec)
+            onLeaveTown: () => widget.onHome(),
+            pickLook: widget.onPickLook == null
+                ? null
+                : () => widget.onPickLook!(),
+            mayorFace: widget.mayorFace,
+            townIsHome: widget.isHome,
+            saved: kept,
+            onSave: repo == null || visiting
+                ? null
+                : (s) => repo.save(widget.childId, s),
+            valley: repo == null || visiting
+                ? null
+                : () => repo.valley(widget.childId),
+            visiting: visiting,
+            now: widget.now,
+          )
+          // the phone's edges known from the start: the first build is laid out
+          // below the top bar, not under it and then moved (Hard, 30 Dec)
+          ..safeTop = pad.top
+          ..safeBottom = pad.bottom;
     _reached = reached;
     game.onTick = flow.tick;
     flow.onNewDay = _newDay;
@@ -292,12 +336,22 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   /// app left open overnight) is a new morning.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _life = state;
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       _flow?.save();
       _flow?.pause();
+      // the app left: its line stops too (Hard, 30 Dec)
+      ui.hush();
+      _away = true;
       unawaited(widget.repository?.flush());
     } else if (state == AppLifecycleState.resumed) {
+      final midBuild = ui.building || ui.buildLite || ui.panelOn;
+      if (_away && midBuild && !_paused && mounted) {
+        setState(() => _welcomeBack = true);
+        ui.say('Welcome back! Shall we keep going?');
+      }
+      _away = false;
       if (!_paused) {
         _flow?.resume();
       } else {
@@ -386,9 +440,11 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   void _afterLayout(double safeTop, double safeBottom) {
     final flow = _flow;
     if (flow == null) return;
+    final moved = (flow.safeTop - safeTop).abs() > 0.5;
     flow
       ..safeTop = safeTop
       ..safeBottom = safeBottom;
+    if (moved && ui.building && !ui.buildLite) flow.layoutSite();
     final hb = _helperKey.currentContext?.findRenderObject() as RenderBox?;
     flow.town.helperTop =
         ui.helper != null && !ui.panelOn && hb != null && hb.hasSize
@@ -400,20 +456,30 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final game = _game, flow = _flow;
     final voice = ReadAloud.maybeOf(context);
-    ui.speaker = voice?.say;
-    // the town fades in over the sky it waited on, never pops
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 320),
-      child: game == null || flow == null
-          ? const ColoredBox(
-              key: ValueKey('town-sky'),
-              color: TownColors.water,
-              child: SizedBox.expand(),
-            )
-          : KeyedSubtree(
-              key: const ValueKey('town-open'),
-              child: _town(context, game, flow),
-            ),
+    ui
+      ..speaker = voice?.say
+      ..silencer = voice?.stop
+      ..speaking = voice?.speaking;
+    // the town fades in over the sky it waited on, never pops; the
+    // phone's Back is the town's to answer
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        child: game == null || flow == null
+            ? const ColoredBox(
+                key: ValueKey('town-sky'),
+                color: TownColors.water,
+                child: SizedBox.expand(),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('town-open'),
+                child: _town(context, game, flow),
+              ),
+      ),
     );
   }
 
@@ -884,6 +950,43 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
                     ),
                     // the bottom sheet, over everything
                     SheetHost(ui: ui, safeBottom: sab, maxHeight: size.height),
+                    // back from another app mid-build: keep going, or home;
+                    // Back on the town that is Home: leave, or stay
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: _welcomeBack
+                          ? TownQuestion(
+                              key: const ValueKey('welcome-back'),
+                              title: 'Welcome back!',
+                              line: 'Shall we keep going?',
+                              yes: 'Keep going',
+                              no: 'Home',
+                              onYes: () {
+                                ui.hush();
+                                setState(() => _welcomeBack = false);
+                              },
+                              onNo: () {
+                                ui.hush();
+                                setState(() => _welcomeBack = false);
+                                widget.onHome();
+                              },
+                            )
+                          : _leaving
+                          ? TownQuestion(
+                              key: const ValueKey('leave-app'),
+                              title: 'Leave Auramath?',
+                              line: 'Your town is kept for next time.',
+                              yes: 'Stay',
+                              no: 'Leave',
+                              onYes: () => setState(() => _leaving = false),
+                              onNo: () {
+                                setState(() => _leaving = false);
+                                _flow?.save();
+                                unawaited(SystemNavigator.pop());
+                              },
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                     // paused by a grown-up: over all of it
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 300),

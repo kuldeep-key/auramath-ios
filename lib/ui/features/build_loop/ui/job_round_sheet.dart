@@ -398,7 +398,12 @@ class _JobRoundSheetState extends State<JobRoundSheet> {
           ),
           if (job.pays) ...[
             const SizedBox(height: 6),
-            Text('🪙 New coins!', textAlign: TextAlign.center, style: Fv.label),
+            Text(
+              '🪙 +$jobCoins coins',
+              key: const ValueKey('job-coins'),
+              textAlign: TextAlign.center,
+              style: Fv.label,
+            ),
           ],
           const SizedBox(height: 16),
           TownBtn(

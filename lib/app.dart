@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -58,6 +60,8 @@ class _AuraAppState extends State<AuraApp> {
     super.dispose();
   }
 
+  void _stopVoice() => unawaited(widget.deps.voice.stop());
+
   @override
   Widget build(BuildContext context) => MaterialApp.router(
     title: 'Auramath',
@@ -71,6 +75,7 @@ class _AuraAppState extends State<AuraApp> {
     builder: (context, child) => ReadAloud(
       // the speaker on every child screen (NFR-06)
       say: widget.deps.voice.say,
+      stop: _stopVoice,
       speaking: widget.deps.voice.speaking,
       reading: switch (widget.deps.voice) {
         final TimedVoice timed => timed.reading,

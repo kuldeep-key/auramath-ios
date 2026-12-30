@@ -146,12 +146,13 @@ List<RouteBase> buildLoopRoutes(Deps deps) {
                         ? const Duration(days: 365)
                         : Duration(minutes: m);
                   },
-            // Read aloud is the child's (the server has the flag and the
-            // default folded in); the other two are this phone's
+            // Read aloud is the child's; in the town it is on until a
+            // grown-up turns it off (Hard and Julia, 30 Dec: Bramble's
+            // lines read themselves). The other two are this phone's.
             helpsFor: () async {
               final (s, p) = await (settingsNow(), phone.loadPrefs()).wait;
               return (
-                readAloud: s?.readAloud ?? false,
+                readAloud: s == null || s.readAloudIsDefault || s.readAloud,
                 biggerKeys: p.biggerPad,
                 barPatterns: p.barPatterns,
               );

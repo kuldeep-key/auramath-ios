@@ -508,7 +508,7 @@ class TownTabBar extends StatelessWidget {
     semanticLabel: label,
     builder: (context, down) => Container(
       height: 56,
-      margin: EdgeInsets.only(bottom: down ? 1 : 4),
+      margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         gradient: down ? null : Fv.cardFace,
         color: down ? Fv.butterSoft : null,
@@ -1621,6 +1621,51 @@ class _GoodnightState extends State<Goodnight>
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A question over the whole town, with Bramble and two answers: back
+/// from another app mid-build ("Welcome back!"), or Back pressed on the
+/// town that is Home ("Leave Auramath?") (Hard, 30 Dec).
+class TownQuestion extends StatelessWidget {
+  const TownQuestion({
+    super.key,
+    required this.title,
+    required this.line,
+    required this.yes,
+    required this.no,
+    required this.onYes,
+    required this.onNo,
+  });
+  final String title, line, yes, no;
+  final VoidCallback onYes, onNo;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Fv.ink.withValues(alpha: 0.35),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: FvCard(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: BrambleFace(size: 72)),
+              const SizedBox(height: 10),
+              Text(title, textAlign: TextAlign.center, style: Fv.title),
+              const SizedBox(height: 4),
+              Text(line, textAlign: TextAlign.center, style: Fv.speech),
+              const SizedBox(height: 16),
+              TownBtn(yes, wide: true, onTap: onYes),
+              const SizedBox(height: 8),
+              TownBtn(no, wide: true, kind: BtnKind.white, onTap: onNo),
             ],
           ),
         ),

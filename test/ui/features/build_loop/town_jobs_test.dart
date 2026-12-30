@@ -78,6 +78,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('job-check')));
       await h.settle(600, 4);
     }
+    // the coins the job pays, as a number (D-2026-12-24-11)
+    expect(find.text('🪙 +$jobCoins coins'), findsOneWidget);
+    expect(find.textContaining('New coins'), findsNothing);
     await h.tap('Tick it off');
     await h.settle(800, 6);
     expect(

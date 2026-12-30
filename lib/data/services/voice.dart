@@ -105,8 +105,27 @@ class FileClipPlayer implements ClipPlayer, TimedClipPlayer {
     final file = File('${dir.path}/voice-${sha1.convert(mp3)}.mp3');
     if (!await file.exists()) await file.writeAsBytes(mp3, flush: true);
     final length = await _player.setFilePath(file.path);
-    onStart(length);
-    await _player.play();
+    // The words are lit from when the sound is heard, not from when the
+    // clip is loaded: the player takes a moment to start (Hard, 30 Dec:
+    // the lit word ran ahead of the voice).
+    var started = false;
+    void start() {
+      if (started) return;
+      started = true;
+      onStart(length);
+    }
+
+    final heard = _player.positionStream
+        .firstWhere((p) => p > Duration.zero)
+        .then((_) => start(), onError: (Object _) => start());
+    final done = _player.play();
+    await Future.any<void>([
+      heard,
+      done,
+      Future<void>.delayed(const Duration(milliseconds: 800)),
+    ]);
+    start();
+    await done;
   }
 
   @override

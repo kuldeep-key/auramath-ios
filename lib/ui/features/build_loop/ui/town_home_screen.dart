@@ -84,9 +84,26 @@ class _TownHomeScreenState extends State<TownHomeScreen>
         ..addStatusListener((s) {
           if (s == AnimationStatus.completed) {
             _hold.value = 0;
+            _held = true;
             widget.onGrownUps();
           }
         });
+
+  /// The hold just opened the way: the tap its release makes does not
+  /// open it again.
+  bool _held = false;
+
+  /// A tap opens the way to the passcode too (Hard, 30 Dec: the pill
+  /// looked like a button and did nothing); the passcode is the gate.
+  void _grownUpsTap() {
+    if (_held) {
+      _held = false;
+      return;
+    }
+    _hold.value = 0;
+    widget.onGrownUps();
+  }
+
   late final _fly = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -243,7 +260,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                           ),
                   ),
                   const SizedBox(width: 8),
-                  _GrownUpsKey(hold: _hold),
+                  _GrownUpsKey(hold: _hold, onTap: _grownUpsTap),
                 ],
               ),
               const Spacer(),
@@ -346,7 +363,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'A grown-up can switch players: hold Grown-ups at the '
+                        'A grown-up can switch players: tap Grown-ups at the '
                         'top.',
                         textAlign: TextAlign.center,
                         style: Fv.small,
@@ -371,15 +388,17 @@ class _TownHomeScreenState extends State<TownHomeScreen>
 /// Soft clay hills at the foot of the sky.
 /// The grown-ups' key: hold for three seconds (a fill shows the hold).
 class _GrownUpsKey extends StatelessWidget {
-  const _GrownUpsKey({required this.hold});
+  const _GrownUpsKey({required this.hold, required this.onTap});
   final AnimationController hold;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'For grown-ups: press and hold for 3 seconds',
+    label: 'For grown-ups',
     child: GestureDetector(
       key: const ValueKey('town-home-grown-ups'),
+      onTap: onTap,
       onTapDown: (_) => hold.forward(from: 0),
       onTapUp: (_) => hold.value = 0,
       onTapCancel: () => hold.value = 0,

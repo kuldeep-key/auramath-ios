@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -187,6 +189,10 @@ class TownUi extends ChangeNotifier {
   void Function(String text)? speaker;
   VoidCallback? silencer;
 
+  /// Whether a line is playing now (the app's voice); null with none.
+  ValueListenable<bool>? speaking;
+  DateTime? _saidAt;
+
   /// The grown-up's Read aloud for this child: with it off the town is
   /// quiet, and reads only what the child asks for (a tap on a speaker).
   bool readAloud = true;
@@ -207,10 +213,34 @@ class TownUi extends ChangeNotifier {
   void say(String text, {bool asked = false}) {
     if (text.trim().isEmpty || !(readAloud || asked)) return;
     // QST-32: symbols said as words, never by their names
-    speaker?.call(spokenSymbols(text, band));
+    final sp = speaker;
+    if (sp == null) return;
+    _saidAt = DateTime.now();
+    sp(spokenSymbols(text, band));
   }
 
   void hush() => silencer?.call();
+
+  /// Waits for the line just said to be heard out before what follows
+  /// moves on (Hard, 30 Dec: a card closed while its line was still
+  /// being read): at least [min] ms, and while the voice plays, up to
+  /// [max] ms in all. A line said a moment ago is given a little time to
+  /// start (its sound is fetched first). With no voice, just [min].
+  Future<void> spoken({int min = 1400, int max = 9000}) async {
+    final start = DateTime.now();
+    int gone() => DateTime.now().difference(start).inMilliseconds;
+    await Future<void>.delayed(Duration(milliseconds: min));
+    final s = speaking, at = _saidAt;
+    if (s == null || at == null) return;
+    // the line was said for this card (just before the wait), not long ago
+    if (start.difference(at).inMilliseconds > 1500) return;
+    while (!s.value && gone() < math.min(max, min + 1500)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    while (s.value && gone() < max) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
 
   // ── the big modes ──
   bool building = false;
@@ -248,6 +278,8 @@ class TownUi extends ChangeNotifier {
   Future<int> ask(String text, [List<HelperBtn> buttons = const []]) {
     final done = Completer<int>();
     helper = HelperState(text, buttons, (i) {
+      // a card answered stops its line (Hard, 30 Dec)
+      if (!done.isCompleted) hush();
       if (!done.isCompleted) done.complete(i);
     });
     notifyListeners();
@@ -273,6 +305,8 @@ class TownUi extends ChangeNotifier {
   }
 
   Future<void> closeSheet() async {
+    // a sheet closed stops its line (Hard, 30 Dec)
+    if (sheetOpen) hush();
     sheetOpen = false;
     notifyListeners();
     await Future<void>.delayed(const Duration(milliseconds: 260));

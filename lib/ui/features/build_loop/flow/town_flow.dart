@@ -256,9 +256,14 @@ class TownFlow {
 
   Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
+  /// [wait], and longer while the line just said is still being read: a
+  /// card that closes by itself never cuts its line off (Hard, 30 Dec).
+  Future<void> heard(int ms) => ui.spoken(min: ms);
+
   void dispose() {
     if (_started) save();
     _restageTimer?.cancel();
+    _placeHint?.cancel();
     _disposed = true;
   }
 
@@ -798,7 +803,10 @@ class TownFlow {
     if (site.done) return;
     final w = site.screen.width, h = site.screen.height;
     final top = safeTop + 10 + 52 + 34;
-    final panel = ui.panelOn ? ui.panelHeight : 0.0;
+    // the panel's room is kept from the start of a build, before it has
+    // opened and told its height: the pieces sit above the keys at once,
+    // never under them and then moved up (Hard, 30 Dec)
+    final panel = ui.panelOn || ui.building ? ui.panelHeight : 0.0;
     _zp = [_zp, panel, h * (h < 700 ? 0.6 : 0.58)].reduce(math.max);
     site.layout(
       cx: (178 + w) / 2,
@@ -1354,12 +1362,12 @@ class TownFlow {
     if (job.id == 'post') _deed('post');
     // a sticker in the Scrapbook for the townsperson helped
     _deed('job-${job.id}');
-    session.seeds += 5;
+    session.seeds += jobCoins;
     ui
       ..confetti += 1
       ..change();
     save();
-    await _countSeeds(5);
+    await _countSeeds(jobCoins);
   }
 
   // ── drawing a road (the demo's 🛤️, free) ──
@@ -1555,7 +1563,7 @@ class TownFlow {
     ui.say(line);
     final ms = (2600 + line.length * 55).clamp(2600, 7000);
     unawaited(
-      wait(ms).then((_) {
+      heard(ms).then((_) {
         if (ui.helper?.text == line) ui.hideHelper();
       }),
     );
@@ -2178,7 +2186,7 @@ class TownFlow {
       ..coachSay(line)
       ..clearControls()
       ..say(line);
-    await wait(2600);
+    await heard(2600);
     ui
       ..hideBond()
       ..closePanel();
@@ -2231,7 +2239,7 @@ class TownFlow {
         ..clearControls()
         ..say(line);
     }
-    await wait(2200);
+    await heard(2200);
   }
 
   /// The help after a wrong answer [v] to [u], as the design docs set it
@@ -2437,7 +2445,7 @@ class TownFlow {
       ..coachSay(line)
       ..clearControls()
       ..say(line);
-    await wait(2000);
+    await heard(2000);
     ui.closePanel();
     _metCompare.add(e.family);
     await _solveExtra(e, d);
@@ -2474,7 +2482,7 @@ class TownFlow {
         ..coachSay(line)
         ..clearControls()
         ..say(line);
-      await wait(2000);
+      await heard(2000);
       ui.closePanel();
       return true;
     }
@@ -2506,7 +2514,7 @@ class TownFlow {
         ..clearControls()
         ..say(line);
     }
-    await wait(2000);
+    await heard(2000);
     ui.closePanel();
     return true;
   }
@@ -2532,7 +2540,7 @@ class TownFlow {
         : thereforeLine(frame, answer);
     await ui.ask(line);
     ui.say(line);
-    await wait(2200);
+    await heard(2200);
     if (ui.helper?.text == line) ui.hideHelper();
   }
 
@@ -2722,7 +2730,7 @@ class TownFlow {
         await _g(_therefore(houseFrame(e), i));
         // "Therefore…" has just said the answer: the cheer is only a cheer
         await ui.ask(misses > 0 ? 'You spotted it and fixed it!' : 'It fits!');
-        await wait(1400);
+        await heard(1400);
         ui
           ..hideHelper()
           ..hideBond();
@@ -2803,7 +2811,7 @@ class TownFlow {
       ..finished = true
       ..change();
     ui.say('Finished!');
-    await wait(2800);
+    await heard(2800);
     ui
       ..finished = false
       ..wipe = true
@@ -3313,6 +3321,15 @@ class TownFlow {
       ..fits = town.fits(m.i, m.j, w, h);
     town.placing = ghost;
     void bar(bool buttons) {
+      // dropped where it can't stand: after a moment, Bramble says why
+      // (Hard, 30 Dec), once for that spot
+      _placeHint?.cancel();
+      if (buttons && !ghost.fits && !_wildUnder(ghost)) {
+        _placeHint = Timer(const Duration(milliseconds: 1500), () {
+          if (_disposed || town.placing != ghost || ghost.fits) return;
+          ui.say(_noFit);
+        });
+      }
       ui
         ..placeBar = true
         ..placeButtons = buttons
@@ -3324,7 +3341,7 @@ class TownFlow {
             ? _placeIntro ?? 'Here? Or drag it somewhere else.'
             : _wildUnder(ghost)
             ? 'Trees grow here. Tap Place here to clear them!'
-            : 'It doesn’t fit there. Drag it to a green spot.'
+            : _noFit
         ..change();
     }
 
@@ -3345,14 +3362,17 @@ class TownFlow {
         } else if (_wildUnder(ghost)) {
           if (!_clearing) unawaited(_offerClear(ghost, bar));
         } else {
+          _placeHint?.cancel();
           ui
-            ..placeTip = 'It doesn’t fit there. Drag it to a green spot.'
+            ..placeTip = _noFit
             ..placeNudge += 1
             ..change();
+          ui.say(_noFit);
         }
       };
     _placeBar = bar;
     final result = await done.future;
+    _placeHint?.cancel();
     _placeDone = null;
     _placeBar = null;
     _grab = null;
@@ -3366,6 +3386,11 @@ class TownFlow {
   }
 
   void Function(bool)? _placeBar;
+  Timer? _placeHint;
+
+  /// Why a building can't stand where it was dropped.
+  static const _noFit =
+      'Something is already there. Drag it to an empty green spot.';
 
   /// Trees stand where [g] is, and clearing them would let it stand there.
   bool _wildUnder(PlacingGhost g) =>
@@ -3957,7 +3982,7 @@ class TownFlow {
       ..finished = true
       ..change();
     ui.say('Finished!');
-    await wait(2800);
+    await heard(2800);
     ui
       ..finished = false
       ..change();

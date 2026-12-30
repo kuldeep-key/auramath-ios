@@ -7,6 +7,10 @@ import 'job_vis.dart';
 // is three questions for the child's band (A..D, the demo's grades 1..4).
 // Every answer is a whole number, so the round uses the number pad.
 
+/// The coins a finished job pays (a fixed amount for finishing, never per
+/// answer: D-2026-12-24-11).
+const jobCoins = 5;
+
 class TownJob {
   const TownJob({
     required this.id,

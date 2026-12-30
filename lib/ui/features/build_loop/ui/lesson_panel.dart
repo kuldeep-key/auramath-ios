@@ -1374,7 +1374,7 @@ class _PadKeyState extends State<_PadKey> {
           child: Container(
             width: widget.width,
             height: widget.height - 4,
-            margin: EdgeInsets.only(bottom: _down ? 1 : 4),
+            margin: const EdgeInsets.only(bottom: 4),
             decoration: BoxDecoration(
               gradient: !on
                   ? null

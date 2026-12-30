@@ -219,7 +219,9 @@ class TownBtn extends StatelessWidget {
       builder: (context, down) => Container(
         constraints: BoxConstraints(minHeight: h - lipH),
         width: wide ? double.infinity : null,
-        margin: EdgeInsets.only(bottom: down ? 1 : lipH),
+        // the lip's room stays the same pressed or not: the press is the
+        // Pressable's move, so nothing round the button shifts
+        margin: const EdgeInsets.only(bottom: lipH),
         padding: padding ?? EdgeInsets.symmetric(horizontal: small ? 16 : 20),
         decoration: BoxDecoration(
           gradient: down ? null : l.face,
@@ -306,7 +308,9 @@ class TownIconBtn extends StatelessWidget {
       builder: (context, down) => Container(
         width: size,
         height: size,
-        margin: EdgeInsets.only(bottom: down ? 1 : 4),
+        // the same room pressed or not (the Pressable moves it): a tap
+        // never shifts the card round it
+        margin: const EdgeInsets.only(bottom: 4),
         decoration: BoxDecoration(
           gradient: down ? null : face,
           color: down ? pressed : null,

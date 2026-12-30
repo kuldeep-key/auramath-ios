@@ -76,7 +76,9 @@ void main() {
     expect(find.text('Made with Julia’s tutoring approach'), findsOneWidget);
   });
 
-  testWidgets('the grown-ups’ key opens only on a 3 s hold', (tester) async {
+  testWidgets('the grown-ups’ key opens on a tap, or a 3 s hold', (
+    tester,
+  ) async {
     var grown = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -90,15 +92,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     final key = find.byKey(const ValueKey('town-home-grown-ups'));
+    // a tap opens the way to the passcode (Hard, 30 Dec)
     await tester.tap(key);
     await tester.pumpAndSettle();
-    expect(grown, 0);
+    expect(grown, 1);
+    // a hold does too, once: its release is not a second tap
     final g = await tester.startGesture(tester.getCenter(key));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pump(const Duration(milliseconds: 1600));
     await g.up();
-    expect(grown, 1);
+    await tester.pumpAndSettle();
+    expect(grown, 2);
     expect(Fv.ink, isNotNull);
   });
 
