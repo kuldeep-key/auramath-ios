@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -123,7 +124,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
 
   late final _fly = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 1100),
   );
 
   @override
@@ -184,11 +185,61 @@ class _TownHomeScreenState extends State<TownHomeScreen>
     return 'Fly down to my town';
   }
 
+  /// Where the mayor's picture sits, so the flight starts from there.
+  final _faceKey = GlobalKey();
+  Rect? _faceFrom;
+
   Future<void> _go() async {
     if (_flying) return;
-    setState(() => _flying = true);
+    final box = _faceKey.currentContext?.findRenderObject() as RenderBox?;
+    final from = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    setState(() {
+      _flying = true;
+      _faceFrom = from;
+    });
     if (!calmMotion(context)) await _fly.forward();
     if (mounted) widget.onGo();
+  }
+
+  Widget _mayorDisc({Key? key}) => Container(
+    key: key,
+    width: 148,
+    height: 148,
+    decoration: BoxDecoration(
+      color: Fv.pictureWell,
+      shape: BoxShape.circle,
+      border: Border.all(color: Fv.creamHi, width: 6),
+      boxShadow: Fv.cardShadow,
+    ),
+    alignment: Alignment.center,
+    clipBehavior: Clip.antiAlias,
+    child: _face(128),
+  );
+
+  /// The mayor on the way down at [v] (0..1) of the flight: from where
+  /// the picture was, down towards the valley, growing as the town
+  /// comes up to meet them, and only fading at the very end.
+  Widget _flyingMayor(Rect from, Size screen, double v) {
+    final e = Curves.easeInOutCubic.transform(v);
+    final to = Offset(screen.width / 2, screen.height * 0.72);
+    final c = Offset.lerp(from.center, to, e)!;
+    // a little lift before the drop, as a jump off
+    final lift = v < 0.3 ? -30 * math.sin(math.pi * v / 0.3) : 0.0;
+    final s = 1 + 0.35 * e;
+    return Positioned(
+      left: c.dx - from.width / 2,
+      top: c.dy - from.height / 2 + lift,
+      width: from.width,
+      height: from.height,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: (1 - (v - 0.85) / 0.15).clamp(0.0, 1.0),
+          child: Transform.scale(scale: s, child: _mayorDisc()),
+        ),
+      ),
+    );
   }
 
   @override
@@ -223,6 +274,14 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                   child: child,
                 ),
               ),
+              // the mayor goes down with the camera, into the town: the
+              // words fade, the mayor doesn't
+              if (_flying && _faceFrom != null)
+                _flyingMayor(
+                  _faceFrom!,
+                  MediaQuery.sizeOf(context),
+                  _fly.value,
+                ),
             ],
           );
         },
@@ -288,20 +347,12 @@ class _TownHomeScreenState extends State<TownHomeScreen>
                 ],
               ),
               const Spacer(),
-              // the mayor: the look the child picked
+              // the mayor: the look the child picked (it flies down on
+              // its own, above)
               Center(
-                child: Container(
-                  width: 148,
-                  height: 148,
-                  decoration: BoxDecoration(
-                    color: Fv.pictureWell,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Fv.creamHi, width: 6),
-                    boxShadow: Fv.cardShadow,
-                  ),
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.antiAlias,
-                  child: _face(128),
+                child: Opacity(
+                  opacity: _flying && _faceFrom != null ? 0 : 1,
+                  child: _mayorDisc(key: _faceKey),
                 ),
               ),
               const SizedBox(height: 18),

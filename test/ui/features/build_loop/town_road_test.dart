@@ -20,6 +20,51 @@ void main() {
     throw StateError('no such tile');
   }
 
+  const lane = 'There’s a lane there already.';
+  bool byLane(TownHarness h, (int, int) t, int d) {
+    for (var a = -d; a <= d; a++) {
+      for (var b = -d; b <= d; b++) {
+        if (a.abs() + b.abs() > d || (a == 0 && b == 0)) continue;
+        if (h.game.town.roadProblem(t.$1 + a, t.$2 + b) == lane) return true;
+      }
+    }
+    return false;
+  }
+
+  /// A free tile side by side with a lane.
+  (int, int) laneSide(TownHarness h) {
+    for (var i = -10; i < 40; i++) {
+      for (var j = -10; j < 40; j++) {
+        if (h.game.town.roadProblem(i, j) == null && byLane(h, (i, j), 1)) {
+          return (i, j);
+        }
+      }
+    }
+    throw StateError('no tile by a lane');
+  }
+
+  /// A free tile with free tiles round it, far from any lane.
+  (int, int) farTile(TownHarness h) {
+    for (var i = -10; i < 40; i++) {
+      for (var j = -10; j < 40; j++) {
+        if (h.game.town.roadProblem(i, j) == null &&
+            h.game.town.roadProblem(i + 1, j) == null &&
+            !byLane(h, (i, j), 4)) {
+          return (i, j);
+        }
+      }
+    }
+    throw StateError('no far tile');
+  }
+
+  Future<void> openRoad(TownHarness h, WidgetTester tester) async {
+    await h.open(startInTown: true);
+    await h.settle(500, 3);
+    await h.tap('Build', exact: true);
+    await tester.tap(find.byKey(const ValueKey('menu-road')));
+    await h.settle(500, 3);
+  }
+
   testWidgets('the menu offers a road; a finger lays it; Undo takes the '
       'stroke back; Done keeps it, and nothing can be built on it', (
     tester,
@@ -35,7 +80,7 @@ void main() {
       find.text('Drag your finger across the town to draw a road.'),
       findsOneWidget,
     );
-    final t = tileWhere(h, (p) => p == null);
+    final t = laneSide(h);
     h.flow.roadAt(at(h, t), start: true);
     h.flow.placePointerUp();
     await h.settle(200, 2);
@@ -71,6 +116,73 @@ void main() {
     await h.settle(300, 2);
     expect(h.flow.snapshot()['roads'], contains(equals([t.$1, t.$2])));
     expect(h.game.town.fits(t.$1, t.$2, 1, 1), isFalse);
+    await h.close();
+  });
+
+  testWidgets('a road that joins nothing is not done: Done says why, and '
+      'Undo or joining it to a lane lets it finish', (tester) async {
+    final h = TownHarness(tester, 'road-join');
+    await openRoad(h, tester);
+    final far = farTile(h);
+    h.flow.roadAt(at(h, far), start: true);
+    h.flow.placePointerUp();
+    await h.settle(200, 2);
+    expect(h.game.town.roads, {far});
+    const join =
+        'Roads must join a path or another road. Draw it to one, or tap Undo.';
+    expect(find.text(join), findsOneWidget);
+    expect(h.flow.ui.placeFits, isFalse);
+    await h.tap('✓ Done');
+    await h.settle(300, 2);
+    // still drawing: the bar is up, the road kept for joining
+    expect(find.text('✓ Done'), findsOneWidget);
+    expect(h.game.town.roads, {far});
+    await h.tap('Undo');
+    await h.settle(200, 2);
+    expect(h.game.town.roads, isEmpty);
+    expect(h.flow.ui.placeFits, isTrue);
+
+    // one end on a lane is enough; a quick finger leaves no gaps
+    final t = laneSide(h);
+    h.flow.roadAt(at(h, t), start: true);
+    final n = (t.$1 + 3, t.$2);
+    final free = [
+      for (var k = 1; k <= 3; k++)
+        h.game.town.roadProblem(t.$1 + k, t.$2) == null,
+    ];
+    h.flow.roadAt(at(h, n));
+    h.flow.placePointerUp();
+    await h.settle(200, 2);
+    for (var k = 1; k <= 3; k++) {
+      if (free[k - 1]) expect(h.game.town.roads, contains((t.$1 + k, t.$2)));
+    }
+    expect(h.flow.ui.placeFits, isTrue);
+    await h.tap('✓ Done');
+    await h.settle(300, 2);
+    expect(find.text('✓ Done'), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('two fingers zoom while drawing a road: the first finger '
+      'leaves no tile behind', (tester) async {
+    final h = TownHarness(tester, 'road-pinch');
+    await openRoad(h, tester);
+    final t = laneSide(h);
+    h.flow.placePointerDown(at(h, t));
+    expect(h.game.town.roads, {t});
+    // the second finger: a pinch, and the tile goes
+    h.flow.placePointerDown(at(h, (t.$1 + 2, t.$2)));
+    expect(h.game.town.roads, isEmpty);
+    h.flow.placePointerMove(at(h, (t.$1 + 1, t.$2)));
+    expect(h.game.town.roads, isEmpty);
+    h.flow.placePointerUp();
+    h.flow.placePointerMove(at(h, (t.$1 + 1, t.$2)));
+    expect(h.game.town.roads, isEmpty);
+    h.flow.placePointerUp();
+    // after the pinch, one finger draws again
+    h.flow.placePointerDown(at(h, t));
+    h.flow.placePointerUp();
+    expect(h.game.town.roads, {t});
     await h.close();
   });
 

@@ -543,6 +543,31 @@ class TownWorld {
     return null;
   }
 
+  /// Whether every road joined to [tiles] reaches a lane: side by side
+  /// with one, or through other roads that are. A road has to go
+  /// somewhere; one end touching is enough.
+  bool roadsJoined(Set<(int, int)> tiles) {
+    const sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    final seen = <(int, int)>{};
+    for (final start in tiles) {
+      if (seen.contains(start) || !roads.contains(start)) continue;
+      // one road: every tile joined to this one
+      final group = <(int, int)>[start];
+      seen.add(start);
+      var joined = false;
+      for (var k = 0; k < group.length; k++) {
+        final (i, j) = group[k];
+        for (final (di, dj) in sides) {
+          final n = (i + di, j + dj);
+          if (_isLane(n.$1, n.$2)) joined = true;
+          if (roads.contains(n) && seen.add(n)) group.add(n);
+        }
+      }
+      if (!joined) return false;
+    }
+    return true;
+  }
+
   void _renderRoads(Canvas canvas) {
     if (roads.isEmpty) return;
     final fill = flat(TownColors.path);

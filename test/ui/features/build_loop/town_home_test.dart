@@ -1,4 +1,5 @@
 import 'package:auramath/ui/features/build_loop/ui/town_home_screen.dart';
+import 'package:auramath/ui/core/motion/motion.dart' show AuraMotion;
 import 'package:auramath/ui/core/theme/farm_valley.dart' show Fv;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(went, 1);
     expect(find.byIcon(Icons.lock_rounded), findsNothing);
+  });
+
+  testWidgets('flying down: the mayor goes with the camera, into the town', (
+    tester,
+  ) async {
+    // the flight itself: motion on for this one
+    AuraMotion.still = false;
+    addTearDown(() => AuraMotion.still = true);
+    var went = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TownHomeScreen(
+          info: () async => (
+            nickname: 'Sam',
+            town: 'Acorn Hollow',
+            night: false,
+            rested: false,
+            resting: false,
+          ),
+          face: (s) => SizedBox(key: const ValueKey('face'), width: s),
+          onGo: () => went++,
+          onGrownUps: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final face = find.byKey(const ValueKey('face'));
+    final y0 = tester.getCenter(face.last).dy;
+    await tester.tap(find.textContaining('Fly down to my town'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    // the words have faded, the mayor has not: lower down, and bigger
+    expect(
+      tester
+          .widget<Opacity>(
+            find.ancestor(of: face.last, matching: find.byType(Opacity)).first,
+          )
+          .opacity,
+      1,
+    );
+    expect(tester.getCenter(face.last).dy, greaterThan(y0 + 80));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(went, 1);
   });
 
   testWidgets('coming back: the town missed you', (tester) async {

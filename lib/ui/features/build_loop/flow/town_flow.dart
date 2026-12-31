@@ -1397,12 +1397,20 @@ class TownFlow {
       ui
         ..placeBar = true
         ..placeButtons = true
-        ..placeFits = true
+        // Done is grey while a road joins nothing (a tap still says why)
+        ..placeFits = !_looseRoad()
         ..placeTip = t
         ..placeBackLabel = 'Undo'
         ..placeHereLabel = '✓ Done'
         ..onPlaceBack = _undoRoad
         ..onPlaceHere = () {
+          // a road goes somewhere: one that joins nothing is not done
+          if (_looseRoad()) {
+            _roadTip?.call(_joinLine);
+            ui.say(_joinLine);
+            AuraHaptics.tap();
+            return;
+          }
           if (!done.isCompleted) done.complete();
         }
         ..change();
@@ -1415,6 +1423,8 @@ class TownFlow {
     await done.future;
     _road = null;
     _roadTip = null;
+    _fingers = 0;
+    _pinching = false;
     town.dragEnabled = true;
     ui
       ..placeBar = false
@@ -1428,6 +1438,37 @@ class TownFlow {
 
   void Function(String)? _roadTip;
   String? _roadSaid;
+
+  static const _joinLine =
+      'Roads must join a path or another road. Draw it to one, or tap Undo.';
+
+  /// Fingers on the map, and whether two went down: a pinch zooms the map
+  /// and lays no road (Vishal, 31 Dec: the finger that started a zoom
+  /// left a road tile behind).
+  int _fingers = 0;
+  bool _pinching = false;
+
+  /// A road drawn since Draw a road that joins no path and no other road,
+  /// at either end or anywhere along it.
+  bool _looseRoad() {
+    final strokes = _road;
+    if (strokes == null) return false;
+    final fresh = {for (final s in strokes) ...s};
+    return fresh.isNotEmpty && !town.roadsJoined(fresh);
+  }
+
+  /// Says how the roads drawn so far stand, and greys Done while one
+  /// joins nothing.
+  void _roadState() => _roadTip?.call(
+    _looseRoad() ? _joinLine : 'Nice road! Draw more, or tap Done.',
+  );
+
+  /// The stroke the first finger of a pinch began is taken back.
+  void _dropStroke() {
+    final strokes = _road;
+    if (strokes == null || strokes.isEmpty) return;
+    town.roads.removeAll(strokes.removeLast());
+  }
 
   /// Ends a road being drawn (for tests).
   @visibleForTesting
@@ -1453,6 +1494,25 @@ class TownFlow {
       }
       return;
     }
+    // a quick finger skips tiles: the road fills in between, so it is
+    // never a row of stepping stones
+    final last = strokes.last.isEmpty ? null : strokes.last.last;
+    if (last != null) {
+      var (a, b) = last;
+      while ((a - tile.$1).abs() + (b - tile.$2).abs() > 1) {
+        if (a != tile.$1) {
+          a += tile.$1 > a ? 1 : -1;
+        } else {
+          b += tile.$2 > b ? 1 : -1;
+        }
+        final step = (a, b);
+        if (town.roads.contains(step) || town.roadProblem(a, b) != null) {
+          continue;
+        }
+        town.roads.add(step);
+        strokes.last.add(step);
+      }
+    }
     town.roads.add(tile);
     strokes.last.add(tile);
     AuraHaptics.tap();
@@ -1462,8 +1522,9 @@ class TownFlow {
     final strokes = _road;
     if (strokes == null || strokes.isEmpty || strokes.last.isEmpty) return;
     _roadSaid = null;
-    _roadTip?.call('Nice road! Draw more, or tap Done.');
-    ui.say('Nice road!');
+    final loose = _looseRoad();
+    _roadState();
+    ui.say(loose ? _joinLine : 'Nice road!');
   }
 
   void _undoRoad() {
@@ -1474,7 +1535,11 @@ class TownFlow {
     }
     if (strokes.isEmpty) return;
     town.roads.removeAll(strokes.removeLast());
-    _roadTip?.call('Drag your finger across the town to draw a road.');
+    if (strokes.every((s) => s.isEmpty)) {
+      _roadTip?.call('Drag your finger across the town to draw a road.');
+    } else {
+      _roadState();
+    }
   }
 
   // ── making a build bigger (the demo's ⬆ Make it bigger) ──
@@ -3543,7 +3608,17 @@ class TownFlow {
 
   /// A finger went down on the map while a building is being placed.
   void placePointerDown(Offset p) {
-    if (_road != null) return _roadAt(p, start: true);
+    if (_road != null) {
+      _fingers++;
+      if (_fingers > 1) {
+        // a second finger: this is a zoom, not a road
+        if (!_pinching) _dropStroke();
+        _pinching = true;
+        return;
+      }
+      if (_pinching) return;
+      return _roadAt(p, start: true);
+    }
     // the fox is asking about the trees: the build stays put till then
     if (_clearing) return;
     final g = town.placing;
@@ -3560,7 +3635,10 @@ class TownFlow {
   }
 
   void placePointerMove(Offset p) {
-    if (_road != null) return _roadAt(p);
+    if (_road != null) {
+      if (_pinching) return;
+      return _roadAt(p);
+    }
     if (_clearing) return;
     final g = town.placing, grab = _grab;
     if (g == null || grab == null) return;
@@ -3575,7 +3653,15 @@ class TownFlow {
   }
 
   void placePointerUp() {
-    if (_road != null) return _roadUp();
+    if (_road != null) {
+      if (_fingers > 0) _fingers--;
+      if (_pinching) {
+        // the zoom ends when the last finger lifts
+        if (_fingers == 0) _pinching = false;
+        return;
+      }
+      return _roadUp();
+    }
     if (_clearing) return;
     if (_grab == null || town.placing == null) return;
     _grab = null;
