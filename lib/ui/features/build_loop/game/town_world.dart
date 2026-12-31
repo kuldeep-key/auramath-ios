@@ -20,9 +20,9 @@ import 'tweens.dart';
 /// The mayor's plot (the demo's `I`), in tiles.
 const mayorPlot = (i: 11, j: 9);
 
-// the third plot sits back from the water: at (14, 13) its front
-// corner ran into the river (Hard, 30 Dec)
-const _plots = [mayorPlot, (i: 7, j: 4), (i: 14, j: 10)];
+// only the mayor's: the demo's two empty plots beside it took the ground
+// and held nothing (Vishal, 31 Dec: take them away)
+const _plots = [mayorPlot];
 
 const double _homeZoom = 1.12;
 const double minZoom = 0.6;
@@ -680,9 +680,6 @@ class TownWorld {
     g.clipPath(_outline(tiles));
     _water(g);
     _lanes(g);
-    for (final p in _plots.skip(1)) {
-      _plotMark(g, p.i, p.j, 1);
-    }
     _haze(g);
     g.restore();
     _ground = rec.endRecording();
@@ -956,7 +953,7 @@ class TownWorld {
     ]) {
       _props.add(_Prop(x, y, 'lamp', true));
     }
-    for (final p in _plots.take(2)) {
+    for (final p in _plots) {
       for (final (kind, x, y) in _garden) {
         _props.add(_Prop(p.i * 4 + x, p.j * 4 + y, kind, true));
       }
