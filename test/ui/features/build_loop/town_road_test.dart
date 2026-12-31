@@ -187,6 +187,35 @@ void main() {
     await h.close();
   });
 
+  testWidgets('a real finger sliding on Undo, then on Done: no stray road, '
+      'and Done lets go', (tester) async {
+    final h = TownHarness(tester, 'road-slide');
+    await openRoad(h, tester);
+    final far = farTile(h);
+    h.flow.placePointerDown(at(h, far));
+    h.flow.placePointerUp();
+    expect(h.flow.ui.placeFits, isFalse);
+    // a finger that slides a little as it taps, as a child's does
+    Future<void> slideOn(String label) async {
+      final c = tester.getCenter(find.text(label));
+      final g = await tester.startGesture(c);
+      for (var k = 1; k <= 4; k++) {
+        await g.moveTo(c + Offset(k * 3.0, k * 1.0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await h.settle(200, 2);
+    }
+
+    await slideOn('Undo');
+    expect(h.game.town.roads, isEmpty);
+    expect(h.flow.ui.placeFits, isTrue);
+    await slideOn('✓ Done');
+    expect(h.game.town.roads, isEmpty);
+    expect(find.text('✓ Done'), findsNothing);
+    await h.close();
+  });
+
   testWidgets('two fingers zoom while drawing a road: the first finger '
       'leaves no tile behind', (tester) async {
     final h = TownHarness(tester, 'road-pinch');
