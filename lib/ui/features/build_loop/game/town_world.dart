@@ -459,9 +459,6 @@ class TownWorld {
     final square = iso(a + 2, b + 2);
     return switch (id) {
       'post' => plotCenter + const Offset(-26, -40),
-      // on open ground beside the town, where a new family could live:
-      // by the square it stood over the mayor's roof (Vishal, 31 Dec)
-      'home' => iso(32, 20) + const Offset(0, -16),
       'bakery' => square + const Offset(-60, 6),
       'market' => square + const Offset(-20, 34),
       'station' => square + const Offset(40, 46),
@@ -1975,7 +1972,7 @@ class TownWorld {
         textDirection: TextDirection.ltr,
       )..layout();
 
-  /// A cow lying down by [lie] (its legs fold under it into the grass),
+  /// A cow lying down by [lie] (its belly on the grass, legs folded),
   /// asleep with its Zzz, or just poked: a jump and a "Moo!".
   void _drawCow(
     Canvas canvas,
@@ -1991,7 +1988,14 @@ class TownWorld {
     // in the ground)
     final pose = lie > 0 ? 'n-cow-a' : art;
     final b = sprites.bounds(pose, at, 0.5);
-    final sink = b.height * 0.32 * lie;
+    // lying, the body comes down until its belly rests on the grass, just
+    // above where it stood, and the legs fold away under it: the picture
+    // is cut at the belly (a round one, not a straight line at the
+    // ground, which read as the cow sinking into it) and small folded
+    // legs show at its side
+    final belly = b.top + b.height * 0.775;
+    final drop = (at.dy - 1.2 - belly) * lie;
+    final cut = b.bottom + 4 + (belly - b.bottom - 4) * lie;
     // a jump when poked, only standing
     final jump = moo < 0.45 && lie == 0
         ? math.sin(math.pi * moo / 0.45) * 3.0
@@ -1999,27 +2003,53 @@ class TownWorld {
     canvas.drawOval(
       Rect.fromCenter(
         center: at + const Offset(0, -0.4),
-        width: b.width * (0.55 + 0.3 * lie),
-        height: 4.5,
+        width: b.width * (0.55 + 0.25 * lie),
+        height: 4.5 + lie,
       ),
       _folkShade,
     );
+    final tuck = ((lie - 0.4) / 0.6).clamp(0.0, 1.0);
+    // the back leg, folded behind the body
+    if (tuck > 0) {
+      _foldedLeg(
+        canvas,
+        Offset(b.left + b.width * 0.24, at.dy - 2.2),
+        -1,
+        tuck,
+      );
+    }
     canvas.save();
-    // the folded legs go out of sight under the body
-    canvas.clipRect(
-      Rect.fromLTRB(b.left - 30, b.top - 60, b.right + 30, at.dy + 0.6),
+    final r = 5.0 * lie;
+    canvas.clipPath(
+      Path()
+        ..addRect(Rect.fromLTRB(b.left - 30, b.top - 60, b.right + 30, cut - r))
+        ..addRRect(
+          RRect.fromLTRBAndCorners(
+            b.left + b.width * 0.04,
+            cut - r - 1,
+            b.left + b.width * 0.8,
+            cut,
+            bottomLeft: Radius.circular(r),
+            bottomRight: Radius.circular(r),
+          ),
+        ),
     );
     sprites.drawFigure(
       canvas,
       pose,
-      at + Offset(0, sink - jump),
+      at + Offset(0, drop - jump),
       0.5,
       face: 1,
       // asleep, it breathes slowly
       tilt: lie > 0 ? math.sin(_t * 0.6 + f.phase) * 0.008 : tilt,
     );
     canvas.restore();
-    final top = Offset(b.right - 6, b.top + sink - 2);
+    // the front legs, folded forward under its chest
+    if (tuck > 0) {
+      _foldedLeg(canvas, Offset(b.left + b.width * 0.5, at.dy - 1.5), 1, tuck);
+      _foldedLeg(canvas, Offset(b.left + b.width * 0.63, at.dy - 1.9), 1, tuck);
+    }
+    final top = Offset(b.right - 6, b.top + drop - 2);
     if (lie >= 1) {
       // Zzz: three letters drifting up from its head, one after another
       for (var z = 0; z < 3; z++) {
@@ -2045,6 +2075,38 @@ class TownWorld {
       t.paint(canvas, c);
       canvas.restore();
     }
+  }
+
+  static final _legSkin = Paint()..color = const Color(0xFFE9D3AC);
+  static final _legEdge = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.6
+    ..color = const Color(0xFFB89A70);
+  static final _hoof = Paint()..color = const Color(0xFF6B4226);
+
+  /// A cow's leg folded under it as it lies: a short round shin along the
+  /// grass from [at], pointing [dir] (1 forward, -1 back), with its hoof.
+  void _foldedLeg(Canvas canvas, Offset at, double dir, double a) {
+    canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, a));
+    final shin = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: at + Offset(dir * 1.3, 0),
+        width: 4.6,
+        height: 2.6,
+      ),
+      const Radius.circular(1.3),
+    );
+    canvas.drawRRect(shin, _legSkin);
+    canvas.drawRRect(shin, _legEdge);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: at + Offset(dir * 3.5, 0.1),
+        width: 2.6,
+        height: 2.8,
+      ),
+      _hoof,
+    );
+    canvas.restore();
   }
 
   /// Work waiting: a red carpet with a gold edge under the footprint,

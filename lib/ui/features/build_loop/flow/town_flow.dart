@@ -736,7 +736,10 @@ class TownFlow {
     final tricky = _trickyPlaced;
     final want = [
       for (final j in jobsToday)
-        if (!_jobsDone.contains(j.id) && j.id != 'land') j,
+        // no pin for the new family's house: it stood on empty ground by
+        // the mayor's, a button on nothing (Vishal, 31 Dec: take it
+        // away); it is still in the mayor's card
+        if (!_jobsDone.contains(j.id) && j.id != 'land' && j.id != 'home') j,
     ].take(tricky == null ? 4 : 3).toList();
     final ids = [for (final p in town.jobPins) p.id];
     final wantIds = [
@@ -3615,7 +3618,10 @@ class TownFlow {
       _fingers++;
       if (_fingers > 1) {
         // a second finger: this is a zoom, not a road
-        if (!_pinching) _dropStroke();
+        if (!_pinching) {
+          _dropStroke();
+          _roadState();
+        }
         _pinching = true;
         return;
       }
@@ -3639,7 +3645,10 @@ class TownFlow {
 
   void placePointerMove(Offset p) {
     if (_road != null) {
-      if (_pinching) return;
+      // only a finger that went down on the map draws: one on Undo or
+      // Done that slid a little laid a stray tile under the button, a road
+      // joining nothing, and Done never let go (Vishal, 31 Dec)
+      if (_pinching || _fingers == 0) return;
       return _roadAt(p);
     }
     if (_clearing) return;
@@ -3657,7 +3666,9 @@ class TownFlow {
 
   void placePointerUp() {
     if (_road != null) {
-      if (_fingers > 0) _fingers--;
+      // a finger lifting off a button never touched the map
+      if (_fingers == 0) return;
+      _fingers--;
       if (_pinching) {
         // the zoom ends when the last finger lifts
         if (_fingers == 0) _pinching = false;

@@ -66,7 +66,8 @@ void main() {
     expect(town.jobPinsVisible, isTrue);
     expect(
       [for (final p in town.jobPins) p.id],
-      ['home', 'post', 'bakery', 'market'],
+      // the new family's house has no pin (Vishal, 31 Dec)
+      ['post', 'bakery', 'market', 'station'],
     );
     await h.shot('four');
     await h.tapPin('post');
@@ -85,7 +86,7 @@ void main() {
     await h.settle(800, 6);
     expect(
       [for (final p in town.jobPins) p.id],
-      ['home', 'bakery', 'market', 'station'],
+      ['bakery', 'market', 'station', 'lane'],
     );
     await h.close();
   });
@@ -212,7 +213,8 @@ void main() {
     await h.settle(500, 3);
     final town = h.game.town;
     expect(town.jobPinsVisible, isTrue);
-    expect([for (final p in town.jobPins) p.id], ['home', 'post']);
+    // the new family's house has no pin on the map (Vishal, 31 Dec)
+    expect([for (final p in town.jobPins) p.id], ['post']);
     await h.shot('pins');
     final post = town.jobPins.firstWhere((p) => p.id == 'post');
     final c = town.toScreen(post.at + const Offset(0, -24));
@@ -230,7 +232,7 @@ void main() {
     }
     await h.tap('Tick it off');
     await h.settle(800, 6);
-    expect([for (final p in town.jobPins) p.id], ['home']);
+    expect(town.jobPins, isEmpty);
     await h.close();
   });
 

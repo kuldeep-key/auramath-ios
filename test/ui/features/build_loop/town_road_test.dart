@@ -81,7 +81,7 @@ void main() {
       findsOneWidget,
     );
     final t = laneSide(h);
-    h.flow.roadAt(at(h, t), start: true);
+    h.flow.placePointerDown(at(h, t));
     h.flow.placePointerUp();
     await h.settle(200, 2);
     expect(h.game.town.roads, {t});
@@ -97,16 +97,17 @@ void main() {
 
     // water says why
     final w = tileWhere(h, (p) => p == 'Roads can’t go on water.');
-    h.flow.roadAt(at(h, w), start: true);
+    h.flow.placePointerDown(at(h, w));
+    h.flow.placePointerUp();
     await h.settle(200, 2);
     expect(find.text('Roads can’t go on water.'), findsOneWidget);
     expect(h.game.town.roads, isEmpty);
 
-    h.flow.roadAt(at(h, t), start: true);
+    h.flow.placePointerDown(at(h, t));
     for (var k = 1; k < 6; k++) {
       final n = (t.$1 + k, t.$2);
       if (h.game.town.roadProblem(n.$1, n.$2) == null) {
-        h.flow.roadAt(at(h, n));
+        h.flow.placePointerMove(at(h, n));
       }
     }
     h.flow.placePointerUp();
@@ -124,7 +125,7 @@ void main() {
     final h = TownHarness(tester, 'road-join');
     await openRoad(h, tester);
     final far = farTile(h);
-    h.flow.roadAt(at(h, far), start: true);
+    h.flow.placePointerDown(at(h, far));
     h.flow.placePointerUp();
     await h.settle(200, 2);
     expect(h.game.town.roads, {far});
@@ -144,18 +145,41 @@ void main() {
 
     // one end on a lane is enough; a quick finger leaves no gaps
     final t = laneSide(h);
-    h.flow.roadAt(at(h, t), start: true);
+    h.flow.placePointerDown(at(h, t));
     final n = (t.$1 + 3, t.$2);
     final free = [
       for (var k = 1; k <= 3; k++)
         h.game.town.roadProblem(t.$1 + k, t.$2) == null,
     ];
-    h.flow.roadAt(at(h, n));
+    h.flow.placePointerMove(at(h, n));
     h.flow.placePointerUp();
     await h.settle(200, 2);
     for (var k = 1; k <= 3; k++) {
       if (free[k - 1]) expect(h.game.town.roads, contains((t.$1 + k, t.$2)));
     }
+    expect(h.flow.ui.placeFits, isTrue);
+    await h.tap('✓ Done');
+    await h.settle(300, 2);
+    expect(find.text('✓ Done'), findsNothing);
+    await h.close();
+  });
+
+  testWidgets('a finger on Undo or Done that slides lays no road, so Done '
+      'still lets go after an Undo', (tester) async {
+    final h = TownHarness(tester, 'road-buttons');
+    await openRoad(h, tester);
+    final far = farTile(h);
+    h.flow.placePointerDown(at(h, far));
+    h.flow.placePointerUp();
+    expect(h.game.town.roads, {far});
+    await h.tap('Undo');
+    await h.settle(200, 2);
+    expect(h.game.town.roads, isEmpty);
+    // a finger that went down on a button (not the map) and slid over
+    // the town: no tile under it
+    h.flow.placePointerMove(at(h, far));
+    h.flow.placePointerUp();
+    expect(h.game.town.roads, isEmpty);
     expect(h.flow.ui.placeFits, isTrue);
     await h.tap('✓ Done');
     await h.settle(300, 2);
