@@ -29,6 +29,8 @@ class KitArt {
     'flowers-b',
     'stones',
     'lamp',
+    'grass-a',
+    'grass-b',
   ];
 
   /// Draws [kind] standing on [at]. [far] is the same thing through the
@@ -146,6 +148,15 @@ class _Pen {
     ]),
     'stones' => _stones(),
     'lamp' => _lamp(),
+    // tufts of long grass, for the cows to graze
+    'grass-a' => _grass(const [
+      (-4.0, -0.3),
+      (-1.6, -0.6),
+      (0.6, 0.0),
+      (2.8, -0.4),
+      (4.6, 0.2),
+    ]),
+    'grass-b' => _grass(const [(-2.6, 0.0), (0.0, -0.5), (2.4, 0.1)]),
     _ => null,
   };
 
@@ -204,6 +215,25 @@ class _Pen {
       );
       g.drawOval(r.shift(const Offset(0, 1.1)), flat(_c(_stoneDk)));
       g.drawOval(r, clay(_c(_stone), r));
+    }
+  }
+
+  /// Blades fanning out from a foot at each (x, y): taller in the
+  /// middle, a darker and a lighter green, so a tuft has some depth.
+  void _grass(List<(double, double)> feet) {
+    _shadow(feet.length * 2.6 + 6, 3.2);
+    for (final (k, (x, y)) in feet.indexed) {
+      final h = 7.5 - (x.abs() * 0.45) + (k.isEven ? 1.2 : 0);
+      final lean = x * 0.18 + (k.isEven ? -0.8 : 0.8);
+      final blade = Path()
+        ..moveTo(x - 1.3, y)
+        ..quadraticBezierTo(x - 0.6, y - h * 0.6, x + lean, y - h)
+        ..quadraticBezierTo(x + 0.4, y - h * 0.55, x + 1.3, y)
+        ..close();
+      g.drawPath(
+        blade,
+        flat(_c(k.isEven ? const Color(0xFF3E9A3A) : const Color(0xFF5DB64A))),
+      );
     }
   }
 

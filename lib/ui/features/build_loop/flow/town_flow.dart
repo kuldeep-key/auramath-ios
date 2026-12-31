@@ -605,6 +605,9 @@ class TownFlow {
       if (job != null) _only(() => _startJob(job));
     } else if (hit != null) {
       _tapPlaced(hit);
+    } else if (town.pokeCow(p)) {
+      // a cow woken, or just saying hello
+      AuraHaptics.tap();
     } else if (town.hitsPlot(p)) {
       final f = _onPlotTap;
       _onPlotTap = null;

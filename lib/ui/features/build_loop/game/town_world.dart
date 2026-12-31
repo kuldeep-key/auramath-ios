@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 
 import 'gfx.dart';
@@ -152,7 +153,11 @@ class Folk {
     final x = alt == null ? 0.0 : ((s - 0.25) / 0.2).clamp(0.0, 1.0);
     final mix = x * x * (3 - 2 * x);
     if (cow) {
-      // a cow is heavy: no hop, only a slow sway as it breathes and chews
+      // a cow is heavy: no hop, only a slow sway as it breathes and chews.
+      // Its head goes down to the grass and up again quickly: a long
+      // cross-fade showed two cows at once
+      final y = alt == null ? 0.0 : ((s - 0.25) / 0.09).clamp(0.0, 1.0);
+      final mix = y * y * (3 - 2 * y);
       return (
         wx: wx,
         wy: wy,
@@ -313,8 +318,6 @@ const _garden = [
   ('bush-b', -1.8, 4.6),
   ('bed-a', -1.6, 7.4),
   ('flowers-b', 7.9, 3.0),
-  ('stones', 0.3, 8.0),
-  ('stones', 0.2, 10.2),
   ('flowers-a', 2.6, 9.2),
   ('bed-a', 5.0, 10.4),
   ('bush-a', 7.9, 6.6),
@@ -456,7 +459,9 @@ class TownWorld {
     final square = iso(a + 2, b + 2);
     return switch (id) {
       'post' => plotCenter + const Offset(-26, -40),
-      'home' => square + const Offset(70, -10),
+      // on open ground beside the town, where a new family could live:
+      // by the square it stood over the mayor's roof (Vishal, 31 Dec)
+      'home' => iso(32, 20) + const Offset(0, -16),
       'bakery' => square + const Offset(-60, 6),
       'market' => square + const Offset(-20, 34),
       'station' => square + const Offset(40, 46),
@@ -904,8 +909,10 @@ class TownWorld {
       if (town) {
         kind = roll < 0.10
             ? one(const ['flowers-a', 'flowers-b'])
+            // stepping stones read as eggs dropped on the grass (Vishal,
+            // 31 Dec): a tuft of grass there instead
             : roll < 0.16
-            ? 'stones'
+            ? 'grass-b'
             : roll < 0.21
             ? one(bushes)
             : roll < 0.24
@@ -956,6 +963,16 @@ class TownWorld {
     for (final p in _plots) {
       for (final (kind, x, y) in _garden) {
         _props.add(_Prop(p.i * 4 + x, p.j * 4 + y, kind, true));
+      }
+    }
+    // the cows' grass: long tufts round where each one grazes
+    for (final f in folk.where((f) => f.cow)) {
+      for (var k = 0; k < 9; k++) {
+        final a = k * 2.4 + f.phase, r = 2.4 + (k % 3) * 1.4;
+        final x = f.wx + math.cos(a) * r * 1.3, y = f.wy + math.sin(a) * r;
+        final e = (x / 4).floor(), t = (y / 4).floor();
+        if (_isLane(e, t) || !_onIsland(e, t) || _inRiver(x, y)) continue;
+        _props.add(_Prop(x, y, k.isEven ? 'grass-a' : 'grass-b', true));
       }
     }
 
@@ -1773,8 +1790,10 @@ class TownWorld {
                 },
         ));
       }
-      for (final f in folk) {
+      for (final (k, f) in folk.indexed) {
         final now = f.at(_t);
+        final lie = f.cow ? _lying(k) : 0.0;
+        final moo = f.cow ? _t - (_moo[k] ?? -99) : 99.0;
         final i = (now.wx / 4).floor(), j = (now.wy / 4).floor();
         // a build put down where it stood has taken its place
         if (placed.any(
@@ -1797,6 +1816,10 @@ class TownWorld {
                 ),
                 _folkShade,
               );
+            }
+            if (f.cow && (lie > 0 || moo < 1.6)) {
+              _drawCow(canvas, f, now.art, at, now.tilt, lie, moo, k);
+              return;
             }
             // a change of pose fades from one picture into the other: in a
             // layer of their own, added together, so where both cover the
@@ -1848,6 +1871,178 @@ class TownWorld {
     items.sort((a, b) => a.$1.compareTo(b.$1));
     for (final it in items) {
       it.$2();
+    }
+  }
+
+  // ── the cows' naps ──
+
+  /// Each cow's nap, by the game's clock: when it lies down, when it gets
+  /// up by itself, and when it last got up (woken or not).
+  final _naps = <int, ({double down, double up, double rose})>{};
+
+  /// When each cow last mooed (a finger on it).
+  final _moo = <int, double>{};
+
+  static const _napDown = 1.6, _napUp = 0.8, _awake = 28.0, _asleep = 40.0;
+
+  ({double down, double up, double rose}) _nap(int k) {
+    // the first nap comes after a while in town, each cow in its own time
+    final first = 12 + folk[k].phase * 5;
+    var n = _naps[k] ??= (down: first, up: first + _asleep, rose: -99.0);
+    while (_t >= n.up) {
+      // slept enough: up by itself, and down again later
+      final rose = n.up;
+      n = (down: rose + _awake, up: rose + _awake + _asleep, rose: rose);
+    }
+    return _naps[k] = n;
+  }
+
+  /// How far cow [k] is lying down: 0 standing, 1 lying.
+  double _lying(int k) {
+    final n = _nap(k);
+    final u = _t >= n.down
+        ? ((_t - n.down) / _napDown).clamp(0.0, 1.0)
+        : 1 - ((_t - n.rose) / _napUp).clamp(0.0, 1.0);
+    return u * u * (3 - 2 * u);
+  }
+
+  /// Whether cow [k] is out on the grass (a build may stand there now).
+  bool _cowShown(Folk f) {
+    final i = (f.wx / 4).floor(), j = (f.wy / 4).floor();
+    return !placed.any(
+      (b) => i >= b.i && i < b.i + b.w && j >= b.j && j < b.j + b.h,
+    );
+  }
+
+  /// A finger on a cow at screen point [p]: one lying down gets up, one
+  /// standing gives a little jump, and either way it moos. False when no
+  /// cow is there.
+  bool pokeCow(Offset p) {
+    final w = toWorld(p);
+    for (final (k, f) in folk.indexed) {
+      if (!f.cow || !_cowShown(f)) continue;
+      final at = iso(f.wx, f.wy);
+      if (!sprites.bounds(f.art, at, 0.5).inflate(6).contains(w)) continue;
+      final r = _lying(k), n = _nap(k);
+      if (r > 0 || _t >= n.down) {
+        // up it gets, from as far down as it was; and stays up a while
+        _naps[k] = (
+          down: _t + _awake,
+          up: _t + _awake + _asleep,
+          rose: _t - (1 - r) * _napUp,
+        );
+      } else if (n.down - _t < 8) {
+        // just poked: not straight back to sleep
+        _naps[k] = (down: _t + 12, up: _t + 12 + _asleep, rose: n.rose);
+      }
+      _moo[k] = _t;
+      return true;
+    }
+    return false;
+  }
+
+  /// Whether cow [k] is asleep (for tests).
+  @visibleForTesting
+  bool cowAsleep(int k) => _lying(k) >= 1;
+
+  /// Where cow [k] stands on the screen (for tests).
+  @visibleForTesting
+  Offset cowOnScreen(int k) {
+    final f = folk[k];
+    return toScreen(sprites.bounds(f.art, iso(f.wx, f.wy), 0.5).center);
+  }
+
+  /// Runs the town's clock on by [seconds] (for tests).
+  @visibleForTesting
+  void tick(double seconds) => _t += seconds;
+
+  final _cowText = <String, TextPainter>{};
+
+  TextPainter _cowWord(String w, double size) =>
+      _cowText['$w$size'] ??= TextPainter(
+        text: TextSpan(
+          text: w,
+          style: TextStyle(
+            fontSize: size,
+            fontWeight: FontWeight.w800,
+            color: TownColors.white,
+            shadows: const [
+              Shadow(color: Color(0x99243A16), offset: Offset(0, 1)),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+  /// A cow lying down by [lie] (its legs fold under it into the grass),
+  /// asleep with its Zzz, or just poked: a jump and a "Moo!".
+  void _drawCow(
+    Canvas canvas,
+    Folk f,
+    String art,
+    Offset at,
+    double tilt,
+    double lie,
+    double moo,
+    int k,
+  ) {
+    // lying, it holds its head up (the grazing pose would have its nose
+    // in the ground)
+    final pose = lie > 0 ? 'n-cow-a' : art;
+    final b = sprites.bounds(pose, at, 0.5);
+    final sink = b.height * 0.32 * lie;
+    // a jump when poked, only standing
+    final jump = moo < 0.45 && lie == 0
+        ? math.sin(math.pi * moo / 0.45) * 3.0
+        : 0.0;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: at + const Offset(0, -0.4),
+        width: b.width * (0.55 + 0.3 * lie),
+        height: 4.5,
+      ),
+      _folkShade,
+    );
+    canvas.save();
+    // the folded legs go out of sight under the body
+    canvas.clipRect(
+      Rect.fromLTRB(b.left - 30, b.top - 60, b.right + 30, at.dy + 0.6),
+    );
+    sprites.drawFigure(
+      canvas,
+      pose,
+      at + Offset(0, sink - jump),
+      0.5,
+      face: 1,
+      // asleep, it breathes slowly
+      tilt: lie > 0 ? math.sin(_t * 0.6 + f.phase) * 0.008 : tilt,
+    );
+    canvas.restore();
+    final top = Offset(b.right - 6, b.top + sink - 2);
+    if (lie >= 1) {
+      // Zzz: three letters drifting up from its head, one after another
+      for (var z = 0; z < 3; z++) {
+        final u = (_t * 0.45 + z / 3 + k * 0.17) % 1.0;
+        final a = u < 0.2 ? u / 0.2 : (1 - u) / 0.8;
+        final t = _cowWord(z == 2 ? 'Z' : 'z', 7.0 + z * 1.6);
+        canvas.saveLayer(
+          null,
+          Paint()..color = Color.fromRGBO(0, 0, 0, a.clamp(0.0, 1.0)),
+        );
+        t.paint(canvas, top + Offset(u * 8, -u * 18 - t.height));
+        canvas.restore();
+      }
+    }
+    if (moo < 1.6) {
+      final a = moo < 1.2 ? 1.0 : (1.6 - moo) / 0.4;
+      final t = _cowWord('Moo!', 9);
+      final c = top + Offset(-t.width / 2, -14 - moo * 6);
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromRGBO(0, 0, 0, a.clamp(0.0, 1.0)),
+      );
+      t.paint(canvas, c);
+      canvas.restore();
     }
   }
 
