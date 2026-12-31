@@ -111,7 +111,7 @@ class TownHarness {
     }
   }
 
-  Future<void> shot(String name) async {
+  Future<void> shot(String name, {double pixelRatio = 1}) async {
     _n++;
     final out = _out;
     if (out == null) return;
@@ -119,6 +119,7 @@ class TownHarness {
       tester,
       _boundary,
       '$out/$prefix-${_n.toString().padLeft(2, '0')}-$name.png',
+      pixelRatio: pixelRatio,
     );
   }
 

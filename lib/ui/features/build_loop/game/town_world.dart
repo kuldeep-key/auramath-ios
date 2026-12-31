@@ -1963,6 +1963,7 @@ class TownWorld {
         text: TextSpan(
           text: w,
           style: TextStyle(
+            fontFamily: 'Nunito',
             fontSize: size,
             fontWeight: FontWeight.w800,
             color: TownColors.white,
