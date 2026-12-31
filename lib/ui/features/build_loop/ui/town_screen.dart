@@ -457,7 +457,8 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     final game = _game, flow = _flow;
     final voice = ReadAloud.maybeOf(context);
     ui
-      ..speaker = voice?.say
+      // the town's lines are Grandpa Bramble's, in his own voice
+      ..speaker = voice?.sayAsBramble
       ..silencer = voice?.stop
       ..waker = voice?.wake
       ..speaking = voice?.speaking;

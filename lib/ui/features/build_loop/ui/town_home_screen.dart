@@ -151,7 +151,7 @@ class _TownHomeScreenState extends State<TownHomeScreen>
     final b = _button(info);
     ReadAloud.maybeOf(
       context,
-    )?.say(b == null ? _line(info) : '${_line(info)} Tap $b.');
+    )?.sayAsBramble(b == null ? _line(info) : '${_line(info)} Tap $b.');
   }
 
   @override

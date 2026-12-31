@@ -89,7 +89,10 @@ class _FarmLookPickerState extends State<FarmLookPicker> {
               ),
             ),
             if (voice != null)
-              SpeakKey(onTap: () => voice.say(widget.prompt), size: 48),
+              SpeakKey(
+                onTap: () => voice.sayAsBramble(widget.prompt),
+                size: 48,
+              ),
           ],
         ),
         const SizedBox(height: 6),

@@ -354,6 +354,54 @@ void main() {
     expect(clips.played, hasLength(1));
   });
 
+  test("Grandpa Bramble's line asks for his own voice; a server without it "
+      "(404) has the tutor's voice read it, and stops asking", () async {
+    final asked = <String?>[];
+    var hasBramble = true;
+    final v = CloudVoice(
+      fetch: (text, id) async {
+        asked.add(id);
+        if (id == brambleVoiceId && !hasBramble) {
+          throw const ApiException('no voice', status: 404);
+        }
+        return Uint8List.fromList([id == brambleVoiceId ? 7 : 1]);
+      },
+      warmer: (_, _) async {},
+      player: clips,
+      fallback: phone,
+      wait: const Duration(milliseconds: 50),
+    )..voiceId = 'voice_a';
+    await v.sayAs('Hello there, Mayor!', brambleVoiceId);
+    expect(asked, [brambleVoiceId]);
+    expect(clips.played.single, [7]);
+    // an older server: the tutor's voice, and the lesson's voice untouched
+    hasBramble = false;
+    await v.sayAs('Nice road!', brambleVoiceId);
+    expect(asked.sublist(1), [brambleVoiceId, 'voice_a']);
+    expect(clips.played.last, [1]);
+    await v.sayAs('Tap Done.', brambleVoiceId);
+    expect(asked.sublist(3), ['voice_a']);
+    expect(phone.said, isEmpty);
+  });
+
+  test("Bramble's line still being made (503) is asked again, not read in "
+      'another voice', () async {
+    var n = 0;
+    final v = CloudVoice(
+      fetch: (text, id) async {
+        if (n++ < 2) throw const ApiException('making', status: 503);
+        return Uint8List.fromList([7]);
+      },
+      warmer: (_, _) async {},
+      player: clips,
+      fallback: phone,
+      retryEvery: const Duration(milliseconds: 5),
+    );
+    await v.sayAs('Hello there, Mayor!', brambleVoiceId);
+    expect(clips.played.single, [7]);
+    expect(phone.said, isEmpty);
+  });
+
   group('NoVoice: no voice on the phone (19 Nov)', () {
     test(
       'a line it is given is not read: the voice rests, words big',

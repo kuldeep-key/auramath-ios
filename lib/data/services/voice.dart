@@ -139,6 +139,16 @@ abstract interface class LessonVoice {
   void beginLesson();
 }
 
+/// Grandpa Bramble's own voice on the server (not a tutor's, so never in
+/// GET /api/voice): the town's lines are his (Vishal, 31 Dec).
+const brambleVoiceId = 'bramble';
+
+/// A voice that can read a line as a character, in that character's own
+/// server voice ([brambleVoiceId]).
+abstract interface class CharacterVoice {
+  Future<void> sayAs(String text, String voiceId);
+}
+
 /// Which voice this lesson speaks in.
 enum VoiceLock {
   /// Not chosen yet: the lesson's first line chooses.
@@ -192,7 +202,7 @@ enum VoiceLock {
 /// "The phone's voice" here is [fallback], which the app makes [NoVoice]
 /// (19 Nov: no voice on the phone reads a line): the line is not read and
 /// its words show big. [beginLesson] wakes it too.
-class CloudVoice implements Voice, LessonVoice, TimedVoice {
+class CloudVoice implements Voice, LessonVoice, TimedVoice, CharacterVoice {
   CloudVoice({
     required this.fetch,
     required this.warmer,
@@ -358,6 +368,31 @@ class CloudVoice implements Voice, LessonVoice, TimedVoice {
         speaking.value = false;
         reading.value = null;
       }
+    }
+  }
+
+  /// A character's line in its own voice [voiceId] (Grandpa Bramble in
+  /// the town). A new line takes his styled voice several seconds, so it
+  /// waits up to [lockedWait] as a case-partner line does (the words are on
+  /// screen meanwhile). A server with no such voice (its 404), or no clip
+  /// in time, and the line is [say]'s, in the tutor's voice by its rules;
+  /// the lesson's voice is left as it is.
+  @override
+  Future<void> sayAs(String text, String voiceId) async {
+    final turn = ++_turn;
+    await _hush();
+    if (turn != _turn) return;
+    if (_phoneOnly(voiceId)) return say(text);
+    final (clip, named) = await _clipFor(
+      text,
+      voiceId,
+      turn,
+      lockedWait,
+      retry: true,
+    );
+    if (turn != _turn || named) return;
+    if (clip == null || !await _play(clip, turn, text)) {
+      if (turn == _turn) return say(text);
     }
   }
 

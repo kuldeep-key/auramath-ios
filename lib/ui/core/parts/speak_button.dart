@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../../data/services/sound_effects.dart';
-import '../../../data/services/voice.dart' show Reading;
+import '../../../data/services/voice.dart' show Reading, brambleVoiceId;
 import '../../../l10n/app_localizations.dart';
 import '../motion/motion.dart';
 import '../theme/tokens.dart';
@@ -21,10 +21,22 @@ class ReadAloud extends InheritedWidget {
     this.reading,
     this.stop,
     this.wake,
+    this.sayAs,
     required super.child,
   });
 
   final void Function(String text) say;
+
+  /// Reads a line as a character, in its own voice (a voice id such as
+  /// Grandpa Bramble's); null when the voice cannot, and [say] reads it.
+  final void Function(String text, String voiceId)? sayAs;
+
+  /// Grandpa Bramble's line, in his own voice when there is one.
+  void sayAsBramble(String text) {
+    final as = sayAs;
+    if (as == null) return say(text);
+    as(text, brambleVoiceId);
+  }
 
   /// Stops the line being read now (a card closed, the app left).
   final VoidCallback? stop;
@@ -46,6 +58,7 @@ class ReadAloud extends InheritedWidget {
   @override
   bool updateShouldNotify(ReadAloud old) =>
       old.say != say ||
+      old.sayAs != sayAs ||
       old.stop != stop ||
       old.wake != wake ||
       old.speaking != speaking ||
