@@ -459,6 +459,8 @@ class TownScreenState extends State<TownScreen> with WidgetsBindingObserver {
     ui
       // the town's lines are Grandpa Bramble's, in his own voice
       ..speaker = voice?.sayAsBramble
+      // Ollie and Nana Rosa in theirs
+      ..speakerAs = voice?.sayAs
       ..silencer = voice?.stop
       ..waker = voice?.wake
       ..speaking = voice?.speaking;

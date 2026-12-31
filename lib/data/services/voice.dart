@@ -143,6 +143,14 @@ abstract interface class LessonVoice {
 /// GET /api/voice): the town's lines are his (Vishal, 31 Dec).
 const brambleVoiceId = 'bramble';
 
+/// The town characters with a voice of their own (Julia, 31 Dec: Ollie the
+/// otter and Nana Rosa as well as Grandpa Bramble), by their name in a
+/// job's `who`. Anyone else's lines are Bramble's.
+const _characterVoices = {'Ollie': 'ollie', 'Nana Rosa': 'rosa'};
+
+/// The server voice for a town line said by [who].
+String townVoiceOf(String? who) => _characterVoices[who] ?? brambleVoiceId;
+
 /// A voice that can read a line as a character, in that character's own
 /// server voice ([brambleVoiceId]).
 abstract interface class CharacterVoice {

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../data/repositories/town_repository.dart';
 import '../../../../data/services/sound_effects.dart';
+import '../../../../data/services/voice.dart' show townVoiceOf;
 import '../../../core/motion/motion.dart';
 import '../data/town_content.dart';
 import '../data/job_items.dart';
@@ -1282,7 +1283,8 @@ class TownFlow {
       (_) => JobRoundSheet(
         job: job,
         questions: qs,
-        say: ui.say,
+        // the asker's own voice (Ollie, Nana Rosa), else Bramble's
+        say: (t) => ui.say(t, voice: townVoiceOf(job.who)),
         onDone: (res) {
           if (!done.isCompleted) done.complete(res);
         },
@@ -1364,7 +1366,8 @@ class TownFlow {
       (_) => JobRoundSheet(
         job: job,
         questions: qs,
-        say: ui.say,
+        // the asker's own voice (Ollie, Nana Rosa), else Bramble's
+        say: (t) => ui.say(t, voice: townVoiceOf(job.who)),
         onDone: (r) {
           if (!done.isCompleted) done.complete(r);
         },
@@ -1611,7 +1614,8 @@ class TownFlow {
       (_) => JobRoundSheet(
         job: job,
         questions: qs,
-        say: ui.say,
+        // the asker's own voice (Ollie, Nana Rosa), else Bramble's
+        say: (t) => ui.say(t, voice: townVoiceOf(job.who)),
         onDone: (r) {
           if (!done.isCompleted) done.complete(r);
         },
@@ -3585,7 +3589,7 @@ class TownFlow {
         (_) => JobRoundSheet(
           job: job,
           questions: qs,
-          say: ui.say,
+          say: (t) => ui.say(t, voice: townVoiceOf(job.who)),
           onDone: (r) {
             if (!done.isCompleted) done.complete(r);
           },

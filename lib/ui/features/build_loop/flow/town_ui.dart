@@ -187,6 +187,10 @@ class TownUi extends ChangeNotifier {
 
   // ── voice ──
   void Function(String text)? speaker;
+
+  /// Reads a line in a town character's own voice (a voice id from
+  /// [townVoiceOf]); null when the voice cannot, and [speaker] reads it.
+  void Function(String text, String voiceId)? speakerAs;
   VoidCallback? silencer;
 
   /// Wakes a voice that rested after a slow line (see [ReadAloud.wake]).
@@ -212,8 +216,9 @@ class TownUi extends ChangeNotifier {
   String band = 'B';
 
   /// Reads [text] aloud (the demo's `B`): by itself only with Read aloud
-  /// on; always when [asked] for.
-  void say(String text, {bool asked = false}) {
+  /// on; always when [asked] for. [voice] is the character saying it
+  /// (Ollie's, Nana Rosa's); none is Grandpa Bramble.
+  void say(String text, {bool asked = false, String? voice}) {
     if (text.trim().isEmpty || !(readAloud || asked)) return;
     // QST-32: symbols said as words, never by their names
     final sp = speaker;
@@ -227,6 +232,10 @@ class TownUi extends ChangeNotifier {
       return;
     }
     _saidAt = now;
+    final as = speakerAs;
+    if (voice != null && as != null) {
+      return as(spokenSymbols(text, band), voice);
+    }
     sp(spokenSymbols(text, band));
   }
 
