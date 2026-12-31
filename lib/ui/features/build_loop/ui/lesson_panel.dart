@@ -309,11 +309,12 @@ class BarPlate extends StatelessWidget {
             ),
             child: CustomPaint(painter: _over(k.cls)),
           ),
-          // the label has all the room the value leaves
+          // the label has all the room the value leaves, and wraps
+          // rather than cut a word ("part plan…")
           Expanded(
             child: Text(
               k.label,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Tk.text(size, height: 1.2),
             ),

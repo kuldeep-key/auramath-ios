@@ -2803,11 +2803,15 @@ class TownFlow {
         return (taught: true, rung: 3, clean: false);
       }
       final short = i < e.answer;
+      // "1 block", not "1 blocks"
+      final unit = i == 1 && e.unit.length > 2 && e.unit.endsWith('s')
+          ? e.unit.substring(0, e.unit.length - 1)
+          : e.unit;
       final lines = [
         // doc 3's first-miss words; for blocks "more or fewer", "that many"
         e.counts
-            ? 'Hmm, that makes ${withCommas(i)} ${e.unit}. Should it be more or fewer?'
-            : 'Hmm, the ${e.wholeLabel} is $i ${e.unit} now. Should it be taller or shorter?',
+            ? 'Hmm, that makes ${withCommas(i)} $unit. Should it be more or fewer?'
+            : 'Hmm, the ${e.wholeLabel} is $i $unit now. Should it be taller or shorter?',
         'Do the ${e.parts[0].label} and the ${e.parts[1].label} make ${e.counts ? 'that many' : 'a ${e.wholeLabel} that tall'}? Look at the bars.',
       ];
       final line = lines[_nudge++ % lines.length];
